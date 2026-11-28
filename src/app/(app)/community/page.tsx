@@ -1,6 +1,7 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Users, Store, UsersRound } from "lucide-react";
 import { CommunityScreen } from "@/components/communities/CommunityScreen";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
@@ -14,14 +15,30 @@ const CommunityDirectory = lazy(() =>
 
 type Section = "people" | "businesses" | "groups";
 
-const SECTIONS: { key: Section; label: string; icon: typeof Users; description: string }[] = [
-  { key: "people", label: "People", icon: Users, description: "Meet members and grow your circle." },
-  { key: "businesses", label: "Businesses", icon: Store, description: "Get to know business owners and local entrepreneurs." },
-  { key: "groups", label: "Groups", icon: UsersRound, description: "Find communities built around your area and interests." },
+const SECTIONS: { key: Section; label: string; icon: typeof Users }[] = [
+  { key: "people", label: "People", icon: Users },
+  { key: "businesses", label: "Businesses", icon: Store },
+  { key: "groups", label: "Groups", icon: UsersRound },
 ];
 
-export default function CommunityPage() {
-  const [section, setSection] = useState<Section>("people");
+function CommunityContent() {
+  const searchParams = useSearchParams();
+  const requestedSection = searchParams.get("section");
+  const [section, setSection] = useState<Section>(
+    requestedSection === "businesses" || requestedSection === "groups"
+      ? requestedSection
+      : "people",
+  );
+
+  useEffect(() => {
+    if (
+      requestedSection === "people" ||
+      requestedSection === "businesses" ||
+      requestedSection === "groups"
+    ) {
+      setSection(requestedSection);
+    }
+  }, [requestedSection]);
 
   return (
     <main className="mx-auto min-h-full w-full max-w-6xl space-y-5 px-4 pb-28 pt-5 font-yrdly-body text-foreground sm:px-6 sm:pt-8">
@@ -51,9 +68,18 @@ export default function CommunityPage() {
         })}
       </nav>
 
-      <section aria-label={SECTIONS.find((item) => item.key === section)?.description}>
-        {section === "people" && <CommunityScreen mode="nearby" communitiesContent={<Suspense fallback={<Skeleton className="h-24 w-full rounded-2xl" />}><CommunityDirectory embedded /></Suspense>} />}
-        {section === "businesses" && <BusinessesScreen backTarget="/community" />}
+      <section aria-label={`${section} directory`}>
+        {section === "people" && (
+          <CommunityScreen
+            mode="nearby"
+            communitiesContent={
+              <Suspense fallback={<Skeleton className="h-24 w-full rounded-2xl" />}>
+                <CommunityDirectory embedded />
+              </Suspense>
+            }
+          />
+        )}
+        {section === "businesses" && <BusinessesScreen backTarget="/community?section=businesses" />}
         {section === "groups" && (
           <Suspense fallback={<div className="space-y-3"><Skeleton className="h-24 w-full rounded-2xl" /><Skeleton className="h-24 w-full rounded-2xl" /></div>}>
             <CommunityDirectory embedded />
@@ -61,5 +87,13 @@ export default function CommunityPage() {
         )}
       </section>
     </main>
+  );
+}
+
+export default function CommunityPage() {
+  return (
+    <Suspense fallback={<div className="space-y-4 p-4"><Skeleton className="h-10 w-48" /><Skeleton className="h-16 w-full rounded-2xl" /></div>}>
+      <CommunityContent />
+    </Suspense>
   );
 }
