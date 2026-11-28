@@ -52,7 +52,7 @@ export default function CommunityPage() {
       </nav>
 
       <section aria-label={SECTIONS.find((item) => item.key === section)?.description}>
-        {section === "people" && <CommunityScreen mode="nearby" />}
+        {section === "people" && <CommunityScreen mode="nearby" communitiesContent={<Suspense fallback={<Skeleton className="h-24 w-full rounded-2xl" />}><CommunityDirectory embedded /></Suspense>} />}
         {section === "businesses" && <BusinessesScreen backTarget="/community" />}
         {section === "groups" && (
           <Suspense fallback={<div className="space-y-3"><Skeleton className="h-24 w-full rounded-2xl" /><Skeleton className="h-24 w-full rounded-2xl" /></div>}>
