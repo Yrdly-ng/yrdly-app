@@ -49,6 +49,8 @@ jobs:
         run: node --test tests/google-measurement.test.cjs
       - name: Validate catalog public projections
         run: node --test tests/catalog-public-read-projection.test.cjs tests/catalog-items-security-migration.test.cjs
+      - name: Validate discovery avatar image sizing
+        run: node --test tests/discover-avatar-image-sizing.test.cjs
       - name: Validate legacy alerts admin-only migration contract
         run: node --test tests/legacy-alerts-security-migration.test.cjs
       - name: Check daily-question context and visibility
