@@ -101,7 +101,7 @@ export default function MarketplaceItemPage() {
             `*, user:public_profiles!posts_user_id_fkey(id, name, avatar_url, created_at)`,
           )
           .eq("id", itemId)
-          .eq("category", "For Sale")
+          .in("category", ["For Sale", "Giveaway"])
           .single();
 
         if (error) throw error;
