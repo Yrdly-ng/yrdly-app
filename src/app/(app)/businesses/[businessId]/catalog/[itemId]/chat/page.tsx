@@ -32,7 +32,10 @@ export default function ItemChatPage() {
             "id, name, category, description, location, image_urls, created_at, rating, review_count, hours, phone, email, website, owner_name, owner_avatar, cover_image, logo, logo_url, is_active"
           )
           .eq('id', businessId)
-          // Public business visibility is enforced by the businesses table RLS policy.
+          // Keep explicit visibility filters as defense in depth; RLS remains authoritative.
+          .eq('is_active', true)
+          .eq('moderation_status', 'approved')
+          .eq('is_flagged', false)
           .single();
 
         if (businessError) {
