@@ -57,7 +57,7 @@ export function BusinessesScreen({
     try {
       let requestQuery = supabase
         .from("businesses")
-        .select("*")
+        .select("id, name, category, description, location, image_urls, rating, review_count, created_at, state, lga, ward, cover_image, logo, mode, phone_verified")
         .eq("is_active", true)
         .eq("moderation_status", "approved")
         .order("created_at", { ascending: false });
