@@ -1095,7 +1095,7 @@ for (const route of ['src/app/api/payluk/confirm-delivery/route.ts', 'src/app/ap
         getCustomerWallet: async () => { walletReads++; return { mainBalance: 100 }; },
       } },
       '@/lib/payout-service': { PayoutService: { initiateAutoPayout: async () => {} } },
-      '@/lib/supabase-admin': { supabaseAdmin: { from: () => chain({ data: reads++ === 0 ? tx : [{ id: 'local-tx' }] }) } },
+      '@/lib/supabase-admin': { supabaseAdmin: { rpc: async () => ({ data: true, error: null }), from: () => chain({ data: reads++ < 2 ? tx : [{ id: 'local-tx' }] }) } },
     });
     const response = await POST(new Request('http://localhost', { method: 'POST', headers: { authorization: 'Bearer fixture' }, body: JSON.stringify({ transactionId: 'local-tx' }) }), { params: Promise.resolve({ id: 'local-tx' }) });
     assert.equal(response.status, 200);
@@ -1394,10 +1394,14 @@ test('private media clears access on account changes and discards stale signer r
 for (const missing of ['NEXT_PUBLIC_SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY']) {
   test(`admin client refuses missing ${missing} without an anonymous fallback`, () => {
     let creations = 0;
-    assert.throws(()=>load('src/lib/supabase/supabase-admin.ts', {
-      env:{ NEXT_PUBLIC_SUPABASE_URL:'https://test.invalid', SUPABASE_SERVICE_ROLE_KEY:'server-test', NEXT_PUBLIC_SUPABASE_ANON_KEY:'anonymous-test', [missing]:'' },
-      '@supabase/supabase-js': { createClient:()=>{ creations++; return {}; } },
-    }), /Server Supabase configuration is missing/);
+    assert.throws(() => {
+      const { supabaseAdmin } = load('src/lib/supabase/supabase-admin.ts', {
+        env:{ NEXT_PUBLIC_SUPABASE_URL:'https://test.invalid', SUPABASE_SERVICE_ROLE_KEY:'server-test', NEXT_PUBLIC_SUPABASE_ANON_KEY:'anonymous-test', [missing]:'' },
+        '@supabase/supabase-js': { createClient:()=>{ creations++; return {}; } },
+      });
+      // The admin client is intentionally lazy; access triggers configuration validation.
+      return supabaseAdmin.from;
+    }, /Server Supabase configuration is missing/);
     assert.equal(creations, 0);
   });
 }
