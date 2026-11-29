@@ -21,5 +21,6 @@ test('public reads are constrained to approved items and safe businesses', () =>
 test('owner reads and writes require active session and business ownership', () => {
   assert.ok(sql.includes('catalog owners manage own items'));
   assert.ok(sql.includes('public.is_current_session_active()'));
+  assert.doesNotMatch(sql, /DROP POLICY IF EXISTS \\"active_account_session\\"/);
   assert.ok(sql.includes('businesses.owner_id = (SELECT auth.uid())'));
 });
