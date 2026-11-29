@@ -113,3 +113,14 @@ test("business detail resolves ownership before enforcing public visibility for 
   assert.match(route, /if \(!isOwner\)\s*\{[\s\S]*?\.eq\("is_active", true\)[\s\S]*?\.eq\("moderation_status", "approved"\)[\s\S]*?\.eq\("is_flagged", false\)/);
   assert.match(route, /: \{ isOwner: false, ownerName: null, ownerAvatar: null \}/);
 });
+
+
+test("business detail query selects only existing businesses table fields", () => {
+  const route = fs.readFileSync(
+    "src/app/(app)/businesses/[businessId]/BusinessDetailPageClient.tsx",
+    "utf8",
+  );
+  assert.match(route, /\.select\([\s\S]*?logo_url, mode, is_active/);
+  assert.doesNotMatch(route, /verified_seller, is_verified/);
+  assert.match(route, /verified_seller: false/);
+});
