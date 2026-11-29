@@ -30,6 +30,8 @@ import type { Business } from "@/types";
 import { CampaignBanner } from "@/components/campaigns/CampaignBanner";
 import { CategoryIcon } from "@/components/discovery/CategoryIcon";
 
+type PublicBusiness = Omit<Business, "owner_id">;
+
 export function BusinessesScreen({
   backTarget = "/businesses",
 }: {
@@ -40,7 +42,7 @@ export function BusinessesScreen({
   const { profile } = useAuth();
   const { activeFilter } = useLocation();
   const category = searchParams.get("category") || null;
-  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [businesses, setBusinesses] = useState<PublicBusiness[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -57,7 +59,7 @@ export function BusinessesScreen({
     try {
       let requestQuery = supabase
         .from("businesses")
-        .select("*")
+        .select("id, name, category, description, location, image_urls, rating, review_count, created_at, state, lga, ward, cover_image, logo, mode, phone_verified")
         .eq("is_active", true)
         .eq("moderation_status", "approved")
         .order("created_at", { ascending: false });
@@ -321,7 +323,7 @@ export function BusinessDirectoryCard({
   business,
   onOpen,
 }: {
-  business: Business;
+  business: PublicBusiness;
   onOpen: () => void;
 }) {
   const photo =
