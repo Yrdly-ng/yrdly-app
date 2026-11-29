@@ -47,6 +47,8 @@ const AvatarImage = React.forwardRef<
       ref={ref}
       src={useOptimizedSource ? optimizedImageProps?.src : src}
       srcSet={optimizedImageProps?.srcSet}
+      loading={props.loading ?? "lazy"}
+      decoding={props.decoding ?? "async"}
       className={cn("aspect-square h-full w-full object-cover", className)}
       onLoadingStatusChange={(status) => {
         if (status === "error" && useOptimizedSource && publicAvatar) {
