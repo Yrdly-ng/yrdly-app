@@ -649,7 +649,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       await page.evaluate(async () => { await document.fonts.ready; });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), page.getByRole("button", { name: "Save item", exact: true }).first(), page.getByRole("combobox", { name: "Sort listings" })]) {
+      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), page.getByRole("button", { name: /^(Save|Unsave) item$/, exact: false }).first(), page.getByRole("combobox", { name: "Sort listings" })]) {
         const bounds = await control.boundingBox();
         expect(bounds?.height).toBeGreaterThanOrEqual(44);
       }
