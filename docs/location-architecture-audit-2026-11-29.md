@@ -261,6 +261,20 @@ Live project: `YRDLY BACKEND`, ref `yoiyqxtpmxnrrbqqidcs`. Status at audit time:
 
 All five tables have RLS enabled.
 
+
+
+### Location write triggers and reference-data size
+
+The live `lga_wards` reference table contains **8,798 rows** at audit time.
+
+The inspected location-related triggers do not automatically generate precise coordinates/geography:
+- `trigger_set_business_location` fills `businesses.admin_location` from the owner's profile only when that JSONB field is null.
+- `trigger_set_post_location` fills `posts.location` from the author's profile only when that JSONB field is null.
+- `tr_auto_join_ward_community` automatically joins approved LGA communities whenever State and LGA are present; ward communities additionally require `home_ward`.
+- No location trigger was found on `events` that derives `lat`/`lng` or `location_geom`.
+
+Therefore, clients and/or explicit server workflows remain responsible for writing canonical coordinate and geography fields. The State/LGA-only mobile onboarding fallback is valid for onboarding and LGA-community membership, but it must not pretend it has an exact point. A Ward can be added when the user chooses one; the database trigger handles LGA membership with State + LGA alone.
+
 ### PostGIS and indexes
 
 - PostGIS 3.3.7 is installed.
