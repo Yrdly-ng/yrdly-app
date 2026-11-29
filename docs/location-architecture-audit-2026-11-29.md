@@ -8,20 +8,12 @@
 
 ## Executive summary
 
-1. **Mobile signup is currently dependent on Google Places.** The second onboarding screen uses `GooglePlacesAutocomplete`, requires a selected place with coordinates, then requires a successful State/LGA resolution before it can complete. There is no manual state/LGA fallback in that screen, even though local Nigerian location datasets and selectors exist elsewhere in the mobile codebase. This is the most urgent user-facing issue.
+1. **Mobile signup was Google Places-dependent at the audit baseline.** That blocker has since been addressed in mobile PR [#67](https://github.com/Yrdly-ng/yrdly-mobile/pull/67), merged on 29 November 2026: the final onboarding step now has a local State → LGA selector, permits area-only saves without fabricated coordinates, and remains on the screen when the profile save fails. A fresh Android QA APK and device test are still required.
 2. **Web onboarding is more resilient.** Its onboarding page combines Google Places results with local State/LGA/Ward datasets. A user can select a local administrative-area result without Google. However, the shared `LocationInput` component returns a skeleton while the Google Places hook is not ready, so other creation flows using that component may still be blocked.
 3. **The web and mobile clients have separate Google integrations and credentials.** A key or API fix on one client does not automatically fix the other.
 4. **YRDLY's map content comes from Supabase, not Google.** The clients query businesses, events, marketplace posts, and permitted friend locations from Supabase, then convert valid coordinates into map markers. Google is used for map rendering, Places, some geocoding, and directions.
 5. **The live database already has PostGIS 3.3.7.** It stores geography columns and supports distance queries. The dedicated Nearby People feature already uses PostGIS `ST_DWithin`; the broader business/post discovery functions rank by Ward/LGA/State rather than calculating actual distance.
-6. **A server-side Maps proxy exists, but rollout is incomplete/inconsistent.** Other mobile Places-dependent screens found in the repository include:
-- `src/app/settings/location.tsx`: editing the user's location.
-- `src/app/create-alert.tsx`: selecting the affected area for a safety/community alert.
-- `src/app/marketplace/edit/[id].tsx`: editing a marketplace listing location.
-- `src/components/events/CreateEventForm.tsx`: shared event creation form.
-
-Together with onboarding, business creation, event creation and marketplace creation, this confirms that the shared mobile Places component feeds several independent workflows. The onboarding fallback in PR #67 does not yet provide a fallback for all of these creation/edit flows.
-
-The mobile Places wrapper is controlled by a build-time flag. The web Places hook still uses the browser Google Maps JavaScript Places library directly. Mobile map address enrichment calls the server geocoding proxy route directly.
+6. **A server-side Maps proxy exists, but rollout is incomplete/inconsistent.** The mobile Places wrapper is controlled by a build-time flag. The web Places hook still uses the browser Google Maps JavaScript Places library directly. Mobile map address enrichment calls the server geocoding proxy route directly.
 7. **Google billing failure should not erase saved location records.** Records with valid coordinates should still be retrievable from Supabase. Map tiles, autocomplete, geocoding and directions can fail independently.
 
 ## Repository scope and boundaries
@@ -322,6 +314,14 @@ Mobile Places:
 - When proxy mode is enabled, the component disables the input until a valid signed-in token is available.
 - Proxy mode uses Places Legacy format (`isNewPlacesAPI={false}`).
 
+Other mobile Places-dependent screens found in the repository include:
+- `src/app/settings/location.tsx`: editing the user's location.
+- `src/app/create-alert.tsx`: selecting the affected area for a safety/community alert.
+- `src/app/marketplace/edit/[id].tsx`: editing a marketplace listing location.
+- `src/components/events/CreateEventForm.tsx`: shared event creation form.
+
+Together with onboarding, business creation, event creation and marketplace creation, this confirms that the shared mobile Places component feeds several independent workflows. PR #67 fixes onboarding only; the other creation/edit flows still need resilient fallbacks.
+
 **Discrepancy:** the web `use-places-autocomplete` hook still uses the Google Maps JavaScript Places library directly; it is not switched to the REST proxy by the feature flag. The proxy therefore does not currently centralize every web Places request.
 
 **Mobile map geocoding:** `src/app/map.tsx` calls `/api/maps/geocode/json` through the app API client for address enrichment. This is distinct from the Places autocomplete feature flag.
@@ -345,17 +345,17 @@ These are dependency-based expectations, not live outage tests.
 
 ## Immediate mobile signup remediation
 
-**P0: remove Google Places as a hard prerequisite for mobile onboarding.**
+**P0 implementation merged in mobile PR #67; QA verification remains outstanding.**
 
-Recommended implementation:
-1. Keep Google Places autocomplete as the preferred address search.
-2. Add an explicit fallback selector: State → LGA → Ward, backed by the mobile local data files or a small, reliable reference query.
-3. Permit a State + LGA selection to complete onboarding even when a precise street address/coordinate is unavailable. Do not fabricate a precise coordinate.
-4. If a Ward centroid exists, store it as an explicitly approximate point; distinguish approximate coordinates from a verified venue address.
-5. Save the same canonical profile fields: `home_state`, `home_lga`, `home_ward`, `home_lat`, `home_lng`, `home_location_geom`.
-6. Make the profile save failure visible and do not navigate away as if onboarding succeeded.
-7. Add automated tests with Places returning REQUEST_DENIED, zero results, network timeout, missing geometry, and Supabase location-reference failure.
-8. Build an Android QA APK and test a clean install / new account without Google Places access.
+Implemented in PR #67:
+1. Google Places remains the preferred address search.
+2. Added a local State → LGA selector backed by the mobile Nigerian State/LGA reference data.
+3. State + LGA can complete onboarding without a precise street coordinate; latitude, longitude and geometry remain null.
+4. No synthetic point is written for an area-only selection.
+5. The same canonical profile fields are saved: `home_state`, `home_lga`, `home_ward`, `home_lat`, `home_lng`, `home_location_geom`.
+6. Profile save failures are visible and do not navigate away as if onboarding succeeded.
+7. Added focused regression tests for local State/LGA data, area-only persistence and save-failure navigation. Full provider outage/device tests remain outstanding.
+8. Build an Android QA APK and test a clean install / new account without Google Places access (pending).
 
 Do not use a fabricated GPS position or a city-centre coordinate as a precise home address. If only administrative-area data is selected, preserve the area and leave precise coordinates null unless a known centroid is explicitly marked approximate.
 
@@ -414,4 +414,4 @@ Do not rotate/revoke old keys until older released mobile binaries and active pr
 - The separate `Yrdly-ng/yrdly` repository had no active location runtime path identified in the inspected root structure; its full history and every file were not exhaustively scanned.
 - Full line-by-line inspection of every web/mobile form and live end-to-end outage testing remain follow-up work.
 
-**Next engineering order:** (1) mobile onboarding fallback and save-error fix; (2) automated tests and QA APK; (3) web creation-flow fallback consistency; (4) Google Cloud billing/key verification; (5) PostGIS discovery/index design; (6) consolidate the shared location contract.
+**Next engineering order:** (1) Android QA APK and clean-install signup test for PR #67; (2) fallback coverage for the remaining mobile Places screens and web creation forms; (3) Google Cloud billing/key verification; (4) PostGIS discovery/index design; (5) consolidate the shared location contract.
