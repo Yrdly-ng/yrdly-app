@@ -42,7 +42,7 @@ async function handler(request: NextRequest) {
       .in('id', transactionIds);
     if (transactionError) throw transactionError;
 
-    const byId = new Map((transactions || []).map((tx) => [tx.id, tx]));
+    const byId = new Map((transactions || []).map((tx) => [tx.id, tx] as const));
     let recovered = 0;
     let pending = 0;
     const failures: string[] = [];
@@ -50,7 +50,7 @@ async function handler(request: NextRequest) {
     for (const evidence of evidenceRows) {
       const tx = byId.get(evidence.transaction_id);
       if (!tx || tx.buyer_id !== evidence.buyer_id ||
-          !['post', 'catalog_item'].includes(tx.item_type) ||
+          typeof tx.item_type !== 'string' || !['post', 'catalog_item'].includes(tx.item_type) ||
           tx.payment_provider !== 'payluk' ||
           !tx.payluk_escrow_id || !tx.payluk_tx_ref) {
         pending++;
