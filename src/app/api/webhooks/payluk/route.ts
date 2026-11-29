@@ -1,5 +1,5 @@
 import { approveBookingMilestone } from '@/lib/bookings/milestone-release';
-import { recordCampaignRefund } from '@/lib/campaigns/order-evidence';
+import { finishCampaignReceipt, recordCampaignRefund } from '@/lib/campaigns/order-evidence';
 import { invokeServerFunction } from '@/lib/notifications/server-functions';
 import { applyEscrowPayment } from '@/lib/payments/escrow-payment';
 import { ESCROW_ALLOWED_FROM, paymentReferenceFilter, paylukEscrowPrincipal } from '@/lib/payments/payment-state';
@@ -331,6 +331,31 @@ async function notifyReleasedFunds(tx: { id: string; seller_id: string | null; i
   }
 }
 
+async function reconcileCampaignCompletion(tx: {
+  id: string; buyer_id: string | null; item_type: string; amount: number | string;
+  payluk_escrow_id: string | null; payluk_tx_ref: string | null;
+}) {
+  if (!tx.buyer_id || !['post', 'catalog_item'].includes(tx.item_type) ||
+      !tx.payluk_escrow_id || !tx.payluk_tx_ref) return;
+
+  // Only recover a buyer-confirmed receipt. A seller claim by itself is not
+  // buyer confirmation and must not create a campaign sale.
+  const { data: evidence, error } = await supabaseAdmin
+    .from('campaign_sale_evidence')
+    .select('receipt_confirmed_at')
+    .eq('transaction_id', tx.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!evidence?.receipt_confirmed_at) return;
+
+  // Webhooks are the durable retry path if the synchronous buyer callback
+  // failed after Payluk released the escrow but before evidence was finalized.
+  const verified = await PaylukService.verifyEscrow(tx.payluk_tx_ref);
+  await finishCampaignReceipt(
+    tx.id, tx.buyer_id, tx.payluk_escrow_id, verified, Number(tx.amount),
+  );
+}
+
 async function handleEscrowCompleted(data: PaylukEscrowData) {
   let { data: tx, error } = await findTransactionByPaylukData(data);
 
@@ -340,9 +365,11 @@ async function handleEscrowCompleted(data: PaylukEscrowData) {
     return;
   }
 
-  // Idempotent: if already COMPLETED, skip.
+  // Idempotent recovery: even if another request already persisted COMPLETED,
+  // campaign evidence may still need the verified provider completion.
   if (tx.status === EscrowStatus.COMPLETED) {
-    console.log(`[PaylukWebhook] escrow.completed: tx ${tx.id} already COMPLETED, skipping`);
+    await reconcileCampaignCompletion(tx);
+    console.log(`[PaylukWebhook] escrow.completed: tx ${tx.id} already COMPLETED; reconciliation checked`);
     return;
   }
 
@@ -374,6 +401,8 @@ async function handleEscrowCompleted(data: PaylukEscrowData) {
     await flagPayment('payluk',data.id,tx.id,'invalid_transition');
     return;
   }
+  // Recover campaign evidence before acknowledging the signed provider event.
+  await reconcileCampaignCompletion(tx);
   // A completed provider-confirmed escrow releases the seller's funds.
   await notifyReleasedFunds(tx);
 
