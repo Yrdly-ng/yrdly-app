@@ -538,9 +538,15 @@ if (require.main === module)
           assert.equal((await h.withdraw()).status, 429);
           const [payout] = await h.payouts();
           assert.equal(payout.status, "failed");
-          const calls = h.provider.calls.length;
+          const transferCalls = () => h.provider.calls.filter((endpoint) =>
+            endpoint === "/v1/payment/create-intent" || endpoint === "/v1/payment/verify"
+          ).length;
+          const transfersBeforeWebhook = transferCalls();
           await h.webhook();
-          assert.equal(h.provider.calls.length, calls);
+          assert.equal(transferCalls(), transfersBeforeWebhook,
+            "completion webhook may verify escrow for campaign recovery but must not retry a bank transfer");
+          assert.equal(h.campaignFinishes.length, 2,
+            "buyer-confirmed campaign evidence is reconciled on the completion webhook");
           h.provider.mode = null; h.provider.minuteCalls = 0;
           assert.equal((await h.retry(payout.id)).status, 200);
           assert.equal(h.provider.verifies, 1);
