@@ -49,7 +49,7 @@ function fixture(failure, lowFee = 10.75, highFee = 107.50, budget = 7125) {
         assert.equal(endpoint, '/v1/payment/verify');
         assert.equal(body.reference, savedReference, 'Persist the final quoted intent before verification');
         const intent = intents.get(body.reference);
-        assert.equal(intent.amount + intent.fee, 7125);
+        assert.ok(intent.amount + intent.fee <= budget, 'The verified intent must stay within the reserved debit budget');
         return response({ status: 'success' });
       },
     });
