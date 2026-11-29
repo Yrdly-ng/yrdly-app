@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
-const sql = readFileSync('supabase/migrations/20261128131500_catalog_items_column_privileges.sql', 'utf8');
+const sql = readFileSync('supabase/migrations/20261129180000_catalog_items_column_privileges.sql', 'utf8');
 
 test('catalog migration removes broad grants and never grants transaction or moderation columns', () => {
   assert.match(sql, /REVOKE ALL PRIVILEGES ON TABLE public\\.catalog_items FROM PUBLIC, anon, authenticated/i);
