@@ -52,6 +52,9 @@ try {
       provider: 'payluk', payluk_reference: paymentReference, escrow_hold: true,
       escrow_transaction_id: transactionId, commission: 37.04, total_amount: 1271.60,
     }));
+    // Mirror reserve_booking_checkout's booking ledger update: the legacy
+    // reservation is complete only when both payment ledgers and this state agree.
+    ok(await admin.from('bookings').update({ payment_status: 'deposit_pending' }).eq('id', bookingId));
     const ownerClient = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
     const { error } = await ownerClient.auth.signInWithPassword({ email: env.QA_ORGANIZER_EMAIL, password: env.QA_ORGANIZER_PASSWORD });
     if (error) throw new Error(`QA organizer sign-in failed: ${error.message}`);
