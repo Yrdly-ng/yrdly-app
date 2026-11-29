@@ -1,6 +1,15 @@
 import { supabase } from '../supabase/supabase';
 
 export class TransactionStatusService {
+  // Queue confirmations in this browser session; the database lock protects across tabs/devices.
+  private static completionQueue: Promise<void> = Promise.resolve();
+
+  static async completeTransaction(transactionId: string): Promise<void> {
+    const operation = this.completionQueue.then(() => this.performCompleteTransaction(transactionId));
+    this.completionQueue = operation.catch(() => undefined);
+    await operation;
+  }
+
   private static async transition(transactionId: string, action: 'shipped' | 'delivered'): Promise<void> {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('Not authenticated');
@@ -20,7 +29,7 @@ export class TransactionStatusService {
     await this.transition(transactionId, 'delivered');
   }
 
-  static async completeTransaction(transactionId: string): Promise<void> {
+  private static async performCompleteTransaction(transactionId: string): Promise<void> {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('Not authenticated');
     let response: Response;
