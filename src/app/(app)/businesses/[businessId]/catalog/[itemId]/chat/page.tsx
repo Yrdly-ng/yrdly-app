@@ -32,10 +32,9 @@ export default function ItemChatPage() {
             "id, name, category, description, location, image_urls, created_at, rating, review_count, hours, phone, email, website, owner_name, owner_avatar, cover_image, logo, logo_url, is_active"
           )
           .eq('id', businessId)
-          // Keep explicit visibility filters as defense in depth; RLS remains authoritative.
+          // Database RLS enforces active, approved, non-flagged business visibility.
+          // Do not filter on restricted moderation columns from the browser.
           .eq('is_active', true)
-          .eq('moderation_status', 'approved')
-          .eq('is_flagged', false)
           .single();
 
         if (businessError) {
