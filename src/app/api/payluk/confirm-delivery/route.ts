@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await supabaseAdmin.rpc('acquire_payluk_customer_operation_lock', {
       p_customer_id: buyerPaylukId,
       p_lock_token: lockToken,
-      p_ttl_seconds: 180,
+      p_ttl_seconds: 120,
     });
     if (error) {
       console.error('[confirm-delivery] Could not acquire Payluk buyer lock:', error.message);
