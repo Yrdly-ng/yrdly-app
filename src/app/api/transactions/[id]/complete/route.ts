@@ -99,6 +99,25 @@ export async function POST(
       if (!acquired) {
         return NextResponse.json({ error: 'Another payment for this account is being processed. Please wait a few seconds, then try again.' }, { status: 409, headers: { 'Retry-After': '5' } });
       }
+      // Re-read after acquiring the lock: a competing request may have completed
+      // this exact transaction while this request was waiting.
+      const { data: latestTransaction, error: latestError } = await supabaseAdmin
+        .from('escrow_transactions').select('status').eq('id', transactionId).maybeSingle();
+      if (latestError || !latestTransaction) {
+        await supabaseAdmin.rpc('release_payluk_customer_operation_lock', { p_customer_id: paylukCustomerId, p_lock_token: lockToken });
+        paylukLockToken = null;
+        return NextResponse.json({ error: 'Could not verify the latest transaction status. Please refresh and try again.' }, { status: 503 });
+      }
+      if (latestTransaction.status === EscrowStatus.COMPLETED) {
+        await supabaseAdmin.rpc('release_payluk_customer_operation_lock', { p_customer_id: paylukCustomerId, p_lock_token: lockToken });
+        paylukLockToken = null;
+        return NextResponse.json({ success: true, alreadyCompleted: true });
+      }
+      if (![EscrowStatus.PAID, EscrowStatus.SHIPPED, EscrowStatus.DELIVERED].includes(latestTransaction.status as EscrowStatus)) {
+        await supabaseAdmin.rpc('release_payluk_customer_operation_lock', { p_customer_id: paylukCustomerId, p_lock_token: lockToken });
+        paylukLockToken = null;
+        return NextResponse.json({ error: 'Transaction state changed. Refresh before trying again.' }, { status: 409 });
+      }
     }
 
     // For Payluk transactions: call confirm-payment FIRST so Payluk releases funds to the seller's
