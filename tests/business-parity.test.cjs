@@ -242,6 +242,7 @@ test("business discovery shows approved real storefronts and retains cards after
   let failed = false;
   const filters = [],
     channels = [],
+    selectedColumns = [],
     removed = [];
   const records = [
     {
@@ -259,7 +260,8 @@ test("business discovery shows approved real storefronts and retains cards after
     },
   ];
   const query = {
-    select() {
+    select(columns) {
+      selectedColumns.push(columns);
       return this;
     },
     eq(...args) {
@@ -338,6 +340,7 @@ test("business discovery shows approved real storefronts and retains cards after
         ([key, value]) => key === "moderation_status" && value === "approved",
       ),
     );
+    assert.ok(selectedColumns.every((columns) => !columns.split(",").map((column) => column.trim()).includes("phone_verified")), "business directory must not request a column absent from public.businesses");
     assert.match(host.textContent, /Ada’s workshop/);
     assert.match(host.textContent, /Products & services/);
     assert.match(host.textContent, /Market Road, Ikeja/);
