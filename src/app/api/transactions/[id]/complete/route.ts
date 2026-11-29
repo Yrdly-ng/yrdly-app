@@ -70,6 +70,10 @@ export async function POST(
       return NextResponse.json({ error: `Transaction cannot be completed in state: ${transaction.status}` }, { status: 400 });
     }
 
+    if (transaction.payment_provider === 'payluk' && !transaction.payluk_escrow_id) {
+      return NextResponse.json({ error: 'Payluk escrow ID missing on this transaction' }, { status: 500 });
+    }
+
     // Payluk rejects overlapping write operations for the same customer with HTTP 423.
     // Use a short-lived database lock so simultaneous receipt confirmations for different
     // purchases by the same buyer are serialized across serverless instances.
@@ -124,9 +128,6 @@ export async function POST(
     // wallet. Without this the escrow stays locked and the subsequent bank withdrawal has nothing
     // to draw from.
     if (transaction.payment_provider === 'payluk') {
-      if (!transaction.payluk_escrow_id) {
-        return NextResponse.json({ error: 'Payluk escrow ID missing on this transaction' }, { status: 500 });
-      }
       try {
         const buyerPaylukId = paylukCustomerId || await getPaylukCustomerId(user.id);
         await beginCampaignReceipt(transactionId, user.id);
@@ -151,7 +152,7 @@ export async function POST(
       } finally {
         if (paylukLockToken) {
           const { error: releaseError } = await supabaseAdmin.rpc('release_payluk_customer_operation_lock', {
-            p_customer_id: await getPaylukCustomerId(user.id),
+            p_customer_id: paylukCustomerId,
             p_lock_token: paylukLockToken,
           });
           if (releaseError) console.error('[complete] Failed to release Payluk operation lock:', releaseError.message);
