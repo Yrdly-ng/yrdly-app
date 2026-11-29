@@ -9,7 +9,7 @@ test('receipt completion serializes Payluk writes per buyer across server instan
   const migration = read('supabase/migrations/20261129100000_payluk_customer_operation_locks.sql');
   assert.match(route, /acquire_payluk_customer_operation_lock/);
   assert.match(route, /release_payluk_customer_operation_lock/);
-  assert.match(route, /p_ttl_seconds:\s*45/);
+  assert.match(route, /p_ttl_seconds:\s*180/);
   assert.match(route, /for \(let attempt = 0; attempt < 20; attempt\+\+\)/);
   assert.match(route, /Re-read after acquiring the lock/);
   assert.match(route, /latestTransaction\.status === EscrowStatus\.COMPLETED/);
@@ -38,6 +38,8 @@ test('buyer confirmation uses one server-side completion request, not split stat
 
 test('Safari pattern/network failures are translated into a safe retry message', () => {
   const service = read('src/lib/payments/transaction-status-service.ts');
+  assert.match(service, /completionQueue/);
+  assert.match(service, /performCompleteTransaction/);
   assert.match(service, /did not match the expected pattern/);
   assert.match(service, /Your funds remain protected/);
   assert.match(service, /response\.clone\(\)\.json\(\)/);
