@@ -364,6 +364,13 @@ async function stageBudgetedWithdrawal(params: Parameters<typeof createPaylukWit
       rejectedAmount = amount;
     }
   }
+  // A provider-confirmed quote below the requested maximum is still executable
+  // when its full debit (bank amount + fee) fits the seller's reserved budget.
+  // Keep it rather than failing after exhausting the bounded fee-tier probes.
+  // The payout service records the actual debit, leaving any unused budget available.
+  if (intent.amount > minimumIntent.amount && intent.amount + intent.fee <= params.amount) {
+    return { intent };
+  }
   throw new Error('Payluk could not confirm a transfer fee within your available balance. Refresh your balance and try a smaller withdrawal.');
 }
 
