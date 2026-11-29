@@ -125,19 +125,11 @@ export function BusinessDetailScreen({
     const fetchCatalogItems = async () => {
       setCatalogError("");
       try {
-        const catalogQuery = isOwner
-          ? supabase
-              .from("catalog_items")
-              .select("*")
-              .eq("business_id", business.id)
-              .order("created_at", { ascending: false })
-          : supabase
-              .from("catalog_items")
-              .select("id, business_id, title, description, price, images, category, in_stock, created_at, updated_at")
-              .eq("business_id", business.id)
-              .eq("moderation_status", "approved")
-              .order("created_at", { ascending: false });
-        const { data, error } = await catalogQuery;
+        const { data, error } = await supabase
+          .from("catalog_items")
+          .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
+          .eq("business_id", business.id)
+          .order("created_at", { ascending: false });
 
         if (error) {
           setCatalogError("We couldn’t load the products. Please try again.");
@@ -293,19 +285,13 @@ export function BusinessDetailScreen({
 
   const refreshCatalog = async () => {
     try {
-      const catalogQuery = isOwner
-        ? supabase
-            .from("catalog_items")
-            .select("*")
-            .eq("business_id", business.id)
-            .order("created_at", { ascending: false })
-        : supabase
-            .from("catalog_items")
-            .select("id, business_id, title, description, price, images, category, in_stock, created_at, updated_at")
-            .eq("business_id", business.id)
-            .eq("moderation_status", "approved")
-            .order("created_at", { ascending: false });
-      const { data, error } = await catalogQuery;
+      // Keep browser reads on the approved public projection. RLS exposes
+      // the owner's pending rows without granting access to moderation metadata.
+      const { data, error } = await supabase
+        .from("catalog_items")
+        .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
+        .eq("business_id", business.id)
+        .order("created_at", { ascending: false });
 
       if (error) throw error;
       setCatalogItems((data || []) as CatalogItem[]);
