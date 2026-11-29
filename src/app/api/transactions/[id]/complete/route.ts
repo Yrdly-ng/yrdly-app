@@ -79,6 +79,16 @@ export async function POST(
     // purchases by the same buyer are serialized across serverless instances.
     let paylukLockToken: string | null = null;
     let paylukCustomerId: string | null = null;
+    let releasePaylukLockAfterDbUpdate = false;
+    const releasePaylukLock = async () => {
+      if (!paylukLockToken || !paylukCustomerId) return;
+      const { error } = await supabaseAdmin.rpc('release_payluk_customer_operation_lock', {
+        p_customer_id: paylukCustomerId,
+        p_lock_token: paylukLockToken,
+      });
+      if (error) console.error('[complete] Failed to release Payluk operation lock:', error.message);
+      paylukLockToken = null;
+    };
     if (transaction.payment_provider === 'payluk') {
       paylukCustomerId = await getPaylukCustomerId(user.id);
       const lockToken = randomUUID();
@@ -150,14 +160,10 @@ export async function POST(
         if (escrow) await finishCampaignReceipt(transactionId, user.id, transaction.payluk_escrow_id, escrow, Number(transaction.amount));
         console.warn('[complete] Payluk escrow already closed — proceeding to DB update.');
       } finally {
-        if (paylukLockToken) {
-          const { error: releaseError } = await supabaseAdmin.rpc('release_payluk_customer_operation_lock', {
-            p_customer_id: paylukCustomerId,
-            p_lock_token: paylukLockToken,
-          });
-          if (releaseError) console.error('[complete] Failed to release Payluk operation lock:', releaseError.message);
-        }
+        if (paylukLockToken && !releasePaylukLockAfterDbUpdate) await releasePaylukLock();
       }
+      // Keep the buyer lock until the local COMPLETED state is persisted.
+      releasePaylukLockAfterDbUpdate = Boolean(paylukLockToken);
 
       // seller_amount records this escrow's proceeds, including its provider fee.
       // A wallet balance also includes other sales and withdrawals; it cannot
@@ -179,14 +185,20 @@ export async function POST(
 
     if (updateError) {
       console.error('Error completing transaction:', updateError);
+      await releasePaylukLock();
       return NextResponse.json({ error: 'Failed to complete transaction' }, { status: 500 });
     }
     if (!updated?.length) {
       const { data: current } = await supabaseAdmin.from('escrow_transactions').select('status').eq('id', transactionId).single();
-      if (current?.status === EscrowStatus.COMPLETED) return NextResponse.json({ success: true, alreadyCompleted: true });
+      if (current?.status === EscrowStatus.COMPLETED) {
+        await releasePaylukLock();
+        return NextResponse.json({ success: true, alreadyCompleted: true });
+      }
+      await releasePaylukLock();
       return NextResponse.json({ error: 'Transaction state changed; refresh and try again' }, { status: 409 });
     }
 
+    await releasePaylukLock();
     // Escrow release credits the seller balance; bank withdrawal is seller-initiated.
     return NextResponse.json({ success: true, withdrawalRequired: true });
   } catch (error: any) {
