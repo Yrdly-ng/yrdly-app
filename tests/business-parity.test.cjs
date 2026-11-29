@@ -242,6 +242,7 @@ test("business discovery shows approved real storefronts and retains cards after
   let failed = false;
   const filters = [],
     channels = [],
+    selectedColumns = [],
     removed = [];
   const records = [
     {
@@ -259,7 +260,8 @@ test("business discovery shows approved real storefronts and retains cards after
     },
   ];
   const query = {
-    select() {
+    select(columns) {
+      selectedColumns.push(columns);
       return this;
     },
     eq(...args) {
@@ -333,6 +335,7 @@ test("business discovery shows approved real storefronts and retains cards after
     await act(async () =>
       root.render(React.createElement(module.BusinessesScreen)),
     );
+    assert.ok(selectedColumns.some((columns) => columns && !columns.split(",").map((column) => column.trim()).includes("phone_verified")), "business directory must not request a column absent from public.businesses");
     assert.ok(
       filters.some(
         ([key, value]) => key === "moderation_status" && value === "approved",
