@@ -296,7 +296,8 @@ async function fixture(options = {}) {
     return forbidden(`Unexpected fixture endpoint: ${endpoint}`);
   };
   const admin = databaseAdapter(db),
-    notifications = [];
+    notifications = [],
+    campaignFinishes = [];
   const mocks = {
     "supabase-admin": { supabaseAdmin: admin },
     "supabase-server": {
@@ -413,6 +414,7 @@ async function fixture(options = {}) {
     service,
     eventService: load("src/lib/events/event-escrow-service.ts").EventEscrowService,
     notifications,
+    campaignFinishes,
     admin,
     recovery: load("src/lib/payments/automatic-payout-recovery.ts")
       .AutomaticPayoutRecovery,
@@ -484,6 +486,7 @@ if (require.main === module)
           assert.equal(response.status, 200);
           assert.equal((await response.json()).withdrawalRequired, true);
           await h.webhook(); await h.webhook();
+          assert.equal(h.campaignFinishes.length, 3, 'duplicate completion webhooks safely retry buyer-confirmed campaign evidence');
           assert.equal((await h.webhook(false)).status, 401);
           assert.deepEqual(await h.payouts(), []);
           assert.equal(h.provider.verifies, 0);
@@ -500,6 +503,7 @@ if (require.main === module)
           assert.equal((await h.webhook()).status, 200);
           assert.deepEqual(await h.payouts(), []);
           assert.equal(h.provider.calls.length, 0);
+          assert.equal(h.campaignFinishes.length, 0, 'seller-side completion without buyer receipt evidence must not count');
           assert.equal((await h.service.getSellerLedgerBalance(seller)).availableBalance, 1176);
         } finally { await h.close(); }
       });
