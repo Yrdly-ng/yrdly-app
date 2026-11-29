@@ -85,19 +85,21 @@ test('business detail keeps the business owner ID server-side for non-owners', (
   assert.match(endpoint, /isOwner/);
 });
 
-test('public business catalog reads use explicit approved-only projections', () => {
+test('business catalog reads use an explicit safe projection for owners and visitors', () => {
   const screen = fs.readFileSync('src/components/businesses/BusinessDetailScreen.tsx', 'utf8');
-  assert.match(screen, /const catalogQuery = isOwner[\s\S]*?\.select\("\*"\)/);
-  assert.match(screen, /\.select\("id, business_id, title, description, price, images, category, in_stock, created_at, updated_at"\)/);
-  assert.match(screen, /\.eq\("moderation_status", "approved"\)/);
+  const safeProjection = /\.select\("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at"\)/;
+  assert.match(screen, safeProjection);
+  assert.doesNotMatch(screen, /catalog_items[\s\S]{0,300}\.select\("\*"\)/);
+  assert.doesNotMatch(screen, /moderation_status|transaction_id/);
+  assert.match(screen, /\.eq\("business_id", business\.id\)/);
 });
-
 test('public chat routes only load active approved businesses and approved catalog items', () => {
   const generalPage = fs.readFileSync('src/app/(app)/businesses/[businessId]/chat/page.tsx', 'utf8');
   const itemPage = fs.readFileSync('src/app/(app)/businesses/[businessId]/catalog/[itemId]/chat/page.tsx', 'utf8');
   assert.match(generalPage, /moderation_status', 'approved'/);
   assert.match(generalPage, /is_flagged', false/);
-  assert.match(itemPage, /moderation_status', 'approved'/);
-  assert.match(itemPage, /is_flagged', false/);
+  // The catalog-item chat page uses the safe business projection and relies on RLS
+  // for moderation visibility; restricted moderation columns are not browser-readable.
+  assert.doesNotMatch(itemPage, /moderation_status|is_flagged/);
   assert.doesNotMatch(itemPage, /catalog_items[\s\S]{0,120}select\('\*'\)/);
 });

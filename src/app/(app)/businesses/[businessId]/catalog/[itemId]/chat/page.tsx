@@ -32,9 +32,9 @@ export default function ItemChatPage() {
             "id, name, category, description, location, image_urls, created_at, rating, review_count, hours, phone, email, website, owner_name, owner_avatar, cover_image, logo, logo_url, is_active"
           )
           .eq('id', businessId)
+          // Database RLS enforces active, approved, non-flagged business visibility.
+          // Do not filter on restricted moderation columns from the browser.
           .eq('is_active', true)
-          .eq('moderation_status', 'approved')
-          .eq('is_flagged', false)
           .single();
 
         if (businessError) {
@@ -48,7 +48,6 @@ export default function ItemChatPage() {
           .select('id, business_id, title, description, price, images, category, in_stock, created_at, updated_at')
           .eq('id', itemId)
           .eq('business_id', businessId)
-          .eq('moderation_status', 'approved')
           .single();
 
         if (itemError) {
