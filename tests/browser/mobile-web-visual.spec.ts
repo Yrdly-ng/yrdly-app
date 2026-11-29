@@ -633,7 +633,7 @@ for (const theme of ["light", "dark"] as const) {
     let failCatalog = false;
     await page.route("**/rest/v1/posts?**", async route => {
       const url = new URL(route.request().url());
-      if (route.request().method() !== "GET" || url.searchParams.get("category") !== "eq.For Sale") return route.continue();
+      if (route.request().method() !== "GET" || !["eq.For Sale", "in.(For Sale,Giveaway)"].includes(url.searchParams.get("category") || "")) return route.continue();
       return failCatalog
         ? route.fulfill({ status: 503, json: { message: "QA simulated network failure" } })
         : route.fulfill({ json: fixtures });
