@@ -60,7 +60,7 @@
     "@radix-ui/react-toast": "^1.2.15",
     "@radix-ui/react-tooltip": "^1.1.8",
     "@react-email/render": "^2.0.8",
-    "@sentry/nextjs": "11.8.0",
+    "@sentry/nextjs": "11.20.0",
     "@supabase/auth-helpers-nextjs": "^0.15.0",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.57.4",
@@ -79,21 +79,20 @@
     "dotenv": "^16.6.1",
     "embla-carousel-react": "^8.6.0",
     "eslint": "^8.57.0",
-    "eslint-config-next": "^15.5.7",
     "framer-motion": "^12.40.0",
     "html5-qrcode": "^2.3.8",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.541.0",
     "mediabunny": "1.61.3",
-    "next": "^15.5.7",
+    "next": "^15.5.29",
     "next-themes": "^0.4.6",
     "payluk-escrow-inline-checkout": "^0.3.0",
-    "postcss": "^8",
+    "postcss": "^8.5.34",
     "posthog-js": "1.438.12",
     "qrcode": "^1.5.4",
-    "react": "^19.2.0",
+    "react": "^19.2.9",
     "react-day-picker": "^9.0.0",
-    "react-dom": "^19.2.0",
+    "react-dom": "^19.2.9",
     "react-easy-crop": "^6.2.3",
     "react-hook-form": "^7.54.2",
     "react-textarea-autosize": "^8.5.9",
@@ -109,7 +108,7 @@
     "use-debounce": "^10.0.1",
     "use-places-autocomplete": "^4.0.1",
     "vaul": "^1.1.2",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@e2e-dev/web": "^0.11.1",
@@ -120,7 +119,8 @@
     "e2e": "^0.15.1",
     "jsdom": "28.0.0",
     "prettier": "^3.9.10",
-    "rimraf": "^5.0.7",
-    "supabase": "^2.48.3"
+    "rimraf": "^6.1.4",
+    "supabase": "^2.48.3",
+    "eslint-config-next": "^15.5.29"
   }
 }
