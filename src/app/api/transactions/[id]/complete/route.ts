@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { EscrowStatus } from '@/types/escrow';
 import { PaylukService } from '@/lib/payments/payluk-service';
 import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
+import { randomUUID } from 'node:crypto';
 
 export async function POST(
   request: Request,
@@ -69,6 +70,35 @@ export async function POST(
       return NextResponse.json({ error: `Transaction cannot be completed in state: ${transaction.status}` }, { status: 400 });
     }
 
+    // Payluk rejects overlapping write operations for the same customer with HTTP 423.
+    // Use a short-lived database lock so simultaneous receipt confirmations for different
+    // purchases by the same buyer are serialized across serverless instances.
+    let paylukLockToken: string | null = null;
+    if (transaction.payment_provider === 'payluk') {
+      const lockToken = randomUUID();
+      let acquired = false;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const { data: lockResult, error: lockError } = await supabaseAdmin.rpc('acquire_payluk_customer_operation_lock', {
+          p_customer_id: await getPaylukCustomerId(user.id),
+          p_lock_token: lockToken,
+          p_ttl_seconds: 45,
+        });
+        if (lockError) {
+          console.error('[complete] Could not acquire Payluk customer operation lock:', lockError.message);
+          return NextResponse.json({ error: 'Payment provider is temporarily busy. Please wait a few seconds and try again.' }, { status: 503, headers: { 'Retry-After': '5' } });
+        }
+        if (lockResult === true) {
+          acquired = true;
+          paylukLockToken = lockToken;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      if (!acquired) {
+        return NextResponse.json({ error: 'Another payment for this account is being processed. Please wait a few seconds, then try again.' }, { status: 409, headers: { 'Retry-After': '5' } });
+      }
+    }
+
     // For Payluk transactions: call confirm-payment FIRST so Payluk releases funds to the seller's
     // wallet. Without this the escrow stays locked and the subsequent bank withdrawal has nothing
     // to draw from.
@@ -87,10 +117,24 @@ export async function POST(
         const providerStatuses = [escrow?.status, escrow?.state].map(value => String(value || '').toLowerCase());
         if (!providerStatuses.some(value => ['completed', 'claimed'].includes(value))) {
           console.error('[complete] PaylukService.confirmDelivery failed:', msg);
-          return NextResponse.json({ error: msg || 'Failed to release Payluk escrow' }, { status: 502 });
+          if (paylukErr?.httpStatus === 423 || /HTTP 423|operation is already in progress/i.test(msg)) {
+            return NextResponse.json(
+              { error: 'Payluk is processing another payment for this account. Your receipt has not been released yet. Please wait a few seconds and try again.' },
+              { status: 503, headers: { 'Retry-After': '5' } }
+            );
+          }
+          return NextResponse.json({ error: 'We could not confirm the release with Payluk. Your funds remain protected; please try again shortly.' }, { status: 502 });
         }
         if (escrow) await finishCampaignReceipt(transactionId, user.id, transaction.payluk_escrow_id, escrow, Number(transaction.amount));
         console.warn('[complete] Payluk escrow already closed — proceeding to DB update.');
+      } finally {
+        if (paylukLockToken) {
+          const { error: releaseError } = await supabaseAdmin.rpc('release_payluk_customer_operation_lock', {
+            p_customer_id: await getPaylukCustomerId(user.id),
+            p_lock_token: paylukLockToken,
+          });
+          if (releaseError) console.error('[complete] Failed to release Payluk operation lock:', releaseError.message);
+        }
       }
 
       // seller_amount records this escrow's proceeds, including its provider fee.
@@ -103,6 +147,7 @@ export async function POST(
       .from('escrow_transactions')
       .update({
         status: EscrowStatus.COMPLETED,
+        delivered_at: transaction.status === EscrowStatus.DELIVERED ? undefined : new Date().toISOString(),
         completed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
