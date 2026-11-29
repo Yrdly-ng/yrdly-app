@@ -83,7 +83,7 @@ export function MarketplaceScreen({
           .select(
             "*, user:public_profiles!posts_user_id_fkey(id, name, avatar_url, phone_verified)",
           )
-          .eq("category", "For Sale")
+          .in("category", ["For Sale", "Giveaway"])
           .eq("is_sold", false);
         if (filterState) query = query.eq("state", filterState);
         if (filterLga) query = query.eq("lga", filterLga);
@@ -92,7 +92,7 @@ export function MarketplaceScreen({
           ascending: false,
         });
         if (error) throw error;
-        if (current) setItems(data || []);
+        if (current) { const blockedUsers = (profile as (typeof profile & { blocked_users?: string[] }) | null)?.blocked_users || []; setItems((data || []).filter((item) => !blockedUsers.includes(item.user_id))); }
       } catch {
         if (current) {
           setItems([]);
@@ -106,7 +106,7 @@ export function MarketplaceScreen({
     return () => {
       current = false;
     };
-  }, [filterState, filterLga, filterWard, retry]);
+  }, [filterState, filterLga, filterWard, retry, profile]);
 
   const filteredItems = useMemo(
     () =>
