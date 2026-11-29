@@ -5,7 +5,7 @@ const sql = readFileSync('supabase/migrations/20261129180000_catalog_items_colum
 
 test('catalog migration removes broad grants and never grants transaction or moderation columns', () => {
   assert.ok(sql.includes('REVOKE ALL PRIVILEGES ON TABLE public.catalog_items FROM PUBLIC, anon, authenticated;'));
-  const selectGrant = sql.match(/GRANT SELECT \\([\\s\\S]*?\\) ON TABLE public\\.catalog_items TO anon, authenticated;/)?.[0] || '';
+  const selectGrant = sql.match(/GRANT SELECT \([\s\S]*?\) ON TABLE public\.catalog_items TO anon, authenticated;/)?.[0] || '';
   assert.ok(selectGrant, 'expected an explicit column-level SELECT grant');
   assert.equal(selectGrant.includes('moderation_status'), false);
   assert.equal(/GRANT [^;]*transaction_id/i.test(sql), false);
