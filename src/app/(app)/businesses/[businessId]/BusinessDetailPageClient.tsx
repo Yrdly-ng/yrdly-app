@@ -40,7 +40,7 @@ export default function BusinessDetailPage() {
         .from("businesses")
         // Only public presentation fields are returned to the browser.
         .select(
-          "id, name, category, description, location, image_urls, created_at, state, lga, ward, rating, review_count, hours, phone, email, website, owner_name, owner_avatar, cover_image, logo, logo_url, mode, is_active, verified_seller, is_verified"
+          "id, name, category, description, location, image_urls, created_at, state, lga, ward, rating, review_count, hours, phone, email, website, owner_name, owner_avatar, cover_image, logo, logo_url, mode, is_active"
         )
         .eq("id", businessId);
       if (!isOwner) {
@@ -87,8 +87,7 @@ export default function BusinessDetailPage() {
         owner_avatar: viewerContext.ownerAvatar || businessData.owner_avatar,
         cover_image: businessData.cover_image || businessData.image_urls?.[0],
         logo: getBusinessLogo(businessData) ?? undefined,
-        verified_seller:
-          businessData.verified_seller || businessData.is_verified || false,
+        verified_seller: false,
         catalog: [],
       };
 
