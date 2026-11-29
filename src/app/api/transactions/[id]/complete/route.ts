@@ -74,12 +74,14 @@ export async function POST(
     // Use a short-lived database lock so simultaneous receipt confirmations for different
     // purchases by the same buyer are serialized across serverless instances.
     let paylukLockToken: string | null = null;
+    let paylukCustomerId: string | null = null;
     if (transaction.payment_provider === 'payluk') {
+      paylukCustomerId = await getPaylukCustomerId(user.id);
       const lockToken = randomUUID();
       let acquired = false;
       for (let attempt = 0; attempt < 20; attempt++) {
         const { data: lockResult, error: lockError } = await supabaseAdmin.rpc('acquire_payluk_customer_operation_lock', {
-          p_customer_id: await getPaylukCustomerId(user.id),
+          p_customer_id: paylukCustomerId,
           p_lock_token: lockToken,
           p_ttl_seconds: 45,
         });
@@ -107,7 +109,7 @@ export async function POST(
         return NextResponse.json({ error: 'Payluk escrow ID missing on this transaction' }, { status: 500 });
       }
       try {
-        const buyerPaylukId = await getPaylukCustomerId(user.id);
+        const buyerPaylukId = paylukCustomerId || await getPaylukCustomerId(user.id);
         await beginCampaignReceipt(transactionId, user.id);
         const released = await PaylukService.confirmDelivery(buyerPaylukId, transaction.payluk_escrow_id);
         await finishCampaignReceipt(transactionId, user.id, transaction.payluk_escrow_id, released, Number(transaction.amount));
