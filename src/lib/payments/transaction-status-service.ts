@@ -5,6 +5,13 @@ export class TransactionStatusService {
   // API remains the cross-tab, cross-device and cross-instance safety boundary.
   private static completionQueue: Promise<void> = Promise.resolve();
 
+import { supabase } from '../supabase/supabase';
+
+export class TransactionStatusService {
+  // Queue receipt confirmations in this browser session. The database lock in the
+  // API remains the cross-tab, cross-device and cross-instance safety boundary.
+  private static completionQueue: Promise<void> = Promise.resolve();
+
   private static async performCompleteTransaction(transactionId: string): Promise<void> {
     const operation = this.completionQueue.then(() => this.performCompleteTransaction(transactionId));
     this.completionQueue = operation.catch(() => undefined);
