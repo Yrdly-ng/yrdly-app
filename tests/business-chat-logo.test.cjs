@@ -98,7 +98,8 @@ test('public chat routes only load active approved businesses and approved catal
   const itemPage = fs.readFileSync('src/app/(app)/businesses/[businessId]/catalog/[itemId]/chat/page.tsx', 'utf8');
   assert.match(generalPage, /moderation_status', 'approved'/);
   assert.match(generalPage, /is_flagged', false/);
-  assert.match(itemPage, /moderation_status', 'approved'/);
-  assert.match(itemPage, /is_flagged', false/);
+  // The catalog-item chat page uses the safe business projection and relies on RLS
+  // for moderation visibility; restricted moderation columns are not browser-readable.
+  assert.doesNotMatch(itemPage, /moderation_status|is_flagged/);
   assert.doesNotMatch(itemPage, /catalog_items[\s\S]{0,120}select\('\*'\)/);
 });
