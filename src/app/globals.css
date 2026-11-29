@@ -117,9 +117,9 @@
     --yrdly-severity-urgent-icon: #EF4444;
   }
 
+  /* Keep the display utility on the display face; body typography stays in --font-sans. */
   button.font-yrdly-display, a.font-yrdly-display { font-family: var(--yrdly-font-display), sans-serif; }
   .font-wordmark { font-family: "Unbounded", "Bricolage Grotesque", sans-serif; font-weight: 800; letter-spacing: -0.04em; }
-  button.font-yrdly-display, a.font-yrdly-display { font-family: var(--yrdly-font-body), sans-serif; }
 
   /* Inline-style color tokens */
   :root {
