@@ -124,6 +124,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Could not verify the latest transaction status. Please refresh and try again.' }, { status: 503 });
     }
     if (latest.status === EscrowStatus.COMPLETED) {
+      try {
+        const escrow = tx.payluk_tx_ref ? await PaylukService.verifyEscrow(tx.payluk_tx_ref) : null;
+        if (escrow) await finishCampaignReceipt(transactionId, user.id, tx.payluk_escrow_id, escrow, Number(tx.amount));
+      } catch {
+        return NextResponse.json({ error: 'Campaign completion evidence requires reconciliation.' }, { status: 503 });
+      }
       return NextResponse.json({ success: true, alreadyCompleted: true });
     }
     if (![EscrowStatus.PAID, EscrowStatus.SHIPPED, EscrowStatus.DELIVERED].includes(latest.status as EscrowStatus)) {
