@@ -177,8 +177,7 @@ export function BusinessDetailScreen({
       }
       try {
         const { data, error } = await supabase
-          .from("business_favorites")
-          .select("id")
+          .from("business_favorites")          .select("id")
           .eq("business_id", business.id)
           .eq("user_id", user.id)
           .maybeSingle();
@@ -285,19 +284,13 @@ export function BusinessDetailScreen({
 
   const refreshCatalog = async () => {
     try {
-      const catalogQuery = isOwner
-        ? supabase
-            .from("catalog_items")
-            .select("*")
-            .eq("business_id", business.id)
-            .order("created_at", { ascending: false })
-        : supabase
-            .from("catalog_items")
-            .select("id, business_id, title, description, price, images, category, in_stock, created_at, updated_at")
-            .eq("business_id", business.id)
-            .eq("moderation_status", "approved")
-            .order("created_at", { ascending: false });
-      const { data, error } = await catalogQuery;
+      // Keep browser reads on the approved public projection. RLS exposes
+      // the owner's pending rows without granting access to moderation metadata.
+      const { data, error } = await supabase
+        .from("catalog_items")
+        .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
+        .eq("business_id", business.id)
+        .order("created_at", { ascending: false });
 
       if (error) throw error;
       setCatalogItems((data || []) as CatalogItem[]);
@@ -357,8 +350,7 @@ export function BusinessDetailScreen({
         description: "Failed to delete item",
         variant: "destructive",
       });
-    }
-  };
+    }  };
 
   const handleDeleteBusiness = async () => {
     if (!user || !isOwner) return;
@@ -537,8 +529,7 @@ export function BusinessDetailScreen({
                   : business.state || business.lga
                     ? [business.lga, business.state].filter(Boolean).join(", ")
                     : "Location not specified"}
-            </span>
-          </div>
+            </span>          </div>
           <GetDirectionsLink
             target={{ type: "business", id: business.id }}
             className="mt-3"
@@ -717,8 +708,7 @@ export function BusinessDetailScreen({
                         className="relative aspect-square bg-muted cursor-pointer"
                         onClick={() => !isOwner && onViewCatalogItem(item)}
                       >
-                        <Image
-                          src={getCatalogItemImage(item.images)}
+                        <Image                          src={getCatalogItemImage(item.images)}
                           alt={item.title}
                           width={200}
                           height={200}
@@ -898,258 +888,3 @@ export function BusinessDetailScreen({
                         {service.price != null && (
                           <span className="font-semibold text-primary">
                             {service.price_is_from ? "From " : ""}₦
-                            {Number(service.price).toLocaleString()}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {isOwner ? (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          router.push(
-                            `/businesses/${business.id}/manage-services`,
-                          )
-                        }
-                      >
-                        Edit services
-                      </Button>
-                    ) : (
-                      <Button
-                        onClick={() =>
-                          router.push(
-                            `/bookings/create?businessId=${encodeURIComponent(business.id)}&serviceId=${encodeURIComponent(service.id)}`,
-                          )
-                        }
-                      >
-                        Request booking
-                      </Button>
-                    )}
-                  </Card>
-                ))
-              ) : (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground mb-4">
-                    {isOwner
-                      ? "Add a service so customers can book you."
-                      : "No services are listed yet."}
-                  </p>
-                  {isOwner && (
-                    <Button
-                      onClick={() =>
-                        router.push(
-                          `/businesses/${business.id}/manage-services`,
-                        )
-                      }
-                    >
-                      Add your first service
-                    </Button>
-                  )}
-                </div>
-              )}
-            </TabsContent>
-          )}
-
-          <TabsContent value="about" className="p-4 mt-0 space-y-4">
-            <div>
-              <h3 className="font-semibold text-foreground mb-2">About</h3>
-              <p className="text-muted-foreground">{business.description}</p>
-            </div>
-
-            <div>
-              <h3 className="font-semibold text-foreground mb-2">
-                Contact Information
-              </h3>
-              <div className="space-y-2">
-                {business.email && (
-                  <div className="flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-muted-foreground">
-                      {business.email}
-                    </span>
-                  </div>
-                )}
-                {business.phone && (
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-muted-foreground">
-                      {business.phone}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                  <span
-                    className="text-muted-foreground"
-                    title={
-                      typeof business.location === "string"
-                        ? business.location
-                        : business.location?.address || "Location not specified"
-                    }
-                  >
-                    {typeof business.location === "string"
-                      ? shortenAddress(business.location, 50)
-                      : business.location?.address
-                        ? shortenAddress(business.location.address, 50)
-                        : business.state || business.lga
-                          ? [business.lga, business.state]
-                              .filter(Boolean)
-                              .join(", ")
-                          : "Location not specified"}
-                  </span>
-                </div>
-                {business.website && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">
-                      {business.website}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="font-semibold text-foreground mb-2">
-                Business Owner
-              </h3>
-              <div className="flex items-center gap-3">
-                <Avatar className="w-12 h-12">
-                  <AvatarImage
-                    src={business.owner_avatar || "/placeholder.svg"}
-                  />
-                  <AvatarFallback>
-                    {business.owner_name?.[0] || "O"}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="font-semibold text-foreground">
-                    {business.owner_name}
-                  </p>
-                  <p className="text-sm text-muted-foreground">Owner</p>
-                </div>
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="reviews" className="p-4 mt-0 space-y-4">
-            {!isOwner && user && !hasReviewed && (
-              <WriteBusinessReviewDialog
-                businessId={business.id}
-                businessName={business.name}
-                onSuccess={handleReviewSuccess}
-              >
-                <Button className="w-full">
-                  <Star className="w-4 h-4 mr-2" />
-                  Write a Review
-                </Button>
-              </WriteBusinessReviewDialog>
-            )}
-            {reviewsError ? (
-              <div
-                role="alert"
-                className="rounded-2xl border border-destructive/30 p-5"
-              >
-                {reviewsError}
-                <Button
-                  variant="outline"
-                  className="ml-3"
-                  onClick={() => setLoadAttempt((value) => value + 1)}
-                >
-                  Try again
-                </Button>
-              </div>
-            ) : loading ? (
-              <div className="space-y-4">
-                {[...Array(3)].map((_, i) => (
-                  <Card key={i} className="p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 bg-muted rounded-full animate-pulse" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 bg-muted rounded animate-pulse w-1/3" />
-                        <div className="h-3 bg-muted rounded animate-pulse w-1/4" />
-                        <div className="h-4 bg-muted rounded animate-pulse" />
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            ) : reviews.length > 0 ? (
-              reviews.map((review) => (
-                <Card key={review.id} className="p-4">
-                  <div className="flex items-start gap-3">
-                    <Avatar className="w-10 h-10">
-                      <AvatarImage
-                        src={review.users?.avatar_url || "/placeholder.svg"}
-                      />
-                      <AvatarFallback>
-                        {review.users?.name?.[0] || "U"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="font-semibold text-foreground">
-                          {review.users?.name || "Anonymous"}
-                        </p>
-                        <div className="flex items-center gap-1">
-                          <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
-                          <span className="text-sm">{review.rating}</span>
-                        </div>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {review.comment}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(review.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              ))
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-muted-foreground">
-                  {isOwner
-                    ? "Customer reviews will appear here."
-                    : "No reviews yet. Be the first to review this business!"}
-                </p>
-              </div>
-            )}
-          </TabsContent>
-        </div>
-      </Tabs>
-
-      <CreateBusinessDialog
-        open={isEditBusinessOpen}
-        onOpenChange={setIsEditBusinessOpen}
-        businessToEdit={business}
-        onCreated={onBusinessUpdated}
-      />
-
-      <AlertDialog
-        open={isDeleteBusinessOpen}
-        onOpenChange={setIsDeleteBusinessOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {business.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The business will be removed from customer listings. Its bookings,
-              reviews, and business records will be preserved.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeletingBusiness}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteBusiness}
-              disabled={isDeletingBusiness}
-            >
-              {isDeletingBusiness ? "Deleting..." : "Delete Business"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
-}
