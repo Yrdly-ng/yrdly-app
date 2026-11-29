@@ -5,7 +5,6 @@ ALTER TABLE public.catalog_items ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Anyone can view catalog items" ON public.catalog_items;
 DROP POLICY IF EXISTS "Business owners can manage their catalog items" ON public.catalog_items;
-DROP POLICY IF EXISTS "active_account_session" ON public.catalog_items;
 DROP POLICY IF EXISTS "catalog public approved select" ON public.catalog_items;
 DROP POLICY IF EXISTS "catalog owners manage own items" ON public.catalog_items;
 
