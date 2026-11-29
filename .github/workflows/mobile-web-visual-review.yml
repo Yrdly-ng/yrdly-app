@@ -47,6 +47,8 @@ jobs:
       - run: pnpm test:business
       - name: Validate Google measurement regressions
         run: node --test tests/google-measurement.test.cjs
+      - name: Validate catalog public projections
+        run: node --test tests/catalog-public-read-projection.test.cjs tests/catalog-items-security-migration.test.cjs
       - name: Validate legacy alerts admin-only migration contract
         run: node --test tests/legacy-alerts-security-migration.test.cjs
       - name: Check daily-question context and visibility
