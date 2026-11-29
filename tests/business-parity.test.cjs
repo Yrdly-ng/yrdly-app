@@ -357,3 +357,15 @@ test("business discovery shows approved real storefronts and retains cards after
   }
   assert.equal(removed.length, channels.length);
 });
+
+test("catalog product detail only selects columns present in the live businesses schema", () => {
+  const source = fs.readFileSync(
+    "src/app/(app)/businesses/[businessId]/catalog/[itemId]/page.tsx",
+    "utf8",
+  );
+  const businessProjection = source.match(/\.from\("businesses"\)[\s\S]*?\.select\(\s*"([^"]+)"/);
+  assert.ok(businessProjection, "product detail must have an explicit businesses projection");
+  const columns = businessProjection[1].split(",").map((column) => column.trim());
+  assert.ok(!columns.includes("verified_seller"), "verified_seller is not a businesses column");
+  assert.ok(!columns.includes("is_verified"), "is_verified is not a businesses column");
+});

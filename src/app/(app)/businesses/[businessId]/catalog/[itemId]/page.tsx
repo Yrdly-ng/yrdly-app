@@ -28,10 +28,10 @@ export default function CatalogItemPage() {
       const [businessResult, itemResult] = await Promise.all([
         supabase
           .from("businesses")
-          // Limit the browser response to business detail fields required by this page; omit admin and moderation metadata.
+          // Keep this projection aligned with the live businesses table schema.
           .select(
-          "id, owner_id, name, category, description, location, image_urls, created_at, state, lga, ward, rating, review_count, hours, phone, email, website, owner_name, owner_avatar, cover_image, logo, logo_url, mode, is_active, verified_seller, is_verified"
-        )
+            "id, owner_id, name, category, description, location, image_urls, created_at, state, lga, ward, rating, review_count, hours, phone, email, website, owner_name, owner_avatar, cover_image, logo, logo_url, mode, is_active",
+          )
           .eq("id", businessId)
           .eq("is_active", true)
           .single(),
@@ -49,11 +49,13 @@ export default function CatalogItemPage() {
         ...data,
         cover_image: data.cover_image || data.image_urls?.[0],
         logo: getBusinessLogo(data) ?? undefined,
-        verified_seller: data.verified_seller || data.is_verified || false,
+        // Seller verification belongs to the user profile, not businesses.
+        verified_seller: false,
         catalog: [],
       });
       setCatalogItem(itemResult.data);
-    } catch {
+    } catch (cause) {
+      console.error("Error loading catalog item:", cause);
       setError(
         "We couldn’t load this product. It may have been removed, or your connection needs another try.",
       );
