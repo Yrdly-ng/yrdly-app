@@ -175,7 +175,7 @@ export async function POST(
       .from('escrow_transactions')
       .update({
         status: EscrowStatus.COMPLETED,
-        delivered_at: transaction.status === EscrowStatus.DELIVERED ? undefined : new Date().toISOString(),
+        ...(transaction.status === EscrowStatus.DELIVERED ? {} : { delivered_at: new Date().toISOString() }),
         completed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
