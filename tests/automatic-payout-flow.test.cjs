@@ -42,8 +42,18 @@ function databaseAdapter(db) {
           "submit_automatic_payout_attempt",
           "requeue_automatic_payout",
           "finish_automatic_payout_recovery",
+          "acquire_payluk_customer_operation_lock",
+          "release_payluk_customer_operation_lock",
+          "begin_campaign_receipt",
+          "finish_campaign_receipt",
         ].includes(name),
       );
+      if (["acquire_payluk_customer_operation_lock", "begin_campaign_receipt", "finish_campaign_receipt"].includes(name)) {
+        return { data: true, error: null };
+      }
+      if (name === "release_payluk_customer_operation_lock") {
+        return { data: true, error: null };
+      }
       const values = Object.values(args);
       try {
         const result = await db.query(

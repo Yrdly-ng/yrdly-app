@@ -65,7 +65,7 @@ function fixture({age=TWO_HOURS_MS + 1000, owner='other-buyer', provider=true, r
     '@/lib/payluk-service':{PaylukService:{
       verifyEscrow:async()=>({status:remoteStatus,state:remoteStatus==='PENDING'?'AWAITING_PAYMENT':'OPENED'}),
       deleteEscrow:async(id,token)=>{assert.equal(id,'provider-seller');assert.equal(token,'old-token');if(deleteFails)throw Error('Provider unavailable');deleted=true;},
-      updateCustomerPermissions:async()=>{},createEscrow:async()=>{assert.equal(released,true);created++;return{id:'new-escrow',paymentToken:'new-token',fee:20};},addAdditionalFee:async()=>{},
+      updateCustomerPermissions:async()=>{},createEscrow:async()=>{assert.equal(released,true);created++;return{id:'new-escrow',paymentToken:'new-token',fee:75,additionalFee:0};},addAdditionalFee:async()=>{},
     }},
   });
   return {run:()=>POST(new Request('https://qa.invalid',{method:'POST',body:JSON.stringify({itemId:'item',buyerId:'buyer',sellerId:'seller',price:2500,itemType})})),state:()=>({released,deleted,created,paid})};
