@@ -16,6 +16,8 @@ import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
 import { GlassCard } from "@/components/GlassCard";
 import { Phone } from "lucide-react";
+import { BuyButton } from "@/components/escrow/BuyButton";
+import { ClaimButton } from "@/components/escrow/ClaimButton";
 
 interface MarketplaceItemCardProps {
   item: Post;
@@ -253,7 +255,7 @@ export function MarketplaceItemCard({
 
       {/* Action Footer */}
       {!isOwner && !item.is_sold && (
-        <div className="px-3 pb-3 sm:px-4 sm:pb-4">
+        <div className="space-y-2 px-3 pb-3 sm:px-4 sm:pb-4">
           <button
             onClick={handleMessage}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary/10 py-2 text-sm font-semibold text-primary hover:bg-primary/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -261,6 +263,23 @@ export function MarketplaceItemCard({
             <MessageCircle className="h-3.5 w-3.5" />
             <span>Chat seller</span>
           </button>
+          {item.price === 0 ? (
+            <ClaimButton
+              itemId={item.id}
+              itemTitle={item.title || item.text || "Free item"}
+              sellerId={item.user_id}
+            />
+          ) : (
+            <BuyButton
+              itemId={item.id}
+              itemTitle={item.title || item.text || "Marketplace item"}
+              itemImageUrl={imageUrl || undefined}
+              price={Number(item.price || 0)}
+              condition={item.condition || "Used"}
+              sellerId={item.user_id}
+              sellerName={sellerName}
+            />
+          )}
         </div>
       )}
     </GlassCard>

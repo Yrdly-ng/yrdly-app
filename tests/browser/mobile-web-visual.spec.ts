@@ -633,7 +633,7 @@ for (const theme of ["light", "dark"] as const) {
     let failCatalog = false;
     await page.route("**/rest/v1/posts?**", async route => {
       const url = new URL(route.request().url());
-      if (route.request().method() !== "GET" || url.searchParams.get("category") !== "eq.For Sale") return route.continue();
+      if (route.request().method() !== "GET" || !["eq.For Sale", "in.(For Sale,Giveaway)"].includes(url.searchParams.get("category") || "")) return route.continue();
       return failCatalog
         ? route.fulfill({ status: 503, json: { message: "QA simulated network failure" } })
         : route.fulfill({ json: fixtures });
@@ -649,7 +649,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       await page.evaluate(async () => { await document.fonts.ready; });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), page.getByRole("button", { name: "Save item", exact: true }).first(), page.getByRole("combobox", { name: "Sort listings" })]) {
+      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), page.getByRole("button", { name: /^(Save|Unsave) item$/, exact: false }).first(), page.getByRole("combobox", { name: "Sort listings" })]) {
         const bounds = await control.boundingBox();
         expect(bounds?.height).toBeGreaterThanOrEqual(44);
       }
