@@ -172,7 +172,7 @@ async function fixture(options = {}) {
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE TABLE seller_accounts (id uuid PRIMARY KEY, user_id uuid, is_active boolean, is_primary boolean, verification_status text, account_updated_at timestamptz, account_type text, account_details jsonb);
     CREATE TABLE users (id uuid PRIMARY KEY, payluk_customer_id text, phone text, phone_verified boolean, name text, legal_name text, is_admin boolean DEFAULT false);
-    CREATE TABLE escrow_transactions (id uuid PRIMARY KEY, seller_id uuid, buyer_id uuid, seller_amount numeric, amount numeric, total_amount numeric, commission numeric, status text, item_id uuid, item_type text, payment_provider text, payluk_escrow_id text, payluk_tx_ref text, payment_reference text, metadata jsonb, completed_at timestamptz, updated_at timestamptz);
+    CREATE TABLE escrow_transactions (id uuid PRIMARY KEY, seller_id uuid, buyer_id uuid, seller_amount numeric, amount numeric, total_amount numeric, commission numeric, status text, item_id uuid, item_type text, payment_provider text, payluk_escrow_id text, payluk_tx_ref text, payment_reference text, metadata jsonb, delivered_at timestamptz, completed_at timestamptz, updated_at timestamptz);
     CREATE TABLE payout_requests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid, account_id uuid, amount numeric, status text, transaction_id uuid, payment_provider text, transaction_reference text, failure_reason text, execution_stage text, processed_at timestamptz, receipt_snapshot jsonb);
     CREATE UNIQUE INDEX payout_requests_transaction_id_key ON payout_requests(transaction_id) WHERE transaction_id IS NOT NULL;
     CREATE TABLE disputes (id uuid PRIMARY KEY, transaction_id uuid);
