@@ -143,6 +143,7 @@ export async function POST(
         await beginCampaignReceipt(transactionId, user.id);
         const released = await PaylukService.confirmDelivery(buyerPaylukId, transaction.payluk_escrow_id);
         await finishCampaignReceipt(transactionId, user.id, transaction.payluk_escrow_id, released, Number(transaction.amount));
+        releasePaylukLockAfterDbUpdate = true;
       } catch (paylukErr: any) {
         const msg: string = paylukErr?.message ?? '';
         const escrow = transaction.payluk_tx_ref ? await PaylukService.verifyEscrow(transaction.payluk_tx_ref).catch(() => null) : null;
@@ -158,13 +159,12 @@ export async function POST(
           return NextResponse.json({ error: 'We could not confirm the release with Payluk. Your funds remain protected; please try again shortly.' }, { status: 502 });
         }
         if (escrow) await finishCampaignReceipt(transactionId, user.id, transaction.payluk_escrow_id, escrow, Number(transaction.amount));
+        releasePaylukLockAfterDbUpdate = true;
         console.warn('[complete] Payluk escrow already closed — proceeding to DB update.');
       } finally {
         if (paylukLockToken && !releasePaylukLockAfterDbUpdate) await releasePaylukLock();
       }
       // Keep the buyer lock until the local COMPLETED state is persisted.
-      releasePaylukLockAfterDbUpdate = Boolean(paylukLockToken);
-
       // seller_amount records this escrow's proceeds, including its provider fee.
       // A wallet balance also includes other sales and withdrawals; it cannot
       // replace the transaction amount. Payouts separately cap available funds.
