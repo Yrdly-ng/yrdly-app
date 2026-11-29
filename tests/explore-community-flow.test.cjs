@@ -224,39 +224,39 @@ test("switching Nearby and Communities keeps the community search until the user
   }
 });
 
-test("legacy people and communities links redirect into the matching Explore mode", () => {
-  for (const [file, expected] of [
-    ["src/app/(app)/community/page.tsx", "/explore?tab=discover&mode=nearby"],
-    [
-      "src/app/(app)/communities/page.tsx",
-      "/explore?tab=discover&mode=communities",
-    ],
+test("Community is a unified directory while the legacy groups URL keeps its Explore redirect", () => {
+  const communityPage = fs.readFileSync("src/app/(app)/community/page.tsx", "utf8");
+  for (const required of [
+    'label: "People"',
+    'label: "Businesses"',
+    'label: "Groups"',
+    "CommunityScreen",
+    "BusinessesScreen",
+    "CommunityDirectory",
+    'backTarget="/community?section=businesses"',
   ]) {
-    const module = { exports: {} };
-    const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        jsx: ts.JsxEmit.ReactJSX,
-      },
-    }).outputText;
-    let redirected;
-    new Function("module", "exports", "require", code)(
-      module,
-      module.exports,
-      (name) => {
-        if (name === "next/navigation")
-          return {
-            redirect(url) {
-              redirected = url;
-              throw new Error("fixture redirect");
-            },
-          };
-        if (name === "@/components/communities/CommunityScreen")
-          return { CommunityScreen: () => null };
-        return require(name);
-      },
-    );
-    assert.throws(() => module.exports.default(), /fixture redirect/);
-    assert.equal(redirected, expected);
+    assert.ok(communityPage.includes(required), `Community page should include ${required}`);
   }
+
+  const file = "src/app/(app)/communities/page.tsx";
+  const module = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+    },
+  }).outputText;
+  let redirected;
+  new Function("module", "exports", "require", code)(
+    module,
+    module.exports,
+    (name) => ({
+      redirect(url) {
+        redirected = url;
+        throw new Error("fixture redirect");
+      },
+    }),
+  );
+  assert.throws(() => module.exports.default(), /fixture redirect/);
+  assert.equal(redirected, "/explore?tab=discover&mode=communities");
 });
