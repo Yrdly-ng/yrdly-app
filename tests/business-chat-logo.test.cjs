@@ -87,11 +87,11 @@ test('business detail keeps the business owner ID server-side for non-owners', (
 
 test('business catalog reads use an explicit safe projection for owners and visitors', () => {
   const screen = fs.readFileSync('src/components/businesses/BusinessDetailScreen.tsx', 'utf8');
-  const safeProjection = /\\.select\("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at"\)/;
+  const safeProjection = /\.select\("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at"\)/;
   assert.match(screen, safeProjection);
-  assert.doesNotMatch(screen, /catalog_items[\\s\\S]{0,300}\\.select\("\*"\)/);
+  assert.doesNotMatch(screen, /catalog_items[\s\S]{0,300}\.select\("\*"\)/);
   assert.doesNotMatch(screen, /moderation_status|transaction_id/);
-  assert.match(screen, /\\.eq\("business_id", business\.id\)/);
+  assert.match(screen, /\.eq\("business_id", business\.id\)/);
 });
 test('public chat routes only load active approved businesses and approved catalog items', () => {
   const generalPage = fs.readFileSync('src/app/(app)/businesses/[businessId]/chat/page.tsx', 'utf8');
