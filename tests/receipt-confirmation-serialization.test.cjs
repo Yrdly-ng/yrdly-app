@@ -9,6 +9,10 @@ test('receipt completion serializes Payluk writes per buyer across server instan
   const migration = read('supabase/migrations/20261129100000_payluk_customer_operation_locks.sql');
   assert.match(route, /acquire_payluk_customer_operation_lock/);
   assert.match(route, /release_payluk_customer_operation_lock/);
+  const legacyRoute = read('src/app/api/payluk/confirm-delivery/route.ts');
+  assert.match(legacyRoute, /acquire_payluk_customer_operation_lock/);
+  assert.match(legacyRoute, /release_payluk_customer_operation_lock/);
+  assert.match(legacyRoute, /p_ttl_seconds:\s*180/);
   assert.match(route, /p_ttl_seconds:\s*180/);
   assert.match(route, /for \(let attempt = 0; attempt < 20; attempt\+\+\)/);
   assert.match(route, /Re-read after acquiring the lock/);
