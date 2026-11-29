@@ -196,7 +196,7 @@ export default function TransactionDetailsPage() {
     if (!tx || !user) return;
     try {
       setActionLoading(true);
-      await TransactionStatusService.confirmDelivered(tx.id, user.id);
+      // The completion endpoint handles Payluk release and records delivery atomically.
       await TransactionStatusService.completeTransaction(tx.id);
       toast({ title: 'Success', description: 'Receipt confirmed! Funds released to seller.' });
       await fetchTx();

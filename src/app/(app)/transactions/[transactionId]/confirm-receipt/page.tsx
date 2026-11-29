@@ -78,14 +78,13 @@ export default function ConfirmReceiptPage() {
     if (!user) return;
     setLoading(true);
     try {
-      // Step 1: Confirm delivery received
-      await TransactionStatusService.confirmDelivered(transactionId, user.id);
-      // Step 2: Immediately complete the transaction and release funds
+      // Complete the buyer action in one server-side flow. The API records delivery
+      // only after Payluk confirms the release, avoiding a split client-side transition.
       await TransactionStatusService.completeTransaction(transactionId);
       toast({ title: "Receipt confirmed!", description: "Funds have been released to the seller." });
       router.push(`/transactions/${transactionId}`);
-    } catch {
-      toast({ title: "Error", description: "Could not confirm receipt. Try again.", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Could not confirm receipt. Your funds remain protected; please try again shortly.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
