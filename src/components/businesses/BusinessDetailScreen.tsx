@@ -147,7 +147,8 @@ export function BusinessDetailScreen({
         const { data, error } = await supabase
           .from("business_reviews")
           .select(
-            `            *,
+            `
+            *,
             users:public_profiles!business_reviews_user_id_fkey(
               name,
               avatar_url
@@ -291,6 +292,7 @@ export function BusinessDetailScreen({
         .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
         .eq("business_id", business.id)
         .order("created_at", { ascending: false });
+
       if (error) throw error;
       setCatalogItems((data || []) as CatalogItem[]);
     } catch (error) {
@@ -439,7 +441,8 @@ export function BusinessDetailScreen({
             variant="ghost"
             size="icon"
             className="bg-background/80 backdrop-blur-sm hover:bg-background"
-            onClick={handleShare}          >
+            onClick={handleShare}
+          >
             <Share2 className="w-5 h-5" />
           </Button>
           <Button
@@ -588,7 +591,8 @@ export function BusinessDetailScreen({
               onClick={() => onMessageOwner(business)}
             >
               <MessageCircle className="w-4 h-4 mr-2" />
-              Message            </Button>
+              Message
+            </Button>
           )}
           <Button
             variant="outline"
@@ -737,7 +741,8 @@ export function BusinessDetailScreen({
                           {/* Owner Controls */}
                           {isOwner && (
                             <DropdownMenu>
-                              <DropdownMenuTrigger asChild>                                <Button
+                              <DropdownMenuTrigger asChild>
+                                <Button
                                   aria-label="More options"
                                   variant="ghost"
                                   size="icon"
@@ -886,7 +891,8 @@ export function BusinessDetailScreen({
                         </span>
                         {service.price != null && (
                           <span className="font-semibold text-primary">
-                            {service.price_is_from ? "From " : ""}₦                            {Number(service.price).toLocaleString()}
+                            {service.price_is_from ? "From " : ""}₦
+                            {Number(service.price).toLocaleString()}
                           </span>
                         )}
                       </div>
@@ -1035,7 +1041,8 @@ export function BusinessDetailScreen({
             {reviewsError ? (
               <div
                 role="alert"
-                className="rounded-2xl border border-destructive/30 p-5"              >
+                className="rounded-2xl border border-destructive/30 p-5"
+              >
                 {reviewsError}
                 <Button
                   variant="outline"
