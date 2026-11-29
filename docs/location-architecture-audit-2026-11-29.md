@@ -13,7 +13,15 @@
 3. **The web and mobile clients have separate Google integrations and credentials.** A key or API fix on one client does not automatically fix the other.
 4. **YRDLY's map content comes from Supabase, not Google.** The clients query businesses, events, marketplace posts, and permitted friend locations from Supabase, then convert valid coordinates into map markers. Google is used for map rendering, Places, some geocoding, and directions.
 5. **The live database already has PostGIS 3.3.7.** It stores geography columns and supports distance queries. The dedicated Nearby People feature already uses PostGIS `ST_DWithin`; the broader business/post discovery functions rank by Ward/LGA/State rather than calculating actual distance.
-6. **A server-side Maps proxy exists, but rollout is incomplete/inconsistent.** The mobile Places wrapper is controlled by a build-time flag. The web Places hook still uses the browser Google Maps JavaScript Places library directly. Mobile map address enrichment calls the server geocoding proxy route directly.
+6. **A server-side Maps proxy exists, but rollout is incomplete/inconsistent.** Other mobile Places-dependent screens found in the repository include:
+- `src/app/settings/location.tsx`: editing the user's location.
+- `src/app/create-alert.tsx`: selecting the affected area for a safety/community alert.
+- `src/app/marketplace/edit/[id].tsx`: editing a marketplace listing location.
+- `src/components/events/CreateEventForm.tsx`: shared event creation form.
+
+Together with onboarding, business creation, event creation and marketplace creation, this confirms that the shared mobile Places component feeds several independent workflows. The onboarding fallback in PR #67 does not yet provide a fallback for all of these creation/edit flows.
+
+The mobile Places wrapper is controlled by a build-time flag. The web Places hook still uses the browser Google Maps JavaScript Places library directly. Mobile map address enrichment calls the server geocoding proxy route directly.
 7. **Google billing failure should not erase saved location records.** Records with valid coordinates should still be retrievable from Supabase. Map tiles, autocomplete, geocoding and directions can fail independently.
 
 ## Repository scope and boundaries
@@ -170,7 +178,7 @@ Uses `GooglePlacesAutocomplete`, fetches place details, stores `lat`/`lng`, and 
 
 If Places is down, the mobile business address selection is impaired. The business form does not currently have a visible administrative-area fallback in the inspected code.
 
-Web business creation should be traced through its actual form usage of `LocationInput`; that component blocks rendering while Places is not ready.
+Web business creation persists the location JSONB through `src/hooks/use-posts.tsx`; the hook documents that the geopoint is supplied by the Places-backed location input. The shared web `LocationInput` blocks rendering while Places is not ready.
 
 ### 3. Event creation
 Mobile files:
@@ -181,11 +189,15 @@ Uses the shared Places autocomplete component for the venue. Event records use t
 
 Google failure affects new venue selection and coordinate resolution; it does not delete existing event records.
 
+The web event creation page `src/app/(app)/events/create/page.tsx` also uses the shared `LocationInput`, and therefore inherits its Places-readiness dependency.
+
 ### 4. Marketplace creation
 Mobile file:
 - `src/app/create-for-sale.tsx`
 
 Uses the shared Places autocomplete component. Marketplace records are stored in `posts`, with structured JSON `location`, `state`, `lga`, `ward`, `lat`, `lng`, and `location_geom` fields available in the live schema. Older content may use JSON location shapes or lack coordinates.
+
+The web marketplace create and edit pages (`src/app/(app)/marketplace/create/page.tsx` and `src/app/(app)/marketplace/edit/[itemId]/page.tsx`) use the same Places-backed `LocationInput`. The generic component currently returns a skeleton instead of a local fallback while the Places hook is not ready.
 
 ### 5. Maps and discovery
 
