@@ -74,7 +74,7 @@ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rec
  await p.goto(base+'/explore?tab=discover&mode=communities',{waitUntil:'domcontentloaded'});
  const submissionsSection = p.locator('summary').filter({hasText:'Your submissions'});
  await submissionsSection.waitFor();
- await p.getByRole('button',{name:'Dismiss Garden Circle'}).click();
+ await p.getByRole('button',{name:'Dismiss',exact:true}).click();
  await submissionsSection.waitFor({state:'hidden'});
  await p.reload({waitUntil:'domcontentloaded'});
  await p.getByRole('main').getByRole('button',{name:'Create',exact:true}).click();
