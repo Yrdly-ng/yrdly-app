@@ -46,6 +46,10 @@ async function handler(request: NextRequest) {
 
   for (const tx of transactions || []) {
     checked++;
+    if (!tx.buyer_id || !tx.seller_id || !tx.item_id || !tx.payluk_tx_ref || !tx.payluk_escrow_id) {
+      stillPending++;
+      continue;
+    }
     try {
       const escrow = await PaylukService.verifyEscrow(tx.payluk_tx_ref);
       // Verify identity, live environment and value before any local mutation.
