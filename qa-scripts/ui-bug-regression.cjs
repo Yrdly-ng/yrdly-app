@@ -52,7 +52,7 @@ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rec
  fs.mkdirSync(output,{recursive:true});
  for(const width of [320,768,1280]) {
   await p.setViewportSize({width,height:900});
-  for(const [path,heading] of [['/marketplace','Buy & sell nearby'],['/businesses','Your local directory'],['/events/event-1',event.title]]) {
+  for(const [path,heading] of [['/marketplace','Buy & sell nearby'],['/explore?tab=businesses','Your local directory'],['/events/event-1',event.title]]) {
     try { await p.goto(base+path,{waitUntil:'domcontentloaded',timeout:180000}); } catch(e) { if(!e.message.includes('ERR_ABORTED')) throw e; await p.goto(base+path,{waitUntil:'domcontentloaded',timeout:180000}); }
     await p.getByRole('heading',{name:heading,exact:true}).waitFor({timeout:120000});
     if(await p.getByText('Not now',{exact:true}).isVisible().catch(()=>false)) await p.getByText('Not now',{exact:true}).click();
