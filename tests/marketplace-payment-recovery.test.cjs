@@ -1,0 +1,105 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+
+function routeFixture({ funded = true, amountMatches = true, status = 'pending', userId = 'seller' } = {}) {
+  const tx = {
+    buyer_id: 'buyer', seller_id: 'seller', status, amount: 1200, commission: 36,
+    metadata: { payluk_fee_mode: 'native_commission_v1' }, payment_provider: 'payluk',
+    payluk_tx_ref: 'token-1', payluk_escrow_id: 'escrow-1',
+  };
+  const calls = { verify: 0, apply: 0, shippedNotice: 0 };
+  const admin = {
+    from(table) {
+      let mode = 'select', payload = null;
+      const q = {
+        select() { mode = 'select'; return q; },
+        update(value) { mode = 'update'; payload = value; return q; },
+        eq() { return q; },
+        maybeSingle: async () => {
+          if (table === 'users') return { data: { name: 'Seller' }, error: null };
+          return { data: mode === 'update' ? (Object.assign(tx, payload), { id: 'tx-1' }) : { ...tx }, error: null };
+        },
+        single: async () => ({ data: { name: 'Seller' }, error: null }),
+      };
+      return q;
+    },
+  };
+  const code = ts.transpileModule(
+    fs.readFileSync('src/app/api/transactions/[id]/status/route.ts', 'utf8'),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }
+  ).outputText;
+  const module = { exports: {} };
+  const response = { json: (body, init = {}) => ({ body, status: init.status || 200 }) };
+  const dependencies = {
+    'next/server': { NextResponse: response },
+    '@/lib/supabase/supabase-server': { getAuthenticatedUser: async () => ({ data: { user: { id: userId } }, error: null }) },
+    '@/lib/notifications/server-notification-service': { NotificationService: {
+      createItemShippedNotification: async () => { calls.shippedNotice++; },
+      createDeliveryConfirmedNotification: async () => {},
+    } },
+    '@/lib/supabase/supabase-admin': { supabaseAdmin: admin },
+    '@/lib/payments/payluk-service': { PaylukService: { verifyEscrow: async token => {
+      calls.verify++; assert.equal(token, 'token-1');
+      return { id: 'escrow-1', paymentToken: 'token-1', status: funded ? 'ONGOING' : 'PENDING',
+        state: funded ? 'OPENED' : 'AWAITING_PAYMENT', environment: 'live', amount: 1200, whoPays: 'seller', additionalFee: 0 };
+    } } },
+    '@/lib/payments/escrow-payment': { applyEscrowPayment: async () => { calls.apply++; tx.status = 'paid'; return true; } },
+    '@/lib/payments/payment-state': { paylukAmountsMatch: () => amountMatches },
+  };
+  vm.runInNewContext(code, { module, exports: module.exports, require: name => {
+    if (!dependencies[name]) throw new Error('Unexpected dependency: ' + name);
+    return dependencies[name];
+  }, console, Date });
+  return { handler: module.exports.POST, tx, calls };
+}
+
+test('seller shipping action reconciles a funded Payluk escrow before marking shipped', async () => {
+  const h = routeFixture();
+  const result = await h.handler({ json: async () => ({ action: 'shipped' }) }, { params: Promise.resolve({ id: 'tx-1' }) });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.success, true);
+  assert.equal(h.calls.verify, 1);
+  assert.equal(h.calls.apply, 1);
+  assert.equal(h.tx.status, 'shipped');
+  assert.equal(h.calls.shippedNotice, 1);
+});
+
+test('unfunded escrow cannot be marked shipped', async () => {
+  const h = routeFixture({ funded: false });
+  const result = await h.handler({ json: async () => ({ action: 'shipped' }) }, { params: Promise.resolve({ id: 'tx-1' }) });
+  assert.equal(result.status, 409);
+  assert.equal(h.calls.apply, 0);
+  assert.equal(h.tx.status, 'pending');
+  assert.equal(h.calls.shippedNotice, 0);
+});
+
+test('provider amount mismatch cannot be marked shipped', async () => {
+  const h = routeFixture({ amountMatches: false });
+  const result = await h.handler({ json: async () => ({ action: 'shipped' }) }, { params: Promise.resolve({ id: 'tx-1' }) });
+  assert.equal(result.status, 409);
+  assert.equal(h.calls.apply, 0);
+  assert.equal(h.tx.status, 'pending');
+});
+
+test('already-paid order ships without an unnecessary provider verification', async () => {
+  const h = routeFixture({ status: 'paid' });
+  const result = await h.handler({ json: async () => ({ action: 'shipped' }) }, { params: Promise.resolve({ id: 'tx-1' }) });
+  assert.equal(result.status, 200);
+  assert.equal(h.calls.verify, 0);
+  assert.equal(h.calls.apply, 0);
+  assert.equal(h.tx.status, 'shipped');
+});
+
+test('each resumed checkout uses a fresh Payluk payment-attempt reference', () => {
+  const source = fs.readFileSync('src/components/escrow/BuyButton.tsx', 'utf8');
+  assert.match(source, /reference:\s*`yrdly-\$\{data\.transactionId\}-\$\{crypto\.randomUUID\(\)\}`/);
+  assert.match(source, /txRef: data\.transactionId/);
+});
+
+test('delayed withdrawal reconciliation is scheduled on the existing daily cron', () => {
+  const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert.ok(config.crons.some(cron => cron.path === '/api/cron/expire-checkout-reservations'));
+});
