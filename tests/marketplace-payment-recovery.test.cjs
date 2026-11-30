@@ -102,4 +102,7 @@ test('each resumed checkout uses a fresh Payluk payment-attempt reference', () =
 test('delayed withdrawal reconciliation is scheduled on the existing daily cron', () => {
   const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
   assert.ok(config.crons.some(cron => cron.path === '/api/cron/expire-checkout-reservations'));
+  const route = fs.readFileSync('src/app/api/cron/expire-checkout-reservations/route.ts', 'utf8');
+  assert.match(route, /process\.env\.CRON_SECRET/);
+  assert.match(route, /process\.env\.PAYOUT_RECOVERY_CRON_SECRET/);
 });
