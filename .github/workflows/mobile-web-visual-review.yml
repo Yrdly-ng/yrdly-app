@@ -160,4 +160,4 @@ jobs:
             .qa-artifacts/browser-failures/**/*.png
           retention-days: 7
 
-# Final verification rerun: this comment intentionally changes no workflow behaviour.
+# Revalidation trigger: rerun the isolated visual suite after the WebKit HTTPS-origin correction; no workflow behaviour change.
