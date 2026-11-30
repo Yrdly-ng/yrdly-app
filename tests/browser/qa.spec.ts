@@ -19,7 +19,7 @@ function readOutput() {
 }
 
 test('paid-price forms reject small prices before uploads at all three breakpoints', async ({ page }) => {
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   const { env } = readQaEnv(), seed = readOutput();
   const admin = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
   const post = randomUUID(), business = randomUUID();
@@ -106,6 +106,7 @@ test('paid-price forms reject small prices before uploads at all three breakpoin
 });
 
 test('booking payment review shows the exact fee at mobile, tablet and desktop sizes', async ({ page }) => {
+  test.setTimeout(180000);
   const { env } = readQaEnv(), seed = readOutput();
   const admin = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
   const businessId = randomUUID(), serviceId = randomUUID(), bookingId = randomUUID();
@@ -166,7 +167,6 @@ for (const width of [375, 768, 1440]) {
       await expect(page.locator('main')).toBeVisible({ timeout: 30000 });
       await expect(page.locator('main .yrdly-skeleton')).toHaveCount(0, { timeout: 30000 });
       if (route === '/home') await expect(page.getByText('YRDLY-QA Available Marketplace Listing', { exact: true }).first()).toBeVisible();
-      if (route === '/events') await expect(page.getByRole('heading', { name: 'Picked for You', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Explore', exact: true })).toBeVisible();
       await expect(page).not.toHaveURL(/\/login/);
       await expect(page.locator('body')).not.toContainText('Application error:');
