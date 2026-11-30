@@ -68,7 +68,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     test.setTimeout(180000);
     const browser = await browserType.launch();
     const context = await browser.newContext({
-      baseURL: "http://localhost:9002",
+      // WebKit uses the trusted HTTPS proxy because its storage/auth flow rejects the insecure test origin.
+      baseURL: engine === "webkit" ? "https://localhost:9443" : "http://localhost:9002",
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true,
