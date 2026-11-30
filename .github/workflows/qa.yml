@@ -71,7 +71,7 @@ jobs:
           done
           node qa-scripts/live-regression.mjs
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Check responsive UI and community submissions
+      - name: Check responsive UI and profile dialog
         run: node qa-scripts/ui-bug-regression.cjs
         env:
           QA_UI_OUTPUT: .qa-artifacts/ui-screenshots
