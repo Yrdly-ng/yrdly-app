@@ -255,7 +255,9 @@ export function BuyButton({
 
           await pay({
             paymentToken: data.paylukPaymentToken,
-            reference: data.transactionId,
+            // Payluk requires a unique payment-attempt reference. The order ID remains
+            // the verification key; this fresh reference prevents retry collisions.
+            reference: `yrdly-${data.transactionId}-${crypto.randomUUID()}`,
             redirectUrl: `${window.location.origin}/transactions/${data.transactionId}`,
             brand: 'Yrdly',
             customerId: data.buyerPaylukId,
