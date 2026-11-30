@@ -70,7 +70,7 @@ jobs:
             sleep 1
           done
           node qa-scripts/live-regression.mjs
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - name: Check responsive UI and profile dialog
         run: node qa-scripts/ui-bug-regression.cjs
         env:
