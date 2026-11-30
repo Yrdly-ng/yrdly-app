@@ -15,7 +15,7 @@ function routeFixture({ funded = true, amountMatches = true, status = 'pending',
     from(table) {
       let mode = 'select', payload = null;
       const q = {
-        select() { mode = 'select'; return q; },
+        select() { if (!payload) mode = 'select'; return q; },
         update(value) { mode = 'update'; payload = value; return q; },
         eq() { return q; },
         maybeSingle: async () => {
