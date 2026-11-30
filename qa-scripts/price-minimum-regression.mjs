@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { createClient } from '@supabase/supabase-js';
 import { readQaEnv, readOutput, createAdminClient, QA_PREFIX } from './qa-common.mjs';
 
 const { env, projectRef } = await readQaEnv();
@@ -69,8 +70,17 @@ try {
     ok(await admin.rpc('abandon_checkout_reservation', { p_transaction_id: tx }));
     assert.equal(ok(await admin.from('catalog_items').select('quantity').eq('id', catalog).single()).quantity, 2);
   });
-  await check('booking checkout accepts the exact minimum using full-payment priority', async () => {
+  await check('booking checkout accepts the exact minimum after business acceptance, with full-payment priority', async () => {
     ok(await admin.from('bookings').insert({ id: booking, business_id: business, service_id: service, customer_id: seed.users.buyer, appointment_time: new Date(Date.now()+86400000).toISOString(), end_time: new Date(Date.now()+90000000).toISOString(), status: 'requested' }));
+    // A new booking cannot be paid while requested. Accept it through the same
+    // owner-authenticated RPC used by the business UI before exercising checkout.
+    const ownerClient = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { error: signInError } = await ownerClient.auth.signInWithPassword({ email: env.QA_SELLER_EMAIL, password: env.QA_SELLER_PASSWORD });
+    if (signInError) throw new Error(`QA seller sign-in failed: ${signInError.message}`);
+    const accepted = ok(await ownerClient.rpc('accept_service_booking', { p_booking_id: booking }));
+    assert.equal(accepted.id, booking);
+    assert.equal(accepted.status, 'confirmed');
+    await ownerClient.auth.signOut();
     const reserved = ok(await admin.rpc('reserve_booking_checkout', { p_booking_id: booking, p_buyer_id: seed.users.buyer, p_type: 'full' }));
     assert.equal(Number(reserved.transaction.amount), 1200);
     assert.equal(Number(reserved.transaction.total_amount), 1236);
