@@ -17,7 +17,7 @@ jobs:
   qa:
     runs-on: ubuntu-24.04
     environment: yrdly-qa
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       E2E_APP_URL: http://localhost:9002
