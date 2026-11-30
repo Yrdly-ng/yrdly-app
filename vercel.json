@@ -30,6 +30,10 @@
     {
       "path": "/api/cron/reconcile-payluk-payments",
       "schedule": "30 7 * * *"
+    },
+    {
+      "path": "/api/cron/expire-checkout-reservations",
+      "schedule": "45 7 * * *"
     }
   ]
 }
