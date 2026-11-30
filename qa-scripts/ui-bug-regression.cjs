@@ -60,7 +60,8 @@ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rec
     await p.getByRole('heading',{name:heading,exact:true}).waitFor({timeout:10000});
     const overflow=await p.evaluate(()=>({viewport:innerWidth,scroll:document.documentElement.scrollWidth}));
     if(overflow.scroll>overflow.viewport+1) throw new Error(`${path} overflows at ${width}: ${JSON.stringify(overflow)}`);
-    await p.screenshot({path:`${output}/${path.split('/')[1]}-${width}.png`,fullPage:true});
+    const screenshotName = path.split('/')[1].split('?')[0].replace(/[^a-zA-Z0-9_-]/g, '-');
+    await p.screenshot({path:`${output}/${screenshotName}-${width}.png`,fullPage:true});
     console.log(`PASS ${path} ${width}px, no horizontal overflow`);
   }
  }
@@ -70,10 +71,11 @@ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rec
  await p.keyboard.press('Escape');
  await p.getByRole('dialog').waitFor({state:'hidden'});
  console.log('PASS profile picture opens and closes with Escape');
- await p.goto(base+'/communities',{waitUntil:'domcontentloaded'});
- await p.getByText('Your submissions',{exact:true}).waitFor();
+ await p.goto(base+'/explore?tab=discover&mode=communities',{waitUntil:'domcontentloaded'});
+ const submissionsSection = p.locator('summary').filter({hasText:'Your submissions'});
+ await submissionsSection.waitFor();
  await p.getByRole('button',{name:'Dismiss Garden Circle'}).click();
- await p.getByText('Your submissions',{exact:true}).waitFor({state:'hidden'});
+ await submissionsSection.waitFor({state:'hidden'});
  await p.reload({waitUntil:'domcontentloaded'});
  await p.getByRole('main').getByRole('button',{name:'Create',exact:true}).click();
  await p.getByLabel('Name',{exact:true}).fill('  GARDEN   circle  ');
