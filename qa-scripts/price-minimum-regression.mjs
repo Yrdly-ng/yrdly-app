@@ -9,7 +9,8 @@ const { env, projectRef } = await readQaEnv();
 const seed = await readOutput(), admin = createAdminClient(env), results = [];
 const business = randomUUID(), post = randomUUID(), giveaway = randomUUID(), catalog = randomUUID();
 const event = randomUUID(), tier = randomUUID(), freeTier = randomUUID(), service = randomUUID(), quote = randomUUID();
-const booking = randomUUID();
+const booking = randomUUID(), bookingTransaction = randomUUID();
+const bookingReference = `bk-${randomUUID()}`;
 const ok = r => { if (r.error) throw Error(`QA database operation failed (${r.error.code}): ${r.error.message}`); return r.data; };
 const denied = r => assert.equal(r.error?.code, '23514');
 const check = async (name, run) => { await run(); results.push({ name, passed: true }); console.log(`PASS ${name}`); };
@@ -70,20 +71,38 @@ try {
     ok(await admin.rpc('abandon_checkout_reservation', { p_transaction_id: tx }));
     assert.equal(ok(await admin.from('catalog_items').select('quantity').eq('id', catalog).single()).quantity, 2);
   });
-  await check('booking checkout accepts the exact minimum after business acceptance, with full-payment priority', async () => {
+  await check('exact-minimum legacy full-payment booking is preserved after business acceptance', async () => {
     ok(await admin.from('bookings').insert({ id: booking, business_id: business, service_id: service, customer_id: seed.users.buyer, appointment_time: new Date(Date.now()+86400000).toISOString(), end_time: new Date(Date.now()+90000000).toISOString(), status: 'requested' }));
-    // A new booking cannot be paid while requested. Accept it through the same
-    // owner-authenticated RPC used by the business UI before exercising checkout.
+    // A booking with payment terms requiring staged checkout cannot create a
+    // new legacy order after acceptance. Seed a complete legacy pending order
+    // first, matching the compatibility path covered by booking-checkout QA.
+    ok(await admin.from('escrow_transactions').insert({
+      id: bookingTransaction, item_id: booking, item_type: 'booking', buyer_id: seed.users.buyer,
+      seller_id: seed.users.seller, amount: 1200, commission: 36, total_amount: 1200,
+      seller_amount: 1200, status: 'pending', payment_method: 'card',
+      delivery_details: { option: 'service_booking' }, payment_provider: 'payluk',
+      payment_reference: bookingReference,
+      metadata: { booking_id: booking, booking_payment_type: 'full', payluk_fee_mode: 'native_commission_v1', qa_prefix: QA_PREFIX },
+    }));
+    ok(await admin.from('booking_payments').insert({
+      booking_id: booking, amount: 1200, type: 'full', status: 'deposit_pending',
+      provider: 'payluk', payluk_reference: bookingReference, escrow_hold: true,
+      escrow_transaction_id: bookingTransaction, commission: 36, total_amount: 1200,
+    }));
+    ok(await admin.from('bookings').update({ payment_status: 'deposit_pending' }).eq('id', booking));
     const ownerClient = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
     const { error: signInError } = await ownerClient.auth.signInWithPassword({ email: env.QA_SELLER_EMAIL, password: env.QA_SELLER_PASSWORD });
     if (signInError) throw new Error(`QA seller sign-in failed: ${signInError.message}`);
     const accepted = ok(await ownerClient.rpc('accept_service_booking', { p_booking_id: booking }));
     assert.equal(accepted.id, booking);
     assert.equal(accepted.status, 'confirmed');
+    assert.equal(accepted.payment_flow, 'legacy');
     await ownerClient.auth.signOut();
     const reserved = ok(await admin.rpc('reserve_booking_checkout', { p_booking_id: booking, p_buyer_id: seed.users.buyer, p_type: 'full' }));
+    assert.equal(reserved.newly_created, false);
+    assert.equal(reserved.transaction.id, bookingTransaction);
     assert.equal(Number(reserved.transaction.amount), 1200);
-    assert.equal(Number(reserved.transaction.total_amount), 1236);
+    assert.equal(Number(reserved.transaction.total_amount), 1200);
   });
   await check('paid ticket reservation accepts 1200 and keeps organizer-paid commission', async () => {
     const reserved = ok(await admin.rpc('reserve_ticket_checkout', { p_payload: { event_id: event, tier_id: tier, buyer_id: seed.users.buyer, quantity: 1 } }));
