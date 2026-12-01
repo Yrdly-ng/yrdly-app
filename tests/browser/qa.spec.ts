@@ -60,7 +60,7 @@ test('paid-price forms reject small prices before uploads at all three breakpoin
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
 
       await page.goto(`/businesses/${business}/manage-services`);
-      await page.getByRole('button', { name: '+ Add New Service', exact: true }).click();
+      await page.getByRole('button', { name: '+ Add a service', exact: true }).click();
       await page.getByPlaceholder('e.g. Haircut & Beard Trim').fill('YRDLY-QA deposit');
       await page.getByLabel('Price (₦)', { exact: true }).fill('950');
       await page.getByRole('button', { name: 'Save Service', exact: true }).click();
@@ -115,6 +115,16 @@ test('booking payment review shows the exact fee at mobile, tablet and desktop s
     ok(await admin.from('businesses').insert({ id: businessId, owner_id: seed.users.organizer, name: 'YRDLY-QA Booking UI', category: 'Other', location: { state: 'Lagos' }, is_active: true, moderation_status: 'approved' }));
     ok(await admin.from('service_offerings').insert({ id: serviceId, business_id: businessId, name: 'YRDLY-QA fractional service', price: 1234.56, duration_minutes: 60, is_active: true, requires_full_payment: true }));
     ok(await admin.from('bookings').insert({ id: bookingId, customer_id: seed.users.buyer, business_id: businessId, service_id: serviceId, appointment_time: new Date(Date.now()+86400000).toISOString(), end_time: new Date(Date.now()+90000000).toISOString(), status: 'requested' }));
+    // The payment-review UI is available only after the business accepts the
+    // request. Authenticate as the seeded business owner and use the same
+    // acceptance RPC as the production owner flow; no payment is initiated.
+    const ownerClient = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
+    const ownerLogin = await ownerClient.auth.signInWithPassword({ email: env.QA_ORGANIZER_EMAIL, password: env.QA_ORGANIZER_PASSWORD });
+    if (ownerLogin.error) throw new Error(`QA organizer sign-in failed: ${ownerLogin.error.message}`);
+    const accepted = await ownerClient.rpc('accept_service_booking', { p_booking_id: bookingId });
+    if (accepted.error) throw new Error(`QA booking acceptance failed: ${accepted.error.message}`);
+    expect(accepted.data.status).toBe('confirmed');
+    await ownerClient.auth.signOut();
     // Review rendering only: no provider escrow or payment is created.
     await page.route('**/api/bookings/checkout', route => route.fulfill({ json: { ok: true, transactionId: randomUUID(), reference: 'qa-ui-only', paylukPaymentToken: 'qa-ui-only', buyerPaylukId: 'qa-ui-only', amount: 1234.56, commission: 37.04, totalAmount: 1271.60 } }));
     await page.goto('/login');
