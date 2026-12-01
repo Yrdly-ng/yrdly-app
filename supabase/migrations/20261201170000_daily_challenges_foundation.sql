@@ -131,6 +131,26 @@ GRANT ALL ON public.daily_challenge_winners TO service_role;
 CREATE INDEX IF NOT EXISTS daily_challenge_winners_delivery_idx
   ON public.daily_challenge_winners(delivery_status, selected_at DESC);
 
+
+CREATE TABLE IF NOT EXISTS public.daily_challenge_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  challenge_id uuid NOT NULL REFERENCES public.daily_challenges(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  post_id uuid REFERENCES public.posts(id) ON DELETE SET NULL,
+  event_type text NOT NULL CHECK (event_type IN
+    ('challenge_viewed','challenge_shared','challenge_submission_started','challenge_submission_created',
+     'challenge_liked','challenge_commented','challenge_notification_opened')),
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS daily_challenge_events_reporting_idx
+  ON public.daily_challenge_events(challenge_id,event_type,created_at DESC);
+CREATE INDEX IF NOT EXISTS daily_challenge_events_user_idx
+  ON public.daily_challenge_events(user_id,created_at DESC) WHERE user_id IS NOT NULL;
+ALTER TABLE public.daily_challenge_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.daily_challenge_events FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.daily_challenge_events TO service_role;
+
 CREATE TABLE IF NOT EXISTS public.daily_challenge_streaks (
   user_id uuid PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
   current_streak integer NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
@@ -191,4 +211,5 @@ CREATE TRIGGER record_daily_challenge_streak_trigger
 
 COMMENT ON TABLE public.daily_challenges IS 'YRDLY community challenges using existing posts, likes and comments.';
 COMMENT ON COLUMN public.posts.daily_challenge_id IS 'Optional challenge context; legacy daily_prompt_id is unchanged.';
+COMMENT ON TABLE public.daily_challenge_events IS 'Private product analytics for YRDLY challenge engagement; no direct client access.';
 COMMENT ON TABLE public.daily_challenge_rewards IS 'YRDLY-funded airtime/data rewards only; no external sponsors.';
