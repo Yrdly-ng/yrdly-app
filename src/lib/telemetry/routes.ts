@@ -64,6 +64,7 @@ export const pageRoutes = [
   "/community-review",
   "/daily-prompts",
   "/challenges",
+  "/challenges/[id]",
   "/disputes",
   "/events",
   "/explore",
