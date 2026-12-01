@@ -47,7 +47,7 @@ export default function AdminDailyPromptsPage() {
         <ArrowLeft className="h-4 w-4" /> Admin
       </Link>
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold font-yrdly-display">Daily neighbourhood questions</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold font-yrdly-display">Daily neighbourhood questions</h1><Link href="/admin/daily-challenges" className="inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold">Manage Daily Challenges</Link></div>
         <p className="text-sm text-muted-foreground">Approve one question per Nigeria-local date. Drafts never appear to users.</p>
       </div>
       <section className="rounded-3xl border bg-card p-5 space-y-3">
