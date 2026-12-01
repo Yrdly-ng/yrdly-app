@@ -152,7 +152,7 @@ export class StorageService {
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, file.type, file.type === "image/png" ? undefined : 0.85),
       );
-      if (!blob || (scale === 1 && blob.size >= file.size)) return file;
+      if (!blob || blob.size >= file.size) return file;
       return new File([blob], file.name, {
         type: file.type,
         lastModified: file.lastModified,
