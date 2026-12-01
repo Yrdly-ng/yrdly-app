@@ -1,0 +1,47 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+
+const migration=fs.readFileSync('supabase/migrations/20261201170000_daily_challenges_foundation.sql','utf8');
+const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
+const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
+const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
+
+test('challenge schema is additive and leaves legacy prompt relation intact',()=>{
+ assert.match(migration,/CREATE TABLE IF NOT EXISTS public\.daily_challenges/);
+ assert.match(migration,/ADD COLUMN IF NOT EXISTS daily_challenge_id/);
+ assert.match(migration,/daily_prompt_id is unchanged/);
+ assert.match(migration,/posts_daily_challenge_one_submission_per_user/);
+});
+test('challenge submissions require an active window and enforce geographic scope',()=>{
+ assert.match(migration,/status = 'active'/);
+ assert.match(migration,/starts_at <= now\(\) AND ends_at > now\(\)/);
+ assert.match(migration,/challenge\.scope = 'ward'/);
+ assert.match(posts,/daily_challenge_id/);
+ assert.match(posts,/challenge\.scope !== 'national'/);
+});
+test('only admins publish challenges and self-funded rewards',()=>{
+ assert.match(adminApi,/data\?\.is_admin !== true/);
+ assert.match(adminApi,/funding_source: 'yrdly'/);
+ assert.match(adminApi,/Approve the YRDLY-funded reward before publishing/);
+ assert.match(migration,/CHECK \(funding_source = 'yrdly'\)/);
+});
+test('giveaway draw uses secure randomness and verified phone accounts',()=>{
+ assert.match(adminApi,/randomInt/);
+ assert.match(adminApi,/phone_verified === true/);
+ assert.match(adminApi,/selection_batch/);
+ assert.match(adminApi,/delivery_reference/);
+});
+test('public challenge API hides drafts and returns only approved entries',()=>{
+ assert.match(publicApi,/status IN/);
+ assert.match(publicApi,/moderation_status','approved'/);
+ assert.match(publicApi,/Cache-Control/);
+});
+test('approved challenge entries advance Lagos-calendar participation streaks',()=>{
+ assert.match(migration,/record_daily_challenge_streak/);
+ assert.match(migration,/Africa\/Lagos/);
+ assert.match(migration,/moderation_status IS DISTINCT FROM 'approved'/);
+});
+test('web and native feature entry points are present',()=>{
+ for(const path of ['src/components/daily-challenges/DailyChallengesCard.tsx','src/app/(app)/challenges/page.tsx','src/app/(app)/challenges/[id]/page.tsx','src/app/(app)/admin/daily-challenges/page.tsx'])assert.ok(fs.existsSync(path),path);
+});
