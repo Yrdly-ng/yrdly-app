@@ -73,7 +73,6 @@ export default function CreatePostPage() {
         if (result?.challenge?.id === id && result.challenge.status === 'active') {
           setDailyChallenge({id,title:result.challenge.title,prompt:result.challenge.prompt});
           setVisibility('public');
-          setCategory('General');
         }
       })
       .catch(() => {})
