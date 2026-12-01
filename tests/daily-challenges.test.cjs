@@ -31,7 +31,7 @@ test('only admins publish challenges and self-funded rewards',()=>{
 test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(adminApi,/randomInt/);
  assert.match(adminApi,/phone_verified === true/);
- assert.match(adminApi,/selection_batch/);
+ assert.match(adminApi,/selection_batch/);\n assert.match(adminApi,/eligible_entry_count:eligibleEntries.length/);
  assert.match(adminApi,/delivery_reference/);
 });
 test('public challenge API hides drafts and returns only approved entries',()=>{
@@ -55,4 +55,11 @@ test('challenge analytics is private, authenticated and reports success metrics'
  assert.match(analyticsApi,/profile\?\.is_admin!==true/);
  assert.match(analyticsApi,/conversion_rate/);
  assert.match(analyticsApi,/reward_fulfilment_rate/);
+});
+
+test('trending and leaderboard are derived from public approved engagement',()=>{
+ assert.match(publicApi,/sort === 'trending'/);
+ assert.match(publicApi,/leaderboardMap/);
+ assert.match(publicApi,/moderation_status/);
+ assert.ok(fs.existsSync('src/components/posts/DailyChallengeQuote.tsx'));
 });
