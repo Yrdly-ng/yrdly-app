@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.daily_challenges (
   category text NOT NULL CHECK (category IN
     ('football','relationships','memes','campus','photography','neighbourhood','business','food','culture','general')),
   format text NOT NULL DEFAULT 'discussion' CHECK (format IN
-    ('discussion','photo','video','poll','caption','story','competition')),
+    ('discussion','photo','video','caption','story','competition')),
   scope text NOT NULL DEFAULT 'national' CHECK (scope IN ('national','state','lga','ward')),
   state text,
   lga text,
