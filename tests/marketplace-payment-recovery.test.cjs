@@ -108,7 +108,6 @@ test('delayed withdrawal reconciliation is scheduled on the existing daily cron'
 });
 
 test('payment recovery RPCs serialize reservation expiry and prevent duplicate payment application', async () => {
-  const admin = fs.readFileSync('supabase/migrations', 'utf8').catch?.(() => null);
   // Assert against the checked-in migration sources, not only a mocked route.
   const migrations = fs.readdirSync('supabase/migrations')
     .map(name => fs.readFileSync('supabase/migrations/' + name, 'utf8')).join('\n');
