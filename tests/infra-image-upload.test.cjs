@@ -47,6 +47,12 @@ test('hot foreign-key migration includes the reviewed index targets', () => {
     'idx_payment_reconciliation_flags_transaction_id',
     'idx_community_comments_community_id',
     'idx_community_comments_author_id',
+    'idx_post_bookmarks_post_id',
+    'idx_community_jobs_community_id',
+    'idx_ticket_checkout_reservations_buyer_id',
+    'idx_ticket_checkout_reservations_tier_id',
+    'idx_community_join_requests_user_id',
+    'idx_community_join_requests_reviewed_by',
   ]) {
     assert.match(migration, new RegExp('CREATE INDEX IF NOT EXISTS ' + index));
   }
