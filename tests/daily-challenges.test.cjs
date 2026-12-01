@@ -52,7 +52,7 @@ test('challenge analytics is private, authenticated and reports success metrics'
  assert.match(migration,/daily_challenge_events/);
  assert.match(eventsApi,/getAuthenticatedUser/);
  assert.match(eventsApi,/Too many challenge events/);
- assert.match(analyticsApi,/data\?\.is_admin!==true/);
+ assert.match(analyticsApi,/profile\?\.is_admin!==true/);
  assert.match(analyticsApi,/conversion_rate/);
  assert.match(analyticsApi,/reward_fulfilment_rate/);
 });
