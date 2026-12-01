@@ -513,6 +513,7 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
         </div>
 
         <DailyPromptCard />
+        <DailyChallengesCard />
 
         {/* Onboarding Dialogs */}
         <EventCreatorOnboarding
