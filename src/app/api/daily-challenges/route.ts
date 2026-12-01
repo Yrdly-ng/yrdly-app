@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+
+export const dynamic = 'force-dynamic';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function GET(request: NextRequest) {
+  const id = request.nextUrl.searchParams.get('id');
+  const status = request.nextUrl.searchParams.get('status');
+  if (id && !UUID.test(id)) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
+
+  let query = supabaseAdmin.from('daily_challenges')
+    .select('id,slug,title,prompt,description,category,format,scope,state,lga,ward,starts_at,ends_at,status,rules,cover_image_url,created_at')
+    .in('status', status === 'archive' ? ['closed','archived'] : ['active','scheduled','closed'])
+    .order('starts_at', { ascending: status === 'upcoming' });
+  if (id) query = supabaseAdmin.from('daily_challenges')
+    .select('id,slug,title,prompt,description,category,format,scope,state,lga,ward,starts_at,ends_at,status,rules,cover_image_url,created_at')
+    .eq('id', id).in('status', ['active','closed','archived']);
+  if (!id && status === 'upcoming') query = query.gt('starts_at', new Date().toISOString()).limit(20);
+  else if (!id && status === 'archive') query = query.order('ends_at', { ascending: false }).limit(30);
+  else if (!id) query = query.lte('starts_at', new Date().toISOString()).gte('ends_at', new Date().toISOString()).limit(10);
+
+  const { data, error } = id ? await query.maybeSingle() : await query;
+  if (error) {
+    console.error('Daily challenge lookup failed:', error.code);
+    return NextResponse.json({ error: 'Challenges are temporarily unavailable' }, { status: 503 });
+  }
+  if (id && !data) return NextResponse.json({ error: 'Challenge not found' }, { status: 404 });
+  if (id) {
+    const challenge = data as any;
+    const [{ count, error: countError }, { data: submissions, error: postsError }] = await Promise.all([
+      supabaseAdmin.from('posts').select('id', { count: 'exact', head: true })
+        .eq('daily_challenge_id', id).eq('moderation_status', 'approved'),
+      supabaseAdmin.from('posts').select('id,user_id,author_name,author_image,text,title,image_url,image_urls,video_urls,created_at,comment_count,liked_by')
+        .eq('daily_challenge_id', id).eq('moderation_status', 'approved')
+        .order('created_at', { ascending: false }).limit(30),
+    ]);
+    if (countError || postsError) return NextResponse.json({ error: 'Challenge responses are unavailable' }, { status: 503 });
+    const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('reward_type,network,data_size_mb,value_kobo,winner_count,terms,status')
+      .eq('challenge_id', id).in('status', ['approved','locked','fulfilled']).maybeSingle();
+    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [] },
+      { headers: { 'Cache-Control': 'no-store' } });
+  }
+  return NextResponse.json({ challenges: data ?? [] }, { headers: { 'Cache-Control': 'no-store' } });
+}
