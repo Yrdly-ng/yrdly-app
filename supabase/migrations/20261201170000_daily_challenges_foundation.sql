@@ -151,6 +151,8 @@ CREATE INDEX IF NOT EXISTS daily_challenge_events_reporting_idx
   ON public.daily_challenge_events(challenge_id,event_type,created_at DESC);
 CREATE INDEX IF NOT EXISTS daily_challenge_events_user_idx
   ON public.daily_challenge_events(user_id,created_at DESC) WHERE user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS daily_challenge_events_rate_limit_idx
+  ON public.daily_challenge_events(user_id,challenge_id,created_at DESC) WHERE user_id IS NOT NULL;
 ALTER TABLE public.daily_challenge_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.daily_challenge_events FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.daily_challenge_events TO service_role;
