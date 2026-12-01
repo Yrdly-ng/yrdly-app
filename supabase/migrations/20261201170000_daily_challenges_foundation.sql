@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS public.daily_challenge_winners (
   selected_at timestamptz NOT NULL DEFAULT now(),
   delivery_status text NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending','verified','delivered','failed','cancelled')),
   delivery_reference text,
+  delivery_note text,
   delivered_at timestamptz,
   UNIQUE(challenge_id,user_id),
   UNIQUE(challenge_id,submission_post_id)
