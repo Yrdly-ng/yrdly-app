@@ -15,6 +15,7 @@ test('image uploads use the bounded resize/re-encode helper', () => {
   assert.match(storage, /2048\s*\/\s*Math\.max\(image\.width,\s*image\.height\)/);
   assert.match(storage, /1\.5\s*\*\s*1024\s*\*\s*1024/);
   assert.match(storage, /image\/webp/);
+  assert.match(storage, /blob\.size\s*>=\s*file\.size/);
   assert.match(storage, /uploadPath/);
   assert.match(storage, /\.jpg/);
 });
