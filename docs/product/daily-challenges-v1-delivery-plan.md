@@ -28,7 +28,7 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 - Eligibility: phone-verified account, one approved public submission before close, and manual YRDLY verification of recipient/network compatibility before fulfilment.
 - Auditable cryptographically random draw in V1. Record selection batch, method, selecting admin, eligible entry count and winner records. Admin-judged selection is deferred.
 - V1 fulfilment is manual by authorised YRDLY staff in the telecom/provider portal. Store delivery reference/status, never expose recipient phone numbers. No automatic telecom API.
-- Announce winners and fulfil within stated terms; maintain a dispute/review process and cancellation reason.
+- Record failed/cancelled fulfilment with a required reason and provider reference for delivered rewards. Disputes and any replacement winner are handled manually by YRDLY operations in V1; no silent automated replacement.
 
 ## Phase 4 — Growth loops
 - Local/campus-themed discovery based on selected home location; no precise location exposure.
