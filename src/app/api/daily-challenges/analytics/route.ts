@@ -41,7 +41,7 @@ export async function GET(request:NextRequest){
  const uniqueViewers=new Set(events.filter(x=>x.event_type==='challenge_viewed'&&x.user_id).map(x=>x.user_id));
  const uniqueParticipants=new Set(posts.map(x=>x.user_id));
  const seven=events.filter(x=>x.created_at>=sevenDays&&x.user_id&&['challenge_viewed','challenge_submission_created','challenge_shared'].includes(x.event_type));
- const userDays=new Map<string,Set<string>>();for(const e of seven){const days=userDays.get(e.user_id)||new Set<string>();days.add(e.created_at.slice(0,10));userDays.set(e.user_id,days)}
+ const userDays=new Map<string,Set<string>>();for(const e of seven){const days=userDays.get(e.user_id)||new Set<string>();days.add(new Date(e.created_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'}));userDays.set(e.user_id,days)}
  const participantIds=new Set(posts.map(post=>post.user_id));
  const returning=Array.from(userDays.entries()).filter(([userId,days])=>participantIds.has(userId)&&days.size>=2).length;
  const comments=posts.reduce((n,x)=>n+(Number(x.comment_count)||0),0);
