@@ -123,6 +123,8 @@ CREATE TABLE IF NOT EXISTS public.daily_challenge_winners (
   delivery_status text NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending','verified','delivered','failed','cancelled')),
   delivery_reference text,
   delivery_note text,
+  delivery_updated_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  delivery_updated_at timestamptz,
   delivered_at timestamptz,
   UNIQUE(challenge_id,user_id),
   UNIQUE(challenge_id,submission_post_id)
