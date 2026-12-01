@@ -6,6 +6,8 @@ const migration=fs.readFileSync('supabase/migrations/20261201170000_daily_challe
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
+const eventsApi=fs.readFileSync('src/app/api/daily-challenges/events/route.ts','utf8');
+const analyticsApi=fs.readFileSync('src/app/api/daily-challenges/analytics/route.ts','utf8');
 
 test('challenge schema is additive and leaves legacy prompt relation intact',()=>{
  assert.match(migration,/CREATE TABLE IF NOT EXISTS public\.daily_challenges/);
@@ -44,4 +46,13 @@ test('approved challenge entries advance Lagos-calendar participation streaks',(
 });
 test('web and native feature entry points are present',()=>{
  for(const path of ['src/components/daily-challenges/DailyChallengesCard.tsx','src/app/(app)/challenges/page.tsx','src/app/(app)/challenges/[id]/page.tsx','src/app/(app)/admin/daily-challenges/page.tsx'])assert.ok(fs.existsSync(path),path);
+});
+
+test('challenge analytics is private, authenticated and reports success metrics',()=>{
+ assert.match(migration,/daily_challenge_events/);
+ assert.match(eventsApi,/getAuthenticatedUser/);
+ assert.match(eventsApi,/Too many challenge events/);
+ assert.match(analyticsApi,/data\?\.is_admin!==true/);
+ assert.match(analyticsApi,/conversion_rate/);
+ assert.match(analyticsApi,/reward_fulfilment_rate/);
 });
