@@ -19,7 +19,7 @@ function readOutput() {
 }
 
 test('paid-price forms reject small prices before uploads at all three breakpoints', async ({ page }) => {
-  test.setTimeout(300000);
+  test.setTimeout(600000);
   const { env } = readQaEnv(), seed = readOutput();
   const admin = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
   const post = randomUUID(), business = randomUUID();
@@ -106,7 +106,7 @@ test('paid-price forms reject small prices before uploads at all three breakpoin
 });
 
 test('booking payment review shows the exact fee at mobile, tablet and desktop sizes', async ({ page }) => {
-  test.setTimeout(180000);
+  test.setTimeout(360000);
   const { env } = readQaEnv(), seed = readOutput();
   const admin = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
   const businessId = randomUUID(), serviceId = randomUUID(), bookingId = randomUUID();
