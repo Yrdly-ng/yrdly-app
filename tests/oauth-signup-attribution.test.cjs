@@ -94,7 +94,12 @@ test("Google Ads emits once on app.yrdly.ng, with random ID rather than account 
 
 test("Google Ads never sends from preview origins", () => {
   const win = { location: { hostname: "preview.vercel.app" }, sessionStorage: {}, crypto: {} };
-  const ads = load(compile("src/lib/attribution/google-ads.ts"), {}, { window: win });
+  const ads = load(compile("src/lib/attribution/google-ads.ts"), {
+    "./google-measurement": {
+      googleMeasurementConsent: () => true,
+      loadLegacyGoogleAds: () => true,
+    },
+  }, { window: win });
   assert.equal(ads.reportGoogleAdsSignup("123e4567-e89b-42d3-a456-426614174000"), false);
 });
 
