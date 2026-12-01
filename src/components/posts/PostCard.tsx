@@ -69,6 +69,7 @@ import { timeAgo, formatPrice, cn } from "@/lib/shared/utils";
 import { useRouter } from "next/navigation";
 import { GlassCard } from "@/components/ui/glass-card";
 import { DailyPromptQuote } from "./DailyPromptQuote";
+import { DailyChallengeQuote } from "./DailyChallengeQuote";
 
 /* ─── design tokens ─────────────────────────────────────────────── */
 const GREEN = "hsl(var(--primary))";
@@ -1794,6 +1795,7 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
       <>
         {PostHeader}
         <DailyPromptQuote promptId={post.daily_prompt_id} answerId={post.id} />
+        <DailyChallengeQuote challengeId={post.daily_challenge_id} />
         {/* Body text */}
         {text && (
           <div className="px-yrdly-md pb-yrdly-sm">
