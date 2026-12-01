@@ -153,9 +153,9 @@ CREATE POLICY daily_challenges_public_read ON public.daily_challenges
 
 -- Consecutive Lagos-calendar-day participation streaks. Only approved challenge
 -- entries count; ordinary Daily Prompt answers do not alter challenge streaks.
-CREATE SCHEMA IF NOT EXISTS private;
-REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
-CREATE OR REPLACE FUNCTION private.record_daily_challenge_streak()
+CREATE SCHEMA IF NOT EXISTS yrdly_internal;
+REVOKE ALL ON SCHEMA yrdly_internal FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION yrdly_internal.record_daily_challenge_streak()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 AS $
 DECLARE today_lagos date := (now() AT TIME ZONE 'Africa/Lagos')::date;
@@ -183,11 +183,11 @@ BEGIN
   RETURN NEW;
 END;
 $;
-REVOKE ALL ON FUNCTION private.record_daily_challenge_streak() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION yrdly_internal.record_daily_challenge_streak() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS record_daily_challenge_streak_trigger ON public.posts;
 CREATE TRIGGER record_daily_challenge_streak_trigger
   AFTER INSERT OR UPDATE OF moderation_status, daily_challenge_id
-  ON public.posts FOR EACH ROW EXECUTE FUNCTION private.record_daily_challenge_streak();
+  ON public.posts FOR EACH ROW EXECUTE FUNCTION yrdly_internal.record_daily_challenge_streak();
 
 COMMENT ON TABLE public.daily_challenges IS 'YRDLY community challenges using existing posts, likes and comments.';
 COMMENT ON COLUMN public.posts.daily_challenge_id IS 'Optional challenge context; legacy daily_prompt_id is unchanged.';
