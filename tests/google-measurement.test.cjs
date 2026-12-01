@@ -267,3 +267,58 @@ test('Paystack verifies a multi-ticket order once using live principal, excludin
   await assert.rejects(verify('live',{},liveEnv,order2),/not found/);
   assert.equal(fulfilled,3);
 });
+
+
+test('legacy Google Ads tag is loaded only after explicit consent on the production app origin', () => {
+  const denied = setup({ consent: null, mode: 'legacy' });
+  assert.equal(denied.api.loadLegacyGoogleAds(), false);
+  assert.equal(denied.scripts.size, 0);
+  assert.equal(denied.window.dataLayer, undefined);
+
+  const declined = setup({ consent: 'false', mode: 'legacy' });
+  assert.equal(declined.api.loadLegacyGoogleAds(), false);
+  assert.equal(declined.scripts.size, 0);
+
+  const preview = setup({ consent: 'true', mode: 'legacy', origin: 'https://preview.vercel.app' });
+  assert.equal(preview.api.loadLegacyGoogleAds(), false);
+  assert.equal(preview.scripts.size, 0);
+
+  const accepted = setup({ consent: 'true', mode: 'legacy' });
+  assert.equal(accepted.api.loadLegacyGoogleAds(), true);
+  assert.equal(accepted.scripts.size, 1);
+  assert.equal(accepted.scripts.get('yrdly-google-ads-gtag').src,
+    'https://www.googletagmanager.com/gtag/js?id=AW-18468457055');
+  assert.deepEqual(accepted.window.dataLayer.filter(Array.isArray).map(args => args[0]),
+    ['consent', 'consent', 'js', 'config']);
+});
+
+test('legacy signup conversion fails closed without consent and loads only after consent', () => {
+  const denied = setup({ consent: 'false', mode: 'legacy' });
+  const deniedAds = loadModule('src/lib/attribution/google-ads.ts',
+    { './google-measurement': denied.api }, denied);
+  assert.equal(deniedAds.reportGoogleAdsSignup(id), false);
+  assert.equal(denied.window.dataLayer, undefined);
+
+  const accepted = setup({ consent: 'true', mode: 'legacy' });
+  const acceptedAds = loadModule('src/lib/attribution/google-ads.ts',
+    { './google-measurement': accepted.api }, accepted);
+  assert.equal(acceptedAds.reportGoogleAdsSignup(id), true);
+  const events = accepted.window.dataLayer.filter(args => Array.isArray(args) && args[0] === 'event');
+  assert.equal(events.length, 1);
+  assert.equal(events[0][1], 'conversion');
+  assert.equal(events[0][2].send_to, 'AW-18468457055/8KtMCNjnzYEdEN-UueZE');
+  assert.ok(!JSON.stringify(events).includes(id));
+});
+
+test('legacy consent withdrawal queues denial and blocks subsequent conversions', () => {
+  const accepted = setup({ consent: 'true', mode: 'legacy' });
+  assert.equal(accepted.api.loadLegacyGoogleAds(), true);
+  accepted.document.cookie = 'yrdly_cookie_consent=false';
+  accepted.api.syncGoogleMeasurementConsent();
+  const commands = accepted.window.dataLayer.filter(args => Array.isArray(args) && args[0] === 'consent');
+  assert.deepEqual(commands.map(args => [args[1], args[2].analytics_storage]),
+    [['default', 'denied'], ['update', 'granted'], ['update', 'denied']]);
+  const ads = loadModule('src/lib/attribution/google-ads.ts',
+    { './google-measurement': accepted.api }, accepted);
+  assert.equal(ads.reportGoogleAdsSignup(id), false);
+});
