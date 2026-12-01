@@ -94,7 +94,11 @@ export function PeopleDirectory() {
 
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2 || !user?.id) {
+    const searchTerm = term
+      .replace(/[^\\p{L}\\p{N}\\s'-]/gu, " ")
+      .replace(/\\s+/g, " ")
+      .trim();
+    if (searchTerm.length < 2 || !user?.id) {
       setPeople([]);
       setLoading(false);
       setSearched(false);
@@ -111,7 +115,7 @@ export function PeopleDirectory() {
           .from("public_profiles")
           .select("id, name, avatar_url, location")
           .neq("id", user.id)
-          .ilike("name", `%${term.replace(/[%,_]/g, " ").trim()}%`)
+          .ilike("name", `%${searchTerm}%`)
           .order("name", { ascending: true })
           .limit(30);
         if (queryError) throw queryError;
