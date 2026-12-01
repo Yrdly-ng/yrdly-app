@@ -157,7 +157,7 @@ export function PeopleDirectory() {
         <div className="rounded-2xl border border-dashed border-border px-5 py-7 text-center">
           <Users className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
           <p className="text-sm font-medium">Find people on YRDLY</p>
-          <p className="mt-1 text-xs text-muted-foreground">Enter at least two letters of a person's name to search.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Enter at least two letters of a person&apos;s name to search.</p>
         </div>
       )}
       {loading && (
