@@ -18,7 +18,7 @@ function setup({ consent = 'true', mode = 'gtm', origin = 'https://app.yrdly.ng'
     createElement: () => ({}),
   };
   const window = {
-    location: { origin, href: `${origin}/login?email=someone@example.com#secret-token` },
+    location: { origin, href: `${origin}/login?email=someone@example.com#secret-token`, reload: () => {} },
     sessionStorage: { getItem: id => storage.get(id), setItem: (id, value) => storage.set(id, value) },
     localStorage: { getItem: id => persistent.get(id), setItem: (id, value) => persistent.set(id, value), removeItem: id => persistent.delete(id), key: i => [...persistent.keys()][i], get length() { return persistent.size; } },
     crypto: webcrypto,
@@ -288,7 +288,7 @@ test('legacy Google Ads tag is loaded only after explicit consent on the product
   assert.equal(accepted.scripts.size, 1);
   assert.equal(accepted.scripts.get('yrdly-google-ads-gtag').src,
     'https://www.googletagmanager.com/gtag/js?id=AW-18468457055');
-  assert.deepEqual(accepted.window.dataLayer.filter(Array.isArray).map(args => args[0]),
+  assert.deepEqual(accepted.window.dataLayer.map(args => args && args[0]),
     ['consent', 'consent', 'js', 'config']);
 });
 
@@ -315,7 +315,7 @@ test('legacy consent withdrawal queues denial and blocks subsequent conversions'
   assert.equal(accepted.api.loadLegacyGoogleAds(), true);
   accepted.document.cookie = 'yrdly_cookie_consent=false';
   accepted.api.syncGoogleMeasurementConsent();
-  const commands = accepted.window.dataLayer.filter(args => Array.isArray(args) && args[0] === 'consent');
+  const commands = accepted.window.dataLayer.filter(args => args && args[0] === 'consent');
   assert.deepEqual(commands.map(args => [args[1], args[2].analytics_storage]),
     [['default', 'denied'], ['update', 'granted'], ['update', 'denied']]);
   const ads = loadModule('src/lib/attribution/google-ads.ts',
