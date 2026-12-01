@@ -117,3 +117,12 @@ test('payment recovery RPCs serialize reservation expiry and prevent duplicate p
   assert.match(migrations, /transaction_reference\s*=\s*p_reference/i);
   assert.match(migrations, /status\s+IN\s*\('pending',\s*'creating_escrow',\s*'reconciling'\)/i);
 });
+
+test('scheduled recovery verifies provider commission semantics and funded escrow state', () => {
+  const route = fs.readFileSync('src/app/api/cron/reconcile-payluk-payments/route.ts', 'utf8');
+  assert.match(route, /paylukAmountsMatch\(tx, escrow\)/);
+  assert.match(route, /escrow\.environment !== 'live'/);
+  assert.match(route, /escrow\.paymentToken !== tx\.payluk_tx_ref/);
+  assert.match(route, /status\)\.toUpperCase\(\) !== 'ONGOING'/);
+  assert.match(route, /state\)\.toUpperCase\(\) !== 'OPENED'/);
+});
