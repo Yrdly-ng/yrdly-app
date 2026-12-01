@@ -22,16 +22,18 @@ const nextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     remotePatterns: [
-      { protocol: 'https', hostname: 'yoiyqxtpmxnrrbqqidcs.supabase.co', pathname: '/storage/v1/object/public/**' },
+      // Supabase images may be public, signed, or transformed. Allow all Storage
+      // endpoints so Next Image does not reject signed/rendered image URLs.
+      { protocol: 'https', hostname: 'yoiyqxtpmxnrrbqqidcs.supabase.co', pathname: '/storage/v1/**' },
       {
         protocol: 'https',
         hostname: supabaseStorageHost,
-        pathname: '/storage/v1/object/public/**',
+        pathname: '/storage/v1/**',
       },
       {
         protocol: 'https',
         hostname: 'api.yrdly.ng',
-        pathname: '/storage/v1/object/public/**',
+        pathname: '/storage/v1/**',
       },
       {
         protocol: 'https',
