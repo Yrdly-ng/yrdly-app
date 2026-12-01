@@ -48,7 +48,7 @@ test("people search uses public profile fields, excludes the current user and bl
 test("People nearby remains available without duplicating the old Communities selector", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
   const screen = read("src/components/communities/CommunityScreen.tsx");
-  assert.match(hub, /<CommunityScreen mode="nearby" showCommunitiesMode=\{false\} \/>/);
+  assert.match(hub, /<CommunityScreen showCommunitiesMode=\{false\} \/>/);
   assert.match(screen, /showCommunitiesMode = true/);
   assert.match(screen, /\{showCommunitiesMode && \(/);
 });
