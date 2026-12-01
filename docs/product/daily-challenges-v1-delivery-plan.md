@@ -10,7 +10,7 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 
 ## Phase 1 — Core challenge experience
 - Categories: football, relationships, memes, campus, photography, neighbourhood, business, food, culture and general.
-- Formats: discussion, photo, video, poll, caption, story and competition. V1 submission transport uses existing General posts and supports text plus existing image/video attachments. Poll-specific voting is a follow-up capability, not silently represented as a post.
+- Formats: discussion, photo, video, caption, story and competition. V1 uses existing General posts with text and existing image/video attachments; poll voting is deferred until a dedicated voting model is built.
 - Scope: national, state, LGA and ward. Campus-themed content uses the campus category and an explicitly selected geographic scope; campus identity verification is deferred.
 - Editorial lifecycle: draft, scheduled, active, closed, archived and paused. Only authorised admins publish.
 - Web and mobile discovery, challenge details, eligibility/rules, closing time, participation count, submission feed, archive, and one submission per user per challenge.
