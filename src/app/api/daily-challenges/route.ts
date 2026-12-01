@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
   ]);
   const id = request.nextUrl.searchParams.get('id');
   const status = request.nextUrl.searchParams.get('status');
+  const sort = request.nextUrl.searchParams.get('sort');
   if (id && !UUID.test(id)) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
 
   let query = supabaseAdmin.from('daily_challenges')
@@ -49,7 +50,17 @@ export async function GET(request: NextRequest) {
     const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('reward_type,network,data_size_mb,value_kobo,winner_count,terms,status')
       .eq('challenge_id', id).in('status', ['approved','locked','fulfilled']).maybeSingle();
-    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [] },
+    const leaderboardMap = new Map<string,{user_id:string;name:string;avatar:string|null;points:number;submissions:number;likes:number;comments:number}>();
+    for (const post of submissions ?? []) {
+      const current = leaderboardMap.get(post.user_id) ?? {user_id:post.user_id,name:post.author_name||'YRDLY member',avatar:post.author_image||null,points:0,submissions:0,likes:0,comments:0};
+      const likes = Array.isArray(post.liked_by) ? post.liked_by.length : 0;
+      const comments = Number(post.comment_count)||0;
+      current.submissions += 1; current.likes += likes; current.comments += comments;
+      current.points += 3 + likes + comments * 2;
+      leaderboardMap.set(post.user_id,current);
+    }
+    const leaderboard = Array.from(leaderboardMap.values()).sort((a,b)=>b.points-a.points).slice(0,10);
+    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], leaderboard },
       { headers: { 'Cache-Control': 'no-store' } });
   }
   let visible = Array.isArray(data) ? data : data ? [data] : [];
@@ -63,6 +74,18 @@ export async function GET(request: NextRequest) {
           (challenge.scope === 'lga' && challenge.lga === home.home_lga) ||
           (challenge.scope === 'ward' && challenge.lga === home.home_lga && challenge.ward === home.home_ward)))
     );
+  }
+  if (sort === 'trending' && visible.length) {
+    const ids = visible.map(challenge=>challenge.id);
+    const sevenDaysAgo = new Date(Date.now()-7*86400000).toISOString();
+    const [{data:posts},{data:events}] = await Promise.all([
+      supabaseAdmin.from('posts').select('daily_challenge_id,liked_by,comment_count').in('daily_challenge_id',ids).eq('moderation_status','approved').eq('visibility','public'),
+      supabaseAdmin.from('daily_challenge_events').select('challenge_id,event_type,created_at').in('challenge_id',ids).gte('created_at',sevenDaysAgo),
+    ]);
+    const scores = new Map<string,number>();
+    for (const post of posts||[]) { const id=post.daily_challenge_id; const score=3+(Array.isArray(post.liked_by)?post.liked_by.length:0)+(Number(post.comment_count)||0)*2; scores.set(id,(scores.get(id)||0)+score); }
+    for (const event of events||[]) if(event.event_type==='challenge_shared') scores.set(event.challenge_id,(scores.get(event.challenge_id)||0)+2);
+    visible = visible.slice().sort((a,b)=>(scores.get(b.id)||0)-(scores.get(a.id)||0));
   }
   return NextResponse.json({ challenges: visible }, { headers: { 'Cache-Control': 'no-store' } });
 }
