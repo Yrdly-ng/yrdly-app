@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const ids = (data ?? []).map(item => item.id);
   const [{ data: rewards }, { data: winners }] = ids.length ? await Promise.all([
     supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,status,terms').in('challenge_id',ids),
-    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,user_id,submission_post_id,selection_method,selected_at,delivery_status,delivery_reference,delivery_note,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
+    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,user_id,submission_post_id,selection_method,selected_at,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
   return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: winners ?? [] });
 }
@@ -199,6 +199,7 @@ export async function POST(request: NextRequest) {
       delivery_status:body.deliveryStatus,
       delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():null,
       delivery_note:['failed','cancelled'].includes(body.deliveryStatus)?body.reason.trim():null,
+      delivery_updated_by:auth.user.id,delivery_updated_at:new Date().toISOString(),
       delivered_at:body.deliveryStatus==='delivered'?new Date().toISOString():null,
     }).eq('id',body.winnerId).eq('delivery_status',current.delivery_status)
       .select('id,challenge_id,delivery_status,delivery_reference,delivery_note,delivered_at').maybeSingle();
