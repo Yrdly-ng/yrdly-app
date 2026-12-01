@@ -1,31 +1,15 @@
 "use client";
 
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  CommunityScreen,
-  type PeopleMode,
-} from "@/components/communities/CommunityScreen";
+import { CommunityHub } from "@/components/communities/CommunityHub";
 import { MarketplaceScreen } from "@/components/marketplace/MarketplaceScreen";
 import { EventsScreen } from "@/components/events/EventsScreen";
-import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMarketplaceActions } from "@/hooks/use-marketplace-actions";
 import { AlertService } from "@/lib/notifications/alert-service";
 import { Compass, ShoppingBag, Calendar, Briefcase } from "lucide-react";
 
-const CommunityDirectory = lazy(() =>
-  import("@/components/communities/CommunityDirectory").then((module) => ({
-    default: module.CommunityDirectory,
-  })),
-);
 const GREEN = "hsl(var(--primary))";
 
 type ExploreTab = "discover" | "marketplace" | "events" | "businesses";
@@ -53,21 +37,6 @@ function ExploreContent() {
   const tabParam = searchParams.get("tab") as ExploreTab | null;
   const activeTab: ExploreTab =
     tabParam && TABS.some((t) => t.key === tabParam) ? tabParam : "discover";
-
-  const modeParam = searchParams.get("mode");
-  const mode: PeopleMode =
-    modeParam === "communities" || modeParam === "circle"
-      ? modeParam
-      : "nearby";
-  const selectMode = useCallback(
-    (next: PeopleMode) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("tab", "discover");
-      params.set("mode", next);
-      router.push(`/explore?${params}`, { scroll: false });
-    },
-    [router, searchParams],
-  );
 
   const [activeAlerts, setActiveAlerts] = useState(0);
 
@@ -106,32 +75,13 @@ function ExploreContent() {
               </div>
             }
           >
-            <BusinessesScreen backTarget="/explore?tab=businesses" />
+            <CommunityHub showHeader={false} />
           </Suspense>
         );
       default:
-        return (
-          <CommunityScreen
-            mode={mode}
-            onModeChange={selectMode}
-            communitiesContent={
-              <Suspense
-                fallback={
-                  <p
-                    role="status"
-                    className="py-6 text-sm text-muted-foreground"
-                  >
-                    Loading communities…
-                  </p>
-                }
-              >
-                <CommunityDirectory embedded visible={mode === "communities"} />
-              </Suspense>
-            }
-          />
-        );
+        return <CommunityHub showHeader={false} />;
     }
-  }, [activeTab, mode, selectMode]);
+  }, [activeTab]);
 
   return (
     <div
