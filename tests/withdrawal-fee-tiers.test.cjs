@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function fixture(failure, lowFee = 10.75, highFee = 107.50, budget = 7125) {
+function fixture(failure, lowFee = 10.75, highFee = 107.50, budget = 7125, walletBalance = budget, ledgerBalance = budget) {
   const calls = [], intents = new Map();
   let savedReference;
   function load(file) {
@@ -30,7 +30,7 @@ function fixture(failure, lowFee = 10.75, highFee = 107.50, budget = 7125) {
           { status, message, data }, { status, headers: { 'Retry-After': '37', ...(failure === 'exhausted-quota' ? { 'RateLimit': 'limit=10, remaining=0, reset=37' } : {}) } },
         );
         if (endpoint.endsWith('/bank-list')) return response([{ code: 'fixture-bank' }]);
-        if (endpoint === '/v1/wallet') return response({ mainBalance: budget, escrowBalance: 0 });
+        if (endpoint === '/v1/wallet') return response({ mainBalance: walletBalance, escrowBalance: 0 });
         assert.equal(options.headers['customer-id'], 'fixture-seller');
         if (endpoint.endsWith('/create-intent')) {
           const attempt = calls.filter(call => call.endpoint.endsWith('/create-intent')).length;
@@ -59,7 +59,7 @@ function fixture(failure, lowFee = 10.75, highFee = 107.50, budget = 7125) {
   return {
     calls,
     run: mode => service[mode]({
-      sellerPaylukCustomerId: 'fixture-seller', amount: budget, yrdlyAvailableBalance: budget,
+      sellerPaylukCustomerId: 'fixture-seller', amount: budget, yrdlyAvailableBalance: ledgerBalance,
       bankCode: 'fixture-bank', accountNumber: '0000000000', reference: 'fixture-budget',
       onIntentReady: async reference => { savedReference = reference; },
     }),
@@ -120,4 +120,15 @@ for (const mode of ['previewWithdrawal', 'withdrawToBank']) {
 
 test('known exhausted provider quota stops before persisting or verifying a withdrawal',async()=>{
  const h=fixture('exhausted-quota');const result=await h.run('withdrawToBank');assert.equal(result.success,false);assert.equal(result.outcome,'failed');assert.equal(result.retryAfterSeconds,37);assert.equal(result.submissionRejected,false);assert.equal(h.calls.filter(c=>c.endpoint.endsWith('/verify')).length,0);
+});
+
+
+test('withdrawal balance equality is compared in kobo, not binary floating-point fractions', async () => {
+  for (const mode of ['previewWithdrawal', 'withdrawToBank']) {
+    const h = fixture(undefined, 10.75, 107.50, 18744.84, 18744.839999999996, 18744.839999999996);
+    const result = await h.run(mode);
+    assert.equal(result.success, true, `${mode} must accept equal kobo balances: ${JSON.stringify(result)}`);
+    assert.equal(result.totalPaylukDebit, 18744.84);
+    assert.equal(h.calls.filter(call => call.endpoint.endsWith('/verify')).length, mode === 'withdrawToBank' ? 1 : 0);
+  }
 });
