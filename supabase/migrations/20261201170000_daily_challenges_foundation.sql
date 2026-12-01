@@ -66,7 +66,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Challenge is not accepting submissions' USING ERRCODE='23514';
   END IF;
-  IF NEW.category::text <> 'General' OR lower(COALESCE(NEW.visibility,'public')) <> 'public' THEN
+  IF NEW.category::text <> 'General' OR lower(COALESCE(NEW.visibility::text,'public')) <> 'public' THEN
     RAISE EXCEPTION 'Challenge submissions must be public General posts' USING ERRCODE='23514';
   END IF;
   IF challenge.scope <> 'national' AND NEW.state IS DISTINCT FROM challenge.state THEN
