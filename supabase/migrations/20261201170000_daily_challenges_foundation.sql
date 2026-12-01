@@ -150,6 +150,43 @@ DROP POLICY IF EXISTS daily_challenges_public_read ON public.daily_challenges;
 CREATE POLICY daily_challenges_public_read ON public.daily_challenges
   FOR SELECT TO anon, authenticated USING (status IN ('active','closed','archived'));
 
+
+-- Consecutive Lagos-calendar-day participation streaks. Only approved challenge
+-- entries count; ordinary Daily Prompt answers do not alter challenge streaks.
+CREATE OR REPLACE FUNCTION public.record_daily_challenge_streak()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+AS $
+DECLARE today_lagos date := (now() AT TIME ZONE 'Africa/Lagos')::date;
+BEGIN
+  IF NEW.daily_challenge_id IS NULL OR NEW.moderation_status IS DISTINCT FROM 'approved' THEN
+    RETURN NEW;
+  END IF;
+  INSERT INTO public.daily_challenge_streaks(user_id,current_streak,longest_streak,last_participation_date,updated_at)
+  VALUES (NEW.user_id,1,1,today_lagos,now())
+  ON CONFLICT (user_id) DO UPDATE SET
+    current_streak = CASE
+      WHEN daily_challenge_streaks.last_participation_date = today_lagos
+        THEN daily_challenge_streaks.current_streak
+      WHEN daily_challenge_streaks.last_participation_date = today_lagos - 1
+        THEN daily_challenge_streaks.current_streak + 1
+      ELSE 1 END,
+    longest_streak = GREATEST(daily_challenge_streaks.longest_streak, CASE
+      WHEN daily_challenge_streaks.last_participation_date = today_lagos
+        THEN daily_challenge_streaks.current_streak
+      WHEN daily_challenge_streaks.last_participation_date = today_lagos - 1
+        THEN daily_challenge_streaks.current_streak + 1
+      ELSE 1 END),
+    last_participation_date = GREATEST(daily_challenge_streaks.last_participation_date,today_lagos),
+    updated_at = now();
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.record_daily_challenge_streak() FROM PUBLIC;
+DROP TRIGGER IF EXISTS record_daily_challenge_streak_trigger ON public.posts;
+CREATE TRIGGER record_daily_challenge_streak_trigger
+  AFTER INSERT OR UPDATE OF moderation_status, daily_challenge_id
+  ON public.posts FOR EACH ROW EXECUTE FUNCTION public.record_daily_challenge_streak();
+
 COMMENT ON TABLE public.daily_challenges IS 'YRDLY community challenges using existing posts, likes and comments.';
 COMMENT ON COLUMN public.posts.daily_challenge_id IS 'Optional challenge context; legacy daily_prompt_id is unchanged.';
 COMMENT ON TABLE public.daily_challenge_rewards IS 'YRDLY-funded airtime/data rewards only; no external sponsors.';
