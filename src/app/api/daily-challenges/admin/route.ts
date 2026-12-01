@@ -163,13 +163,21 @@ export async function POST(request: NextRequest) {
     if (!UUID.test(body.winnerId ?? '') || !['verified','delivered','failed','cancelled'].includes(body.deliveryStatus) ||
         (body.deliveryStatus === 'delivered' && (typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 120)))
       return NextResponse.json({ error:'Invalid fulfilment update' }, { status:400 });
+    const { data: current } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,challenge_id,delivery_status').eq('id',body.winnerId).maybeSingle();
+    if (!current) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
+    if ((body.deliveryStatus==='verified' && current.delivery_status!=='pending') ||
+        (body.deliveryStatus==='delivered' && current.delivery_status!=='verified') ||
+        (['failed','cancelled'].includes(body.deliveryStatus) && !['pending','verified'].includes(current.delivery_status)))
+      return NextResponse.json({ error:'Invalid reward fulfilment transition' }, { status:409 });
     const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
       delivery_status:body.deliveryStatus,
       delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():null,
       delivered_at:body.deliveryStatus==='delivered'?new Date().toISOString():null,
-    }).eq('id',body.winnerId).neq('delivery_status','delivered').select('id,challenge_id,delivery_status,delivery_reference,delivered_at').maybeSingle();
+    }).eq('id',body.winnerId).eq('delivery_status',current.delivery_status)
+      .select('id,challenge_id,delivery_status,delivery_reference,delivered_at').maybeSingle();
     if (error) return NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
-    if (!winner) return NextResponse.json({ error:'A delivered reward cannot be overwritten' }, { status:409 });
+    if (!winner) return NextResponse.json({ error:'Reward fulfilment changed concurrently; refresh and retry' }, { status:409 });
     const { data: pending } = await supabaseAdmin.from('daily_challenge_winners').select('id')
       .eq('challenge_id',winner.challenge_id).neq('delivery_status','delivered').limit(1);
     if (!pending?.length) await supabaseAdmin.from('daily_challenge_rewards').update({status:'fulfilled'}).eq('challenge_id',winner.challenge_id);
