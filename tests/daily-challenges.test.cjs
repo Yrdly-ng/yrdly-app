@@ -33,7 +33,7 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(adminApi,/delivery_reference/);
 });
 test('public challenge API hides drafts and returns only approved entries',()=>{
- assert.match(publicApi,/status IN/);
+ assert.match(publicApi,/\.in\('status'/);
  assert.match(publicApi,/moderation_status','approved'/);
  assert.match(publicApi,/Cache-Control/);
 });
