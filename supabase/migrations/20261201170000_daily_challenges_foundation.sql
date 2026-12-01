@@ -1,6 +1,5 @@
 -- YRDLY Daily Challenges: additive foundation for multi-format community challenges.
--- Safe alongside legacy daily_prompts; does not publish challenges, create prizes,
--- send notifications, or change existing posts.
+-- Safe alongside legacy daily_prompts; no legacy data or notification settings are changed.
 CREATE TABLE IF NOT EXISTS public.daily_challenges (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   slug text UNIQUE,
@@ -11,11 +10,10 @@ CREATE TABLE IF NOT EXISTS public.daily_challenges (
     ('football','relationships','memes','campus','photography','neighbourhood','business','food','culture','general')),
   format text NOT NULL DEFAULT 'discussion' CHECK (format IN
     ('discussion','photo','video','poll','caption','story','competition')),
-  scope text NOT NULL DEFAULT 'national' CHECK (scope IN ('national','state','lga','ward','campus')),
+  scope text NOT NULL DEFAULT 'national' CHECK (scope IN ('national','state','lga','ward')),
   state text,
   lga text,
   ward text,
-  campus text,
   starts_at timestamptz NOT NULL,
   ends_at timestamptz NOT NULL,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN
@@ -30,23 +28,19 @@ CREATE TABLE IF NOT EXISTS public.daily_challenges (
   CHECK (ends_at > starts_at),
   CHECK ((scope = 'national') OR state IS NOT NULL),
   CHECK ((scope NOT IN ('lga','ward')) OR lga IS NOT NULL),
-  CHECK ((scope <> 'ward') OR ward IS NOT NULL),
-  CHECK ((scope <> 'campus') OR campus IS NOT NULL)
+  CHECK ((scope <> 'ward') OR ward IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS daily_challenges_discovery_idx
   ON public.daily_challenges(status, starts_at DESC, ends_at);
 CREATE INDEX IF NOT EXISTS daily_challenges_scope_idx
-  ON public.daily_challenges(scope, state, lga, ward, campus, status);
+  ON public.daily_challenges(scope, state, lga, ward, status);
 
-ALTER TABLE public.posts
-  ADD COLUMN IF NOT EXISTS daily_challenge_id uuid
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS daily_challenge_id uuid
   REFERENCES public.daily_challenges(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS posts_daily_challenge_recent_idx
-  ON public.posts(daily_challenge_id, created_at DESC)
-  WHERE daily_challenge_id IS NOT NULL;
+  ON public.posts(daily_challenge_id, created_at DESC) WHERE daily_challenge_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS posts_daily_challenge_one_submission_per_user
-  ON public.posts(daily_challenge_id, user_id)
-  WHERE daily_challenge_id IS NOT NULL;
+  ON public.posts(daily_challenge_id, user_id) WHERE daily_challenge_id IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.validate_daily_challenge_post()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
@@ -62,8 +56,7 @@ BEGIN
        OR NEW.state IS DISTINCT FROM OLD.state
        OR NEW.lga IS DISTINCT FROM OLD.lga
        OR NEW.ward IS DISTINCT FROM OLD.ward THEN
-      RAISE EXCEPTION 'Challenge submission context cannot be changed'
-        USING ERRCODE='23514';
+      RAISE EXCEPTION 'Challenge submission context cannot be changed' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
   END IF;
@@ -71,12 +64,10 @@ BEGIN
    WHERE id = NEW.daily_challenge_id AND status = 'active'
      AND starts_at <= now() AND ends_at > now();
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Challenge is not accepting submissions'
-      USING ERRCODE='23514';
+    RAISE EXCEPTION 'Challenge is not accepting submissions' USING ERRCODE='23514';
   END IF;
   IF NEW.category::text <> 'General' OR lower(COALESCE(NEW.visibility,'public')) <> 'public' THEN
-    RAISE EXCEPTION 'Challenge submissions must be public General posts'
-      USING ERRCODE='23514';
+    RAISE EXCEPTION 'Challenge submissions must be public General posts' USING ERRCODE='23514';
   END IF;
   IF challenge.scope <> 'national' AND NEW.state IS DISTINCT FROM challenge.state THEN
     RAISE EXCEPTION 'Submission is outside this challenge area' USING ERRCODE='23514';
@@ -96,12 +87,10 @@ CREATE TRIGGER validate_daily_challenge_post_trigger
   BEFORE INSERT OR UPDATE OF daily_challenge_id,user_id,category,visibility,state,lga,ward
   ON public.posts FOR EACH ROW EXECUTE FUNCTION public.validate_daily_challenge_post();
 
--- All prizes are explicitly YRDLY-funded. No sponsor model or third-party branding.
 CREATE TABLE IF NOT EXISTS public.daily_challenge_rewards (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   challenge_id uuid NOT NULL UNIQUE REFERENCES public.daily_challenges(id) ON DELETE CASCADE,
-  funding_source text NOT NULL DEFAULT 'yrdly'
-    CHECK (funding_source = 'yrdly'),
+  funding_source text NOT NULL DEFAULT 'yrdly' CHECK (funding_source = 'yrdly'),
   reward_type text NOT NULL CHECK (reward_type IN ('airtime','data')),
   network text CHECK (network IS NULL OR network IN ('MTN','Airtel','Glo','9mobile','any')),
   data_size_mb integer CHECK (data_size_mb IS NULL OR data_size_mb > 0),
@@ -109,8 +98,7 @@ CREATE TABLE IF NOT EXISTS public.daily_challenge_rewards (
   winner_count integer NOT NULL DEFAULT 1 CHECK (winner_count BETWEEN 1 AND 100),
   budget_kobo integer NOT NULL CHECK (budget_kobo > 0),
   terms text NOT NULL,
-  status text NOT NULL DEFAULT 'draft'
-    CHECK (status IN ('draft','approved','locked','fulfilled','cancelled')),
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','approved','locked','fulfilled','cancelled')),
   approved_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   approved_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -131,8 +119,7 @@ CREATE TABLE IF NOT EXISTS public.daily_challenge_winners (
   selection_batch uuid NOT NULL,
   selected_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
   selected_at timestamptz NOT NULL DEFAULT now(),
-  delivery_status text NOT NULL DEFAULT 'pending'
-    CHECK (delivery_status IN ('pending','verified','delivered','failed','cancelled')),
+  delivery_status text NOT NULL DEFAULT 'pending' CHECK (delivery_status IN ('pending','verified','delivered','failed','cancelled')),
   delivery_reference text,
   delivered_at timestamptz,
   UNIQUE(challenge_id,user_id),
@@ -144,7 +131,6 @@ GRANT ALL ON public.daily_challenge_winners TO service_role;
 CREATE INDEX IF NOT EXISTS daily_challenge_winners_delivery_idx
   ON public.daily_challenge_winners(delivery_status, selected_at DESC);
 
--- Auditable participation streaks; derived updates are performed by trusted server jobs.
 CREATE TABLE IF NOT EXISTS public.daily_challenge_streaks (
   user_id uuid PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
   current_streak integer NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
@@ -162,12 +148,8 @@ GRANT SELECT ON public.daily_challenges TO anon, authenticated;
 GRANT ALL ON public.daily_challenges TO service_role;
 DROP POLICY IF EXISTS daily_challenges_public_read ON public.daily_challenges;
 CREATE POLICY daily_challenges_public_read ON public.daily_challenges
-  FOR SELECT TO anon, authenticated
-  USING (status IN ('active','closed','archived'));
+  FOR SELECT TO anon, authenticated USING (status IN ('active','closed','archived'));
 
-COMMENT ON TABLE public.daily_challenges IS
-  'YRDLY community challenges. Uses existing posts, likes and comments for participation and engagement.';
-COMMENT ON COLUMN public.posts.daily_challenge_id IS
-  'Optional YRDLY challenge context. Existing daily_prompt_id records remain unchanged.';
-COMMENT ON TABLE public.daily_challenge_rewards IS
-  'YRDLY-funded airtime/data prizes only; no third-party sponsor support.';
+COMMENT ON TABLE public.daily_challenges IS 'YRDLY community challenges using existing posts, likes and comments.';
+COMMENT ON COLUMN public.posts.daily_challenge_id IS 'Optional challenge context; legacy daily_prompt_id is unchanged.';
+COMMENT ON TABLE public.daily_challenge_rewards IS 'YRDLY-funded airtime/data rewards only; no external sponsors.';
