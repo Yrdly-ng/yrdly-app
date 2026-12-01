@@ -35,7 +35,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
   }, [requestedSection]);
 
   return (
-    <main className="w-full space-y-5 pb-24 font-yrdly-body text-foreground">
+    <div className="w-full space-y-5 pb-24 font-yrdly-body text-foreground">
       {showHeader && (
         <header className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">YRDLY network</p>
@@ -78,6 +78,6 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
           </Suspense>
         )}
       </section>
-    </main>
+    </div>
   );
 }
