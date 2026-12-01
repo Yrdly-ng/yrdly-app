@@ -166,9 +166,9 @@ export async function POST(request: NextRequest) {
     const userIds = Array.from(new Set((entries ?? []).map(row=>row.user_id)));
     if (!userIds.length) return NextResponse.json({ error:'There are no eligible entries' }, { status:409 });
     const { data: verifiedUsers, error: usersError } = await supabaseAdmin.from('users')
-      .select('id,phone_verified').in('id',userIds);
+      .select('id,phone_verified,is_suspended,is_banned,status').in('id',userIds);
     if (usersError) return NextResponse.json({ error:'Could not verify eligible accounts' }, { status:503 });
-    const eligible = new Set((verifiedUsers ?? []).filter(user=>user.phone_verified === true).map(user=>user.id));
+    const eligible = new Set((verifiedUsers ?? []).filter(user=>user.phone_verified === true && !user.is_suspended && !user.is_banned && !['suspended','banned'].includes(user.status)).map(user=>user.id));
     const eligibleEntries = (entries ?? []).filter(row=>eligible.has(row.user_id));
     if (!eligibleEntries.length) return NextResponse.json({ error:'No entries meet the verified-account eligibility requirement' }, { status:409 });
     for (let i=eligibleEntries.length-1;i>0;i--) {
