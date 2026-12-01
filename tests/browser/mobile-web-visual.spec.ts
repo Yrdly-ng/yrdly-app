@@ -650,9 +650,12 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       await page.evaluate(async () => { await document.fonts.ready; });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), page.getByRole("button", { name: /^(Save|Unsave) item$/, exact: false }).first(), page.getByRole("combobox", { name: "Sort listings" })]) {
+      const saveButton = listings.getByRole("button", { name: "Save item", exact: true }).first();
+      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), saveButton, page.getByRole("combobox", { name: "Sort listings" })]) {
+        await expect(control).toBeVisible();
         const bounds = await control.boundingBox();
-        expect(bounds?.height).toBeGreaterThanOrEqual(44);
+        expect(bounds, "Visible marketplace controls must have a layout box").not.toBeNull();
+        expect(bounds!.height).toBeGreaterThanOrEqual(44);
       }
       await expect(cards.first().getByRole("img")).toBeVisible();
       await expect.poll(() => cards.first().getByRole("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
