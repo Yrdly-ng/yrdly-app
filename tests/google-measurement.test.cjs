@@ -18,7 +18,7 @@ function setup({ consent = 'true', mode = 'gtm', origin = 'https://app.yrdly.ng'
     createElement: () => ({}),
   };
   const window = {
-    location: { origin, href: `${origin}/login?email=someone@example.com#secret-token`, reload: () => {} },
+    location: { origin, hostname: new URL(origin).hostname, href: `${origin}/login?email=someone@example.com#secret-token`, reload: () => {} },
     sessionStorage: { getItem: id => storage.get(id), setItem: (id, value) => storage.set(id, value) },
     localStorage: { getItem: id => persistent.get(id), setItem: (id, value) => persistent.set(id, value), removeItem: id => persistent.delete(id), key: i => [...persistent.keys()][i], get length() { return persistent.size; } },
     crypto: webcrypto,
