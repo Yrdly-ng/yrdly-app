@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CommunityHub } from "@/components/communities/CommunityHub";
 import { MarketplaceScreen } from "@/components/marketplace/MarketplaceScreen";
 import { EventsScreen } from "@/components/events/EventsScreen";
+import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMarketplaceActions } from "@/hooks/use-marketplace-actions";
 import { AlertService } from "@/lib/notifications/alert-service";
@@ -75,7 +76,7 @@ function ExploreContent() {
               </div>
             }
           >
-            <CommunityHub showHeader={false} />
+            <BusinessesScreen backTarget="/explore?tab=businesses" />
           </Suspense>
         );
       default:
