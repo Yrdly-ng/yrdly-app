@@ -106,3 +106,15 @@ test('delayed withdrawal reconciliation is scheduled on the existing daily cron'
   assert.match(route, /process\.env\.CRON_SECRET/);
   assert.match(route, /process\.env\.PAYOUT_RECOVERY_CRON_SECRET/);
 });
+
+test('payment recovery RPCs serialize reservation expiry and prevent duplicate payment application', async () => {
+  const admin = fs.readFileSync('supabase/migrations', 'utf8').catch?.(() => null);
+  // Assert against the checked-in migration sources, not only a mocked route.
+  const migrations = fs.readdirSync('supabase/migrations')
+    .map(name => fs.readFileSync('supabase/migrations/' + name, 'utf8')).join('\n');
+  assert.match(migrations, /expire_checkout_reservation[\s\S]*FOR UPDATE/i);
+  assert.match(migrations, /apply_escrow_payment[\s\S]*FOR UPDATE/i);
+  assert.match(migrations, /claim_delayed_withdrawal_check[\s\S]*SKIP LOCKED/i);
+  assert.match(migrations, /transaction_reference\s*=\s*p_reference/i);
+  assert.match(migrations, /status\s+IN\s*\('pending',\s*'creating_escrow',\s*'reconciling'\)/i);
+});
