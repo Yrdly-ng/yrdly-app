@@ -39,9 +39,9 @@ export async function GET(request: NextRequest) {
     const challenge = data as any;
     const [{ count, error: countError }, { data: submissions, error: postsError }] = await Promise.all([
       supabaseAdmin.from('posts').select('id', { count: 'exact', head: true })
-        .eq('daily_challenge_id', id).eq('moderation_status', 'approved'),
+        .eq('daily_challenge_id', id).eq('moderation_status', 'approved').eq('visibility', 'public'),
       supabaseAdmin.from('posts').select('id,user_id,author_name,author_image,text,title,image_url,image_urls,video_urls,created_at,comment_count,liked_by')
-        .eq('daily_challenge_id', id).eq('moderation_status', 'approved')
+        .eq('daily_challenge_id', id).eq('moderation_status', 'approved').eq('visibility', 'public')
         .order('created_at', { ascending: false }).limit(30),
     ]);
     if (countError || postsError) return NextResponse.json({ error: 'Challenge responses are unavailable' }, { status: 503 });
