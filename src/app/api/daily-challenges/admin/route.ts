@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const ids = (data ?? []).map(item => item.id);
   const [{ data: rewards }, { data: winners }] = ids.length ? await Promise.all([
     supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,status,terms').in('challenge_id',ids),
-    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,user_id,submission_post_id,selection_method,selected_at,delivery_status,delivery_reference,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
+    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,user_id,submission_post_id,selection_method,selected_at,delivery_status,delivery_reference,delivery_note,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
   return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: winners ?? [] });
 }
