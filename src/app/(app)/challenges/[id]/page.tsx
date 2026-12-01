@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useState} from 'react';import Link from 'next/link';import {useParams,useRouter} from 'next/navigation';import {ArrowLeft,Clock,MessageCircle,Share2,Trophy,Users} from 'lucide-react';
+import {useEffect,useState} from 'react';import Link from 'next/link';import {useParams,useRouter} from 'next/navigation';
+import {authenticatedFetch} from '@/lib/auth/authenticated-fetch';import {ArrowLeft,Clock,MessageCircle,Share2,Trophy,Users} from 'lucide-react';
 type Leader={user_id:string;name:string;avatar:string|null;points:number;submissions:number;likes:number;comments:number};
 type Entry={id:string;author_name:string;text:string;title?:string;image_url?:string;image_urls?:string[];video_urls?:string[];created_at:string;comment_count?:number};
 type Challenge={id:string;title:string;prompt:string;description?:string;category:string;format:string;scope:string;state?:string;lga?:string;ward?:string;starts_at:string;ends_at:string;status:string;rules?:string;participant_count:number;reward?:{reward_type:string;network:string;data_size_mb?:number;value_kobo?:number;winner_count:number;terms:string}|null};
