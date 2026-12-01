@@ -525,6 +525,19 @@ export default function CreatePostPage() {
               <p className="mt-1 text-xs text-[var(--yrdly-label)]">Your response will be a public neighbourhood post.</p>
             </aside>
           )}
+          {requestedChallengeId && !dailyChallenge && (
+            <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-400">
+              {!challengeResolved ? 'Checking this challenge…' : 'This challenge is no longer accepting entries. Return to Daily Challenges to choose an active challenge.'}
+            </div>
+          )}
+          {dailyChallenge && (
+            <aside className="rounded-2xl border border-[#82DB7E]/30 bg-[#82DB7E]/10 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#82DB7E]">YRDLY challenge entry</p>
+              <p className="mt-1 text-sm font-bold">{dailyChallenge.title}</p>
+              <p className="mt-1 text-sm">{dailyChallenge.prompt}</p>
+              <p className="mt-1 text-xs text-[var(--yrdly-label)]">Your response will be public and linked to this challenge.</p>
+            </aside>
+          )}
           {/* Main Text Input */}
           <Textarea
             aria-label="Post content"
