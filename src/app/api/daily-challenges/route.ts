@@ -73,14 +73,16 @@ export async function GET(request: NextRequest) {
       current.points += 3 + likes + comments * 2;
       leaderboardMap.set(post.user_id,current);
     }
-    const leaderboard = Array.from(leaderboardMap.values()).sort((a,b)=>b.points-a.points).slice(0,10);
+    const leaderboard = Array.from(leaderboardMap.values()).sort((a,b)=>b.points-a.points).slice(0,10).map((person,index)=>({rank:index+1,name:person.name,avatar:person.avatar,points:person.points,submissions:person.submissions,likes:person.likes,comments:person.comments}));
     return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], leaderboard },
       { headers: { 'Cache-Control': 'no-store' } });
   }
   let visible = Array.isArray(data) ? data : data ? [data] : [];
   const { data: { user } } = await getAuthenticatedUser(request);
-  if (user && visible.length) {
-    const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle();
+  if (visible.length) {
+    const { data: home } = user
+      ? await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle()
+      : { data: null };
     visible = visible.filter(challenge =>
       challenge.scope === 'national' ||
       (!!user && !!home?.home_state && challenge.state === home.home_state &&
