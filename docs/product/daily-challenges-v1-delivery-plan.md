@@ -25,7 +25,7 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 - Reward: airtime value or data bundle size, Nigerian network, winner count, budget, terms and eligibility disclosed before entry.
 - Enforce `funding_source='yrdly'`; no third-party sponsor model or sponsor treatment.
 - Approval required before a reward can be attached to a published challenge. A locked budget is immutable; committed reward cost must not exceed approved budget.
-- Eligibility: account in good standing, one valid submission, entry before close, moderation approved, and verified recipient phone/network where required.
+- Eligibility: phone-verified account, one approved public submission before close, and manual YRDLY verification of recipient/network compatibility before fulfilment.
 - Auditable cryptographically random draw in V1. Record selection batch, method, selecting admin, eligible entry count and winner records. Admin-judged selection is deferred.
 - V1 fulfilment is manual by authorised YRDLY staff in the telecom/provider portal. Store delivery reference/status, never expose recipient phone numbers. No automatic telecom API.
 - Announce winners and fulfil within stated terms; maintain a dispute/review process and cancellation reason.
@@ -34,19 +34,19 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 - Local/campus-themed discovery based on selected home location; no precise location exposure.
 - Weekly themes and recurring editorial series are editorial operations. V1 provides qualifying participation streaks, non-monetary streak badges, a privacy-safe per-challenge leaderboard and engagement-based trending.
 - Trending based on time-decayed qualified engagement with moderation and anti-spam filters.
-- Feature flags and staged rollout; national challenges remain discoverable when local inventory is sparse.
+- Admin-controlled publication provides staged rollout; national challenges remain discoverable when local inventory is sparse.
 
 ## Definition of done
 - Web and mobile parity for discovery, details, submissions, engagement, archive, sharing and reward display.
 - Existing Daily Prompts, ordinary posts, media, comments, likes and notification preferences remain unaffected.
 - Complete loading, empty, error, retry, offline, expired and moderation-pending states; responsive 320px/tablet/desktop; accessibility.
-- Additive migrations; server-side admin authorization, challenge window/scope validation, eligibility checks, rate limits, idempotency, duplicate prevention, moderation, blocks, reports and audit trail.
+- Additive migrations; server-side admin authorization, challenge window/scope validation, eligibility checks, rate limits, idempotency, duplicate prevention, existing post moderation/reporting rules and reward audit fields.
 - Typecheck, lint, unit/API/database tests, production web build, native tests/build, and Playwright/device QA pass.
 - Staging rehearsal: at least 3 challenges across formats plus one test giveaway with no real reward transfer.
 - Production release gate: owner approval of content, funding budget, eligibility and notification scope; web and mobile release candidates ship together.
 
 ## Success measurement
-Track unique eligible viewers, unique participants, viewer-to-participant conversion, submissions/challenge, comments/submission, likes/submission, share rate, 7-day returning participants, streak retention, notification opens, giveaway fulfilment rate, time-to-fulfilment, reward spend and cost/participant.
+Track unique eligible viewers, unique participants, viewer-to-participant conversion, submissions/challenge, comments/submission, likes/submission, share rate, 7-day returning participants, streak retention, giveaway fulfilment rate, time-to-fulfilment, reward spend and cost/participant.
 
 Initial 30-day targets (re-baseline after week one): 10% viewer-to-participant conversion; 5+ submissions per national challenge; 2+ comments per discussion submission; 20% 7-day participant return; 95% of verified rewards fulfilled within 48 hours; zero budget overruns; zero unresolved P0/P1 security defects.
 
