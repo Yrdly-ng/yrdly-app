@@ -99,11 +99,13 @@ export function CommunityScreen({
   mode,
   onModeChange,
   communitiesContent,
+  showCommunitiesMode = true,
 }: {
   className?: string;
   mode?: PeopleMode;
   onModeChange?: (mode: PeopleMode) => void;
   communitiesContent?: ReactNode;
+  showCommunitiesMode?: boolean;
 }) {
   const { user: currentUser, profile, loading: authLoading, updateProfile } = useAuth();
   const router = useRouter();
@@ -439,13 +441,15 @@ export function CommunityScreen({
           >
             Nearby
           </button>
-          <button
-            onClick={() => setMode("communities")}
-            aria-pressed={activeMode === "communities"}
-            className={`min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 rounded-full text-xs font-semibold font-yrdly-display transition-all ${activeMode === "communities" ? "bg-[#82DB7E] text-black shadow-sm" : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"}`}
-          >
-            Communities
-          </button>
+          {showCommunitiesMode && (
+            <button
+              onClick={() => setMode("communities")}
+              aria-pressed={activeMode === "communities"}
+              className={`min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 rounded-full text-xs font-semibold font-yrdly-display transition-all ${activeMode === "communities" ? "bg-[#82DB7E] text-black shadow-sm" : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"}`}
+            >
+              Communities
+            </button>
+          )}
           <button
             onClick={() => setMode("circle")}
             aria-pressed={activeMode === "circle"}
