@@ -1203,7 +1203,7 @@ export class PaylukService {
       const totalPaylukDebit = (toKobo(intent.amount) + toKobo(intent.fee)) / 100;
 
       const spendLimit = Math.min(params.amount, effectiveAvailableBalance);
-      if (totalPaylukDebit > spendLimit) {
+      if (toKobo(totalPaylukDebit) > toKobo(spendLimit)) {
         const maximumWithdrawable = Math.max(0, Math.floor((spendLimit - intent.fee) * 100) / 100);
         return {
           outcome: 'failed',
