@@ -15,6 +15,11 @@ export async function POST(request:NextRequest){
  const {data:challenge}=await supabaseAdmin.from('daily_challenges').select('id,status')
   .eq('id',body.challengeId).in('status',['active','scheduled','closed','archived']).maybeSingle();
  if(!challenge)return NextResponse.json({error:'Challenge not found'},{status:404});
+ if(body.postId){
+  const {data:post}=await supabaseAdmin.from('posts').select('id,user_id,daily_challenge_id')
+   .eq('id',body.postId).eq('user_id',user.id).eq('daily_challenge_id',body.challengeId).maybeSingle();
+  if(!post)return NextResponse.json({error:'Entry does not belong to this account and challenge'},{status:403});
+ }
  const since=new Date(Date.now()-60_000).toISOString();
  const {count,error:rateError}=await supabaseAdmin.from('daily_challenge_events').select('id',{count:'exact',head:true})
   .eq('user_id',user.id).eq('challenge_id',body.challengeId).gte('created_at',since);
