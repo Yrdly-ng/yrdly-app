@@ -67,7 +67,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
             <PeopleDirectory />
             <div className="space-y-2">
               <h2 className="font-yrdly-display text-lg font-semibold">People nearby</h2>
-              <CommunityScreen mode="nearby" showCommunitiesMode={false} />
+              <CommunityScreen showCommunitiesMode={false} />
             </div>
           </div>
         )}
