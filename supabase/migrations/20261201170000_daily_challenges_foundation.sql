@@ -178,7 +178,7 @@ CREATE SCHEMA IF NOT EXISTS yrdly_internal;
 REVOKE ALL ON SCHEMA yrdly_internal FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION yrdly_internal.record_daily_challenge_streak()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
-AS $
+AS $fn$
 DECLARE today_lagos date := (now() AT TIME ZONE 'Africa/Lagos')::date;
 BEGIN
   IF NEW.daily_challenge_id IS NULL OR NEW.moderation_status IS DISTINCT FROM 'approved' THEN
@@ -203,7 +203,7 @@ BEGIN
     updated_at = now();
   RETURN NEW;
 END;
-$;
+$fn$;
 REVOKE ALL ON FUNCTION yrdly_internal.record_daily_challenge_streak() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS record_daily_challenge_streak_trigger ON public.posts;
 CREATE TRIGGER record_daily_challenge_streak_trigger
