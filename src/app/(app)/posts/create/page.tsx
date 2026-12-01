@@ -40,6 +40,9 @@ export default function CreatePostPage() {
   const [requestedPromptId, setRequestedPromptId] = useState<string | null>(null);
   const [dailyPrompt, setDailyPrompt] = useState<{id:string;question:string} | null>(null);
   const [promptResolved, setPromptResolved] = useState(false);
+  const [requestedChallengeId, setRequestedChallengeId] = useState<string | null>(null);
+  const [dailyChallenge, setDailyChallenge] = useState<{id:string;title:string;prompt:string}|null>(null);
+  const [challengeResolved, setChallengeResolved] = useState(false);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('dailyPrompt');
     if (!id) { setPromptResolved(true); return; }
@@ -56,6 +59,24 @@ export default function CreatePostPage() {
       })
       .catch(() => {})
       .finally(() => { if(active)setPromptResolved(true); });
+    return () => {active=false;};
+  }, []);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('dailyChallenge');
+    if (!id) { setChallengeResolved(true); return; }
+    setRequestedChallengeId(id);
+    let active = true;
+    void fetch('/api/daily-challenges?id=' + encodeURIComponent(id), { cache:'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(result => {
+        if (!active) return;
+        if (result?.challenge?.id === id && result.challenge.status === 'active') {
+          setDailyChallenge({id,title:result.challenge.title,prompt:result.challenge.prompt});
+          setVisibility('public');
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if(active)setChallengeResolved(true); });
     return () => {active=false;};
   }, []);
   const [visibility, setVisibility] = useState<"public" | "private">("public");
@@ -178,7 +199,11 @@ export default function CreatePostPage() {
       toast({ title: 'Question unavailable', description: 'This daily question has expired. Please return to Home.' });
       return;
     }
-    if (dailyPrompt && visibility !== 'public') {
+    if (requestedChallengeId && (!challengeResolved || !dailyChallenge)) {
+      toast({ title: 'Challenge unavailable', description: 'This challenge is not accepting entries. Please return to the challenge page.' });
+      return;
+    }
+    if ((dailyPrompt || dailyChallenge) && visibility !== 'public') {
       toast({ title: 'Public answer required', description: 'Daily question responses must be public neighbourhood posts.' });
       return;
     }
@@ -288,6 +313,7 @@ export default function CreatePostPage() {
       };
 
       if (dailyPrompt) postPayload.daily_prompt_id = dailyPrompt.id;
+      if (dailyChallenge) postPayload.daily_challenge_id = dailyChallenge.id;
       if (uploadedVideoUrls.length > 0) {
         postPayload.video_urls = uploadedVideoUrls;
       }
@@ -404,7 +430,7 @@ export default function CreatePostPage() {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <h1 className="text-lg font-bold font-sans text-foreground">
-              Create Post
+              {dailyChallenge ? 'Challenge entry' : dailyPrompt ? 'Answer daily question' : 'Create Post'}
             </h1>
           </div>
 
