@@ -39,6 +39,16 @@ export async function GET(request: NextRequest) {
   if (id && !data) return NextResponse.json({ error: 'Challenge not found' }, { status: 404 });
   if (id) {
     const challenge = data as any;
+    if (challenge.scope !== 'national') {
+      const { data: { user } } = await getAuthenticatedUser(request);
+      if (!user) return NextResponse.json({ error: 'Challenge not found' }, { status: 404 });
+      const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle();
+      const inScope = !!home?.home_state && challenge.state === home.home_state &&
+        (challenge.scope === 'state' ||
+          (challenge.scope === 'lga' && challenge.lga === home.home_lga) ||
+          (challenge.scope === 'ward' && challenge.lga === home.home_lga && challenge.ward === home.home_ward));
+      if (!inScope) return NextResponse.json({ error: 'Challenge not found' }, { status: 404 });
+    }
     const [{ count, error: countError }, { data: submissions, error: postsError }] = await Promise.all([
       supabaseAdmin.from('posts').select('id', { count: 'exact', head: true })
         .eq('daily_challenge_id', id).eq('moderation_status', 'approved').eq('visibility', 'public'),
@@ -73,7 +83,7 @@ export async function GET(request: NextRequest) {
     const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle();
     visible = visible.filter(challenge =>
       challenge.scope === 'national' ||
-      (!!home?.home_state && challenge.state === home.home_state &&
+      (!!user && !!home?.home_state && challenge.state === home.home_state &&
         (challenge.scope === 'state' ||
           (challenge.scope === 'lga' && challenge.lga === home.home_lga) ||
           (challenge.scope === 'ward' && challenge.lga === home.home_lga && challenge.ward === home.home_ward)))
