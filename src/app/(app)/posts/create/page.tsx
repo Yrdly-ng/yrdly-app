@@ -323,6 +323,7 @@ export default function CreatePostPage() {
       if (insertErr) throw insertErr;
 
       if (!newPost) throw new Error('The post was not saved. Please retry.');
+      if (dailyChallenge) void authenticatedFetch('/api/daily-challenges/events', {challengeId:dailyChallenge.id,eventType:'challenge_submission_created',postId:newPost.id,source:'post_composer'}).catch(()=>{});
 
       // Count only posts persisted successfully, irrespective of notification delivery.
       void trackWebActivationEvent("onboarding_meaningful_action", "community_post");
