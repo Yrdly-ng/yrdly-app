@@ -116,6 +116,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ reward: data }, { status: 201 });
   }
 
+
+  if (body.action === 'resume') {
+    const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status,starts_at,ends_at').eq('id',body.id).maybeSingle();
+    if (!challenge || challenge.status !== 'paused' || Date.parse(challenge.ends_at) <= Date.now())
+      return NextResponse.json({ error:'Only an unexpired paused challenge can be resumed' }, { status:409 });
+    const nextStatus=Date.parse(challenge.starts_at)<=Date.now()?'active':'scheduled';
+    const {data,error}=await supabaseAdmin.from('daily_challenges').update({status:nextStatus,updated_at:new Date().toISOString()})
+      .eq('id',body.id).eq('status','paused').select('id,status').maybeSingle();
+    if(error)return NextResponse.json({error:'Could not resume challenge'},{status:503});
+    if(!data)return NextResponse.json({error:'Challenge changed concurrently'},{status:409});
+    return NextResponse.json({challenge:data});
+  }
+  if (body.action === 'archive') {
+    const {data,error}=await supabaseAdmin.from('daily_challenges').update({status:'archived',updated_at:new Date().toISOString()})
+      .eq('id',body.id).eq('status','closed').select('id,status').maybeSingle();
+    if(error)return NextResponse.json({error:'Could not archive challenge'},{status:503});
+    if(!data)return NextResponse.json({error:'Only closed challenges can be archived'},{status:409});
+    return NextResponse.json({challenge:data});
+  }
   if (body.action === 'approve_reward') {
     const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status').eq('id',body.id).maybeSingle();
     if (!challenge || !['draft','scheduled'].includes(challenge.status))
