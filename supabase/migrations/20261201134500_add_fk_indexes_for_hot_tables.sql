@@ -30,3 +30,22 @@ CREATE INDEX IF NOT EXISTS idx_community_comments_community_id
 
 CREATE INDEX IF NOT EXISTS idx_community_comments_author_id
   ON public.community_comments (author_id);
+
+-- Additional high-scan relationships (small tables, frequent lookup patterns).
+CREATE INDEX IF NOT EXISTS idx_post_bookmarks_post_id
+  ON public.post_bookmarks (post_id);
+
+CREATE INDEX IF NOT EXISTS idx_community_jobs_community_id
+  ON public.community_jobs (community_id);
+
+CREATE INDEX IF NOT EXISTS idx_ticket_checkout_reservations_buyer_id
+  ON public.ticket_checkout_reservations (buyer_id);
+
+CREATE INDEX IF NOT EXISTS idx_ticket_checkout_reservations_tier_id
+  ON public.ticket_checkout_reservations (tier_id);
+
+CREATE INDEX IF NOT EXISTS idx_community_join_requests_user_id
+  ON public.community_join_requests (user_id);
+
+CREATE INDEX IF NOT EXISTS idx_community_join_requests_reviewed_by
+  ON public.community_join_requests (reviewed_by);
