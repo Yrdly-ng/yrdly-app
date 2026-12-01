@@ -17,7 +17,7 @@ export async function GET(request:NextRequest){
   supabaseAdmin.from('daily_challenge_events').select('challenge_id,user_id,event_type,created_at').in('challenge_id',ids).gte('created_at',since).limit(20000),
   supabaseAdmin.from('posts').select('id,user_id,daily_challenge_id,comment_count,liked_by').in('daily_challenge_id',ids).eq('moderation_status','approved').eq('visibility','public').limit(20000),
   supabaseAdmin.from('daily_challenge_rewards').select('challenge_id,value_kobo,budget_kobo,status,winner_count').in('challenge_id',ids),
-  supabaseAdmin.from('daily_challenge_winners').select('challenge_id,delivery_status').in('challenge_id',ids),
+  supabaseAdmin.from('daily_challenge_winners').select('challenge_id,delivery_status,selected_at,delivered_at').in('challenge_id',ids),
  ]);
  if(eventsResult.error||postsResult.error||rewardsResult.error||winnersResult.error)return NextResponse.json({error:'Analytics unavailable'},{status:503});
  const events=eventsResult.data||[];const posts=postsResult.data||[];const rewards=rewardsResult.data||[];const winners=winnersResult.data||[];
@@ -35,6 +35,7 @@ export async function GET(request:NextRequest){
    submissions:p.length,comments,likes,shares,conversion_rate:viewers.size?Math.round(participants.size/viewers.size*1000)/10:0,
    share_rate:viewers.size?Math.round(shares/viewers.size*1000)/10:0,
    reward_spend_kobo:spend,reward_fulfilment_rate:win.length?Math.round(delivered/win.length*1000)/10:null,
+   avg_fulfillment_hours:win.filter(w=>w.delivery_status==='delivered'&&w.delivered_at).length?Math.round(win.filter(w=>w.delivery_status==='delivered'&&w.delivered_at).reduce((sum,w)=>sum+(Date.parse(w.delivered_at)-Date.parse(w.selected_at))/3600000,0)/delivered*10)/10:null,
    reward_status:reward?.status||null};
  };
  const rows=(challenges||[]).map(c=>({...c,...per(c.id)}));
@@ -48,10 +49,12 @@ export async function GET(request:NextRequest){
  const likes=posts.reduce((n,x)=>n+(Array.isArray(x.liked_by)?x.liked_by.length:0),0);
  const shares=events.filter(x=>x.event_type==='challenge_shared').length;
  const delivered=winners.filter(x=>x.delivery_status==='delivered').length;
+ const fulfilledWinners=winners.filter(w=>w.delivery_status==='delivered'&&w.delivered_at);
+ const avgFulfillment=fulfilledWinners.length?Math.round(fulfilledWinners.reduce((sum,w)=>sum+(Date.parse(w.delivered_at)-Date.parse(w.selected_at))/3600000,0)/fulfilledWinners.length*10)/10:null;
  const spend=rewards.reduce((n,r)=>n+(r.value_kobo||0)*winners.filter(w=>w.challenge_id===r.challenge_id&&w.delivery_status==='delivered').length,0);
  return NextResponse.json({period_days:30,summary:{challenges:rows.length,views:uniqueViewers.size,participants:uniqueParticipants.size,submissions:posts.length,comments,likes,shares,
   conversion_rate:uniqueViewers.size?Math.round(uniqueParticipants.size/uniqueViewers.size*1000)/10:0,
   share_rate:uniqueViewers.size?Math.round(shares/uniqueViewers.size*1000)/10:0,returning_participants_7d:returning,
   reward_spend_kobo:spend,reward_fulfilment_rate:winners.length?Math.round(delivered/winners.length*1000)/10:null,
-  cost_per_participant_kobo:uniqueParticipants.size?Math.round(spend/uniqueParticipants.size):0},challenges:rows});
+  avg_fulfillment_hours:avgFulfillment,cost_per_participant_kobo:uniqueParticipants.size?Math.round(spend/uniqueParticipants.size):0},challenges:rows});
 }
