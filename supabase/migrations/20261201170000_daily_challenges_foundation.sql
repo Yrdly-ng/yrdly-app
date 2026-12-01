@@ -47,7 +47,6 @@ RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
 AS $$
 DECLARE challenge public.daily_challenges%ROWTYPE;
 BEGIN
-  IF NEW.daily_challenge_id IS NULL THEN RETURN NEW; END IF;
   IF TG_OP = 'UPDATE' AND OLD.daily_challenge_id IS NOT NULL THEN
     IF NEW.daily_challenge_id IS DISTINCT FROM OLD.daily_challenge_id
        OR NEW.user_id IS DISTINCT FROM OLD.user_id
@@ -60,6 +59,7 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
+  IF NEW.daily_challenge_id IS NULL THEN RETURN NEW; END IF;
   SELECT * INTO challenge FROM public.daily_challenges
    WHERE id = NEW.daily_challenge_id AND status = 'active'
      AND starts_at <= now() AND ends_at > now();
