@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
     const chosen=eligibleEntries.slice(0,Math.min(reward.winner_count,eligibleEntries.length));
     const batch=randomUUID();
     const rows=chosen.map(row=>({challenge_id:body.id,reward_id:reward.id,user_id:row.user_id,submission_post_id:row.id,
-      selection_method:'random_draw',selection_batch:batch,selected_by:auth.user!.id}));
+      selection_method:'random_draw',selection_batch:batch,eligible_entry_count:eligibleEntries.length,selected_by:auth.user!.id}));
     const { data: saved, error: saveError } = await supabaseAdmin.from('daily_challenge_winners')
       .insert(rows).select('id,user_id,submission_post_id,delivery_status,selected_at');
     if (saveError) return NextResponse.json({ error:'Winner selection could not be committed. Check whether another admin already selected winners.' }, { status:409 });
