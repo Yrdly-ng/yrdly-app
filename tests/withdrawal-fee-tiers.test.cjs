@@ -127,7 +127,7 @@ test('withdrawal balance equality is compared in kobo, not binary floating-point
   for (const mode of ['previewWithdrawal', 'withdrawToBank']) {
     const h = fixture(undefined, 10.75, 107.50, 18744.84, 18744.839999999996, 18744.839999999996);
     const result = await h.run(mode);
-    assert.equal(result.success, true, `${mode} must accept the same NGN amount when both values round to the same kobo`);
+    assert.equal(result.success, true, `${mode} must accept equal kobo balances: ${JSON.stringify(result)}`);
     assert.equal(result.totalPaylukDebit, 18744.84);
     assert.equal(h.calls.filter(call => call.endpoint.endsWith('/verify')).length, mode === 'withdrawToBank' ? 1 : 0);
   }
