@@ -61,6 +61,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Only a future challenge can be published' }, { status: 409 });
     const now = Date.now();
     const nextStatus = Date.parse(challenge.starts_at) <= now ? 'active' : 'scheduled';
+    const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards').select('id,status')
+      .eq('challenge_id', body.id).maybeSingle();
+    if (reward && reward.status !== 'approved')
+      return NextResponse.json({ error: 'Approve the YRDLY-funded reward before publishing this giveaway' }, { status: 409 });
     const { data, error } = await supabaseAdmin.from('daily_challenges').update({
       status: nextStatus, approved_by: auth.user.id, approved_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     }).eq('id', body.id).in('status',['draft','scheduled']).select('id,status').single();
@@ -78,6 +82,7 @@ export async function POST(request: NextRequest) {
   if (body.action === 'reward') {
     if (!['airtime','data'].includes(body.rewardType) || !['MTN','Airtel','Glo','9mobile','any'].includes(body.network) ||
         !Number.isInteger(body.winnerCount) || body.winnerCount < 1 || body.winnerCount > 100 ||
+        !Number.isInteger(body.valueKobo) || body.valueKobo < 10000 ||
         !Number.isInteger(body.budgetKobo) || body.budgetKobo < 10000 ||
         typeof body.terms !== 'string' || body.terms.trim().length < 20 ||
         (body.rewardType === 'airtime' && (!Number.isInteger(body.valueKobo) || body.valueKobo < 10000)) ||
@@ -87,8 +92,8 @@ export async function POST(request: NextRequest) {
     const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status,ends_at').eq('id', body.id).maybeSingle();
     if (!challenge || !['draft','scheduled'].includes(challenge.status) || Date.parse(challenge.ends_at) <= Date.now())
       return NextResponse.json({ error: 'Rewards can only be configured before publication' }, { status: 409 });
-    const unitCost = body.rewardType === 'airtime' ? body.valueKobo : null;
-    if (unitCost && unitCost * body.winnerCount > body.budgetKobo)
+    const unitCost = body.valueKobo;
+    if (unitCost * body.winnerCount > body.budgetKobo)
       return NextResponse.json({ error: 'Reward total exceeds the approved budget' }, { status: 400 });
     const { data, error } = await supabaseAdmin.from('daily_challenge_rewards').upsert({
       challenge_id: body.id, funding_source: 'yrdly', reward_type: body.rewardType, network: body.network,
@@ -98,6 +103,18 @@ export async function POST(request: NextRequest) {
     }, { onConflict: 'challenge_id' }).select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,status').single();
     if (error) return NextResponse.json({ error: 'Could not save reward' }, { status: 503 });
     return NextResponse.json({ reward: data }, { status: 201 });
+  }
+
+  if (body.action === 'approve_reward') {
+    const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status').eq('id',body.id).maybeSingle();
+    if (!challenge || !['draft','scheduled'].includes(challenge.status))
+      return NextResponse.json({ error: 'Reward approval is only available before publication' }, { status: 409 });
+    const { data, error } = await supabaseAdmin.from('daily_challenge_rewards').update({
+      status:'approved',approved_by:auth.user.id,approved_at:new Date().toISOString(),
+    }).eq('challenge_id',body.id).eq('status','draft').select('id,status,budget_kobo,winner_count,value_kobo').maybeSingle();
+    if (error) return NextResponse.json({ error:'Could not approve reward' }, { status:503 });
+    if (!data) return NextResponse.json({ error:'No draft reward found' }, { status:404 });
+    return NextResponse.json({ reward:data });
   }
   return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 }
