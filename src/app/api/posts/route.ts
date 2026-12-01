@@ -68,9 +68,9 @@ async function save(request: NextRequest, editing: boolean) {
     if (challengeError) return NextResponse.json({ error: 'Could not verify challenge' }, { status: 503 });
     if (!challenge || Date.parse(challenge.starts_at) > Date.now() || Date.parse(challenge.ends_at) <= Date.now())
       return NextResponse.json({ error: 'This challenge is not accepting submissions' }, { status: 409 });
-    if (challenge.format === 'photo' && (!Array.isArray(input.image_urls) || input.image_urls.length === 0))
+    if (challenge.format === 'photo' && !((Array.isArray(input.image_urls) && input.image_urls.length > 0) || (typeof input.image_url === 'string' && input.image_url.trim())))
       return NextResponse.json({ error: 'This challenge requires a photo entry' }, { status: 400 });
-    if (challenge.format === 'video' && (!Array.isArray(input.video_urls) || input.video_urls.length === 0))
+    if (challenge.format === 'video' && !((Array.isArray(input.video_urls) && input.video_urls.length > 0) || (typeof input.video_url === 'string' && input.video_url.trim())))
       return NextResponse.json({ error: 'This challenge requires a video entry' }, { status: 400 });
     const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id', user.id).single();
     if (challenge.scope !== 'national' && home?.home_state !== challenge.state)
