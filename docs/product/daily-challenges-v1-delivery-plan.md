@@ -26,7 +26,7 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 - Enforce `funding_source='yrdly'`; no third-party sponsor model or sponsor treatment.
 - Approval required before a reward can be attached to a published challenge. A locked budget is immutable; committed reward cost must not exceed approved budget.
 - Eligibility: account in good standing, one valid submission, entry before close, moderation approved, and verified recipient phone/network where required.
-- Auditable random draw or admin-judged selection. Record selection batch, method, admin, entry count/snapshot and winners.
+- Auditable cryptographically random draw in V1. Record selection batch, method, selecting admin, eligible entry count and winner records. Admin-judged selection is deferred.
 - V1 fulfilment is manual by authorised YRDLY staff in the telecom/provider portal. Store delivery reference/status, never expose recipient phone numbers. No automatic telecom API.
 - Announce winners and fulfil within stated terms; maintain a dispute/review process and cancellation reason.
 
