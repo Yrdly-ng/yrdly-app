@@ -15,7 +15,8 @@ async function save(request: NextRequest, editing: boolean) {
   if (!input || (input.text != null && (typeof input.text !== 'string' || input.text.length > 10000)) ||
       (input.title != null && (typeof input.title !== 'string' || input.title.length > 200)) ||
       (input.price != null && !isMoneyAmount(input.price)) ||
-      (input.image_urls != null && (!Array.isArray(input.image_urls) || input.image_urls.length > 10 || input.image_urls.some((url: unknown) => typeof url !== 'string')))) {
+      (input.image_urls != null && (!Array.isArray(input.image_urls) || input.image_urls.length > 10 || input.image_urls.some((url: unknown) => typeof url !== 'string'))) ||
+      (input.video_urls != null && (!Array.isArray(input.video_urls) || input.video_urls.length > 3 || input.video_urls.some((url: unknown) => typeof url !== 'string')))) {
     return NextResponse.json({ error: 'Invalid post details' }, { status: 400 });
   }
   const clientPostId = !editing ? input.id : undefined;
@@ -63,10 +64,14 @@ async function save(request: NextRequest, editing: boolean) {
       return NextResponse.json({ error: 'Invalid challenge response' }, { status: 400 });
     }
     const { data: challenge, error: challengeError } = await supabaseAdmin.from('daily_challenges')
-      .select('id,scope,state,lga,ward,starts_at,ends_at,status').eq('id', input.daily_challenge_id).eq('status','active').maybeSingle();
+      .select('id,scope,state,lga,ward,starts_at,ends_at,status,format').eq('id', input.daily_challenge_id).eq('status','active').maybeSingle();
     if (challengeError) return NextResponse.json({ error: 'Could not verify challenge' }, { status: 503 });
     if (!challenge || Date.parse(challenge.starts_at) > Date.now() || Date.parse(challenge.ends_at) <= Date.now())
       return NextResponse.json({ error: 'This challenge is not accepting submissions' }, { status: 409 });
+    if (challenge.format === 'photo' && (!Array.isArray(input.image_urls) || input.image_urls.length === 0))
+      return NextResponse.json({ error: 'This challenge requires a photo entry' }, { status: 400 });
+    if (challenge.format === 'video' && (!Array.isArray(input.video_urls) || input.video_urls.length === 0))
+      return NextResponse.json({ error: 'This challenge requires a video entry' }, { status: 400 });
     const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id', user.id).single();
     if (challenge.scope !== 'national' && home?.home_state !== challenge.state)
       return NextResponse.json({ error: 'This challenge is limited to another state' }, { status: 403 });
