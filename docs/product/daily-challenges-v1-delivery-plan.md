@@ -32,7 +32,7 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 
 ## Phase 4 — Growth loops
 - Local/campus-themed discovery based on selected home location; no precise location exposure.
-- Weekly themes, recurring editorial series, qualifying participation streaks, non-monetary badges and privacy-safe leaderboards.
+- Weekly themes and recurring editorial series are editorial operations. V1 provides qualifying participation streaks, non-monetary streak badges, a privacy-safe per-challenge leaderboard and engagement-based trending.
 - Trending based on time-decayed qualified engagement with moderation and anti-spam filters.
 - Feature flags and staged rollout; national challenges remain discoverable when local inventory is sparse.
 
