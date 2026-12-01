@@ -77,7 +77,12 @@ test("Google Ads emits once on app.yrdly.ng, with random ID rather than account 
     crypto: { randomUUID: () => "999e4567-e89b-42d3-a456-426614174000" },
     gtag: (...args) => sent.push(args),
   };
-  const ads = load(compile("src/lib/attribution/google-ads.ts"), {}, { window: win });
+  const ads = load(compile("src/lib/attribution/google-ads.ts"), {
+    "./google-measurement": {
+      googleMeasurementConsent: () => true,
+      loadLegacyGoogleAds: () => true,
+    },
+  }, { window: win });
   assert.equal(ads.reportGoogleAdsSignup(id), true);
   assert.equal(ads.reportGoogleAdsSignup(id), false);
   assert.equal(sent.length, 1);
