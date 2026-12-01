@@ -34,7 +34,7 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
 });
 test('public challenge API hides drafts and returns only approved entries',()=>{
  assert.match(publicApi,/\.in\('status'/);
- assert.match(publicApi,/moderation_status','approved'/);
+ assert.match(publicApi,/moderation_status', 'approved'/);
  assert.match(publicApi,/Cache-Control/);
 });
 test('approved challenge entries advance Lagos-calendar participation streaks',()=>{
