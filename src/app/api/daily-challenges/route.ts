@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -51,5 +52,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [] },
       { headers: { 'Cache-Control': 'no-store' } });
   }
-  return NextResponse.json({ challenges: data ?? [] }, { headers: { 'Cache-Control': 'no-store' } });
+  let visible = data ?? [];
+  const { data: { user } } = await getAuthenticatedUser(request);
+  if (user && visible.length) {
+    const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle();
+    visible = visible.filter(challenge =>
+      challenge.scope === 'national' ||
+      (!!home?.home_state && challenge.state === home.home_state &&
+        (challenge.scope === 'state' ||
+          (challenge.scope === 'lga' && challenge.lga === home.home_lga) ||
+          (challenge.scope === 'ward' && challenge.lga === home.home_lga && challenge.ward === home.home_ward)))
+    );
+  }
+  return NextResponse.json({ challenges: visible }, { headers: { 'Cache-Control': 'no-store' } });
 }
