@@ -6,7 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const categories = new Set(['football','relationships','memes','campus','photography','neighbourhood','business','food','culture','general']);
-const formats = new Set(['discussion','photo','video','poll','caption','story','competition']);
+const formats = new Set(['discussion','photo','video','caption','story','competition']);
 const scopes = new Set(['national','state','lga','ward']);
 async function adminUser(request: Request) {
   const { data: { user }, error } = await getAuthenticatedUser(request);
