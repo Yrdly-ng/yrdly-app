@@ -5,6 +5,15 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function GET(request: NextRequest) {
+  const now = new Date().toISOString();
+  // Promote scheduled challenges and close expired ones on demand. This keeps
+  // publication windows correct without creating a new notification cron.
+  await Promise.all([
+    supabaseAdmin.from('daily_challenges').update({status:'active',updated_at:now})
+      .eq('status','scheduled').lte('starts_at',now).gt('ends_at',now),
+    supabaseAdmin.from('daily_challenges').update({status:'closed',updated_at:now})
+      .eq('status','active').lte('ends_at',now),
+  ]);
   const id = request.nextUrl.searchParams.get('id');
   const status = request.nextUrl.searchParams.get('status');
   if (id && !UUID.test(id)) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
@@ -15,7 +24,7 @@ export async function GET(request: NextRequest) {
     .order('starts_at', { ascending: status === 'upcoming' });
   if (id) query = supabaseAdmin.from('daily_challenges')
     .select('id,slug,title,prompt,description,category,format,scope,state,lga,ward,starts_at,ends_at,status,rules,cover_image_url,created_at')
-    .eq('id', id).in('status', ['active','closed','archived']);
+    .eq('id', id).in('status', ['active','scheduled','closed','archived']);
   if (!id && status === 'upcoming') query = query.gt('starts_at', new Date().toISOString()).limit(20);
   else if (!id && status === 'archive') query = query.order('ends_at', { ascending: false }).limit(30);
   else if (!id) query = query.lte('starts_at', new Date().toISOString()).gte('ends_at', new Date().toISOString()).limit(10);
