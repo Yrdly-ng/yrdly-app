@@ -25,7 +25,7 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 - Reward: airtime value or data bundle size, Nigerian network, winner count, budget, terms and eligibility disclosed before entry.
 - Enforce `funding_source='yrdly'`; no third-party sponsor model or sponsor treatment.
 - Approval required before a reward can be attached to a published challenge. A locked budget is immutable; committed reward cost must not exceed approved budget.
-- Eligibility: phone-verified account, one approved public submission before close, and manual YRDLY verification of recipient/network compatibility before fulfilment.
+- Eligibility: account in good standing, phone-verified, one approved public submission before close, and manual YRDLY verification of recipient/network compatibility before fulfilment.
 - Auditable cryptographically random draw in V1. Record selection batch, method, selecting admin, eligible entry count and winner records. Admin-judged selection is deferred.
 - V1 fulfilment is manual by authorised YRDLY staff in the telecom/provider portal. Store delivery reference/status, never expose recipient phone numbers. No automatic telecom API.
 - Record failed/cancelled fulfilment with a required reason and provider reference for delivered rewards. Disputes and any replacement winner are handled manually by YRDLY operations in V1; no silent automated replacement.
