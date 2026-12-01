@@ -7,7 +7,6 @@ import { AuthProvider } from '@/hooks/use-supabase-auth';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { ThemeProvider } from "@/components/ThemeProvider";
-import Script from "next/script";
 import { AmbientBackground } from '@/components/ui/AmbientBackground';
 import { ServiceWorkerRegister } from '@/components/providers/ServiceWorkerRegister';
 import { PushNotificationManager } from '@/components/notifications/PushNotificationManager';
@@ -75,24 +74,8 @@ export default function RootLayout({
           <Analytics />
           <SpeedInsights />
           <ServiceWorkerRegister />
-          {googleTagManagerEnabled && <GoogleMeasurement />}
-          {process.env.VERCEL_ENV === "production" && !googleTagManagerEnabled && (
-            <>
-              <Script
-                id="yrdly-google-ads-gtag"
-                strategy="afterInteractive"
-                src="https://www.googletagmanager.com/gtag/js?id=AW-18468457055"
-              />
-              <Script id="yrdly-google-ads-config" strategy="afterInteractive">{`
-                window.dataLayer = window.dataLayer || [];
-                if (typeof window.gtag !== 'function') {
-                  window.gtag = function () { window.dataLayer.push(arguments); };
-                }
-                window.gtag('js', new Date());
-                window.gtag('config', 'AW-18468457055');
-              `}</Script>
-            </>
-          )}
+          <GoogleMeasurement />
+
         </ThemeProvider>
       </body>
     </html>
