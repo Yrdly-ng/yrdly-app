@@ -166,7 +166,8 @@ export async function POST(request: NextRequest) {
   }
   if (body.action === 'update_delivery') {
     if (!UUID.test(body.winnerId ?? '') || !['verified','delivered','failed','cancelled'].includes(body.deliveryStatus) ||
-        (body.deliveryStatus === 'delivered' && (typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 120)))
+        (body.deliveryStatus === 'delivered' && (typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 120)) ||
+        (['failed','cancelled'].includes(body.deliveryStatus) && (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500)))
       return NextResponse.json({ error:'Invalid fulfilment update' }, { status:400 });
     const { data: current } = await supabaseAdmin.from('daily_challenge_winners')
       .select('id,challenge_id,delivery_status').eq('id',body.winnerId).maybeSingle();
@@ -178,9 +179,10 @@ export async function POST(request: NextRequest) {
     const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
       delivery_status:body.deliveryStatus,
       delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():null,
+      delivery_note:['failed','cancelled'].includes(body.deliveryStatus)?body.reason.trim():null,
       delivered_at:body.deliveryStatus==='delivered'?new Date().toISOString():null,
     }).eq('id',body.winnerId).eq('delivery_status',current.delivery_status)
-      .select('id,challenge_id,delivery_status,delivery_reference,delivered_at').maybeSingle();
+      .select('id,challenge_id,delivery_status,delivery_reference,delivery_note,delivered_at').maybeSingle();
     if (error) return NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
     if (!winner) return NextResponse.json({ error:'Reward fulfilment changed concurrently; refresh and retry' }, { status:409 });
     const { data: pending } = await supabaseAdmin.from('daily_challenge_winners').select('id')
