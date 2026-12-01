@@ -106,15 +106,15 @@ export function acquisitionTouch(url: URL, referrer: string): AcquisitionTouch |
   if (!medium && source === "google" && googleAdClick) medium = "cpc";
   if (!source && q.has("msclkid")) {
     source = "bing"; medium = "cpc";
-  } else if (!source && domain && !/(^|\\.)yrdly\\.ng$/.test(domain)) {
+  } else if (!source && domain && !/(^|\.)yrdly\.ng$/.test(domain)) {
     // Internal marketing/app navigation is not an acquisition source.
     // Preserve explicit UTMs or an existing first-party touch; otherwise leave it unknown.
-    source = /(^|\\.)google\\.[a-z.]+$/.test(domain) ? "google"
-      : /(^|\\.)bing\\.com$/.test(domain) ? "bing"
-      : /(^|\\.)(instagram\\.com|l\\.instagram\\.com)$/.test(domain) ? "instagram"
-      : /(^|\\.)tiktok\\.com$/.test(domain) ? "tiktok"
-      : /(^|\\.)(twitter\\.com|t\\.co|x\\.com)$/.test(domain) ? "x"
-      : /(^|\\.)(facebook\\.com|fb\\.com)$/.test(domain) ? "facebook"
+    source = /(^|\.)google\.[a-z.]+$/.test(domain) ? "google"
+      : /(^|\.)bing\.com$/.test(domain) ? "bing"
+      : /(^|\.)(instagram\.com|l\.instagram\.com)$/.test(domain) ? "instagram"
+      : /(^|\.)tiktok\.com$/.test(domain) ? "tiktok"
+      : /(^|\.)(twitter\.com|t\.co|x\.com)$/.test(domain) ? "x"
+      : /(^|\.)(facebook\.com|fb\.com)$/.test(domain) ? "facebook"
       : domain;
     medium = ["google", "bing"].includes(source) ? "organic" : "referral";
   }
