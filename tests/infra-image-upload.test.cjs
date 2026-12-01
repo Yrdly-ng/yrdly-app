@@ -4,9 +4,9 @@ const test = require('node:test');
 
 const read = (path) => readFileSync(path, 'utf8');
 
-test('image optimization remains enabled in Vercel previews only', () => {
+test('image optimization remains bypassed while Vercel returns payment-required', () => {
   const config = read('next.config.mjs');
-  assert.match(config, /unoptimized:\s*process\.env\.VERCEL_ENV\s*!==\s*['"]preview['"]/);
+  assert.match(config, /unoptimized:\s*true/);
   assert.match(config, /hostname:\s*supabaseStorageHost/);
 });
 
