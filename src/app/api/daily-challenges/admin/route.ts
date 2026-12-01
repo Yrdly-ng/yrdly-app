@@ -75,6 +75,11 @@ export async function POST(request: NextRequest) {
       status: nextStatus, approved_by: auth.user.id, approved_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     }).eq('id', body.id).in('status',['draft','scheduled']).select('id,status').single();
     if (error || !data) return NextResponse.json({ error: 'Could not publish challenge' }, { status: 503 });
+    if (reward) {
+      const { error: lockError } = await supabaseAdmin.from('daily_challenge_rewards')
+        .update({ status: 'locked' }).eq('id', reward.id).eq('status', 'approved');
+      if (lockError) console.error('Challenge published; reward budget lock needs reconciliation', { challengeId: body.id, code: lockError.code });
+    }
     return NextResponse.json({ challenge: data });
   }
   if (body.action === 'pause' || body.action === 'close') {
@@ -132,7 +137,7 @@ export async function POST(request: NextRequest) {
     }
     const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('id,winner_count,budget_kobo,value_kobo,status').eq('challenge_id',body.id).maybeSingle();
-    if (!reward || reward.status !== 'approved')
+    if (!reward || !['approved','locked'].includes(reward.status))
       return NextResponse.json({ error:'An approved YRDLY-funded reward is required' }, { status:409 });
     const { data: existing } = await supabaseAdmin.from('daily_challenge_winners').select('id').eq('challenge_id',body.id).limit(1);
     if (existing?.length) return NextResponse.json({ error:'Winners have already been selected for this challenge' }, { status:409 });
