@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [] },
       { headers: { 'Cache-Control': 'no-store' } });
   }
-  let visible = data ?? [];
+  let visible = Array.isArray(data) ? data : data ? [data] : [];
   const { data: { user } } = await getAuthenticatedUser(request);
   if (user && visible.length) {
     const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle();
