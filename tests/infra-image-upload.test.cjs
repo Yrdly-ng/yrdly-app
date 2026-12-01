@@ -35,7 +35,7 @@ test('web post, marketplace, event and catalog uploads use StorageService', () =
 });
 
 test('hot foreign-key migration includes the reviewed index targets', () => {
-  const migration = read('supabase/migrations/20261201134500_add_fk_indexes_for_hot_tables.sql');
+  const migration = read('supabase/migrations/20261201132003_add_fk_indexes_for_hot_tables.sql');
   for (const index of [
     'idx_communities_created_by',
     'idx_campaign_sale_evidence_participation_id',
@@ -56,4 +56,9 @@ test('hot foreign-key migration includes the reviewed index targets', () => {
   ]) {
     assert.match(migration, new RegExp('CREATE INDEX IF NOT EXISTS ' + index));
   }
+});
+
+test('payout account lookup migration has the reviewed index', () => {
+  const migration = read('supabase/migrations/20261201132335_add_payout_requests_account_index.sql');
+  assert.match(migration, /CREATE INDEX IF NOT EXISTS idx_payout_requests_account_id/);
 });
