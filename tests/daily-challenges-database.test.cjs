@@ -22,6 +22,7 @@ test('daily challenge migration applies and approved entries enforce scope, uniq
  VALUES ($1,'General','public','Lagos','Ikeja','Ward 1','approved',$2)`,[user,challenge]);
  const streak=await db.query('SELECT current_streak,longest_streak FROM daily_challenge_streaks WHERE user_id=$1',[user]);
  assert.deepEqual(streak.rows,[{current_streak:1,longest_streak:1}]);
+ await assert.rejects(()=>db.query('UPDATE posts SET daily_challenge_id=NULL WHERE user_id=$1',[user]),/context cannot be changed/);
  await assert.rejects(()=>db.query(`INSERT INTO posts(user_id,category,visibility,state,lga,daily_challenge_id)
  VALUES ($1,'General','public','Lagos','Surulere',$2)`,[other,challenge]),/outside this challenge area/);
  await assert.rejects(()=>db.query(`INSERT INTO posts(user_id,category,visibility,state,lga,daily_challenge_id)
