@@ -5,13 +5,17 @@
  *
  * We do not run this in Vercel previews or on third-party origins.
  */
+import { googleMeasurementConsent, loadLegacyGoogleAds } from "./google-measurement";
+
 const AD_DESTINATION = "AW-18468457055/8KtMCNjnzYEdEN-UueZE";
 const ACCOUNT_RE = /^[0-9a-f-]{36}$/i;
 
 export function reportGoogleAdsSignup(userId: string): boolean {
   if (typeof window === "undefined" ||
       window.location.hostname !== "app.yrdly.ng" ||
-      !ACCOUNT_RE.test(userId)) return false;
+      !ACCOUNT_RE.test(userId) ||
+      !googleMeasurementConsent() ||
+      !loadLegacyGoogleAds()) return false;
   try {
     const key = "yrdly_ads_signup_" + userId;
     if (window.sessionStorage.getItem(key) === "1") return false;

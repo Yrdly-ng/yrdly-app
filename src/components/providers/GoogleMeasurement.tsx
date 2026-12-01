@@ -9,17 +9,19 @@ import {
   setGoogleMeasurementConsent,
   trackGooglePage,
   syncGoogleMeasurementConsent,
+  loadLegacyGoogleAds,
 } from '@/lib/attribution/google-measurement';
 
 export function GoogleMeasurement() {
   const pathname = usePathname();
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (!googleTagManagerEnabled || window.location.origin !== 'https://app.yrdly.ng') return;
+    if (window.location.origin !== 'https://app.yrdly.ng') return;
     const refresh = () => {
       syncGoogleMeasurementConsent();
       if (googleMeasurementConsent()) {
-        trackGooglePage(pathname);
+        if (googleTagManagerEnabled) trackGooglePage(pathname);
+        else loadLegacyGoogleAds();
         setShow(false);
       } else {
         setShow(!document.cookie.split(/;\s*/).includes('yrdly_cookie_consent=false'));
@@ -44,8 +46,11 @@ export function GoogleMeasurement() {
   function choose(allowed: boolean) {
     setGoogleMeasurementConsent(allowed);
     setShow(false);
-    if (allowed) trackGooglePage(pathname);
-    else if (document.getElementById('yrdly-gtm')) window.location.reload();
+    if (allowed) {
+      if (googleTagManagerEnabled) trackGooglePage(pathname);
+      else loadLegacyGoogleAds();
+    } else if (document.getElementById('yrdly-gtm') ||
+        document.getElementById('yrdly-google-ads-gtag')) window.location.reload();
   }
 
   return (

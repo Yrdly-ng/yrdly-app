@@ -36,13 +36,16 @@ export function clearPendingListingMeasurement(): void {
 }
 
 export function syncGoogleMeasurementConsent(): void {
-  if (typeof window === 'undefined' || !googleTagManagerEnabled || window.location.origin !== APP_ORIGIN) return;
+  if (typeof window === 'undefined' || window.location.origin !== APP_ORIGIN) return;
   if (googleMeasurementConsent()) return;
   const queue = (window as Window & { dataLayer?: unknown[] }).dataLayer;
   if (consentActive && queue) queueConsent(queue, 'update', false);
   consentActive = false;
   lastPage = undefined;
   clearPendingListingMeasurement();
+  if (!googleTagManagerEnabled && document.getElementById('yrdly-google-ads-gtag')) {
+    window.location.reload();
+  }
 }
 
 export function setGoogleMeasurementConsent(allowed: boolean): void {
@@ -50,6 +53,29 @@ export function setGoogleMeasurementConsent(allowed: boolean): void {
   document.cookie = `${CONSENT_COOKIE}=${allowed}; Domain=yrdly.ng; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
   if (!allowed) syncGoogleMeasurementConsent();
   window.dispatchEvent(new Event('yrdly:cookie-consent'));
+}
+
+/** Legacy Google Ads-only mode must also wait for the shared explicit consent. */
+export function loadLegacyGoogleAds(): boolean {
+  if (googleTagManagerEnabled || typeof window === 'undefined' ||
+      window.location.origin !== APP_ORIGIN || !googleMeasurementConsent()) return false;
+  const target = window as Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void };
+  const queue = target.dataLayer ??= [];
+  if (typeof target.gtag !== 'function') {
+    target.gtag = (...args: unknown[]) => { queue.push(args); };
+  }
+  if (document.getElementById('yrdly-google-ads-gtag')) return true;
+  queueConsent(queue, 'default', false);
+  queueConsent(queue, 'update', true);
+  consentActive = true;
+  target.gtag('js', new Date());
+  target.gtag('config', 'AW-18468457055');
+  const script = document.createElement('script');
+  script.id = 'yrdly-google-ads-gtag';
+  script.async = true;
+  script.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18468457055';
+  document.head.appendChild(script);
+  return true;
 }
 
 function dataLayer(): unknown[] | undefined {

@@ -99,3 +99,24 @@ test("no registration request may carry arbitrary attribution URLs or credential
     code.indexOf("trackWebAccountCreated(data.user.id, attribution)"));
   assert.ok(!raw.includes("fbclid"));
 });
+
+
+test("internal YRDLY subdomain referrers are not misclassified as acquisition sources", () => {
+  for (const referrer of ["https://yrdly.ng/campaigns/small-businesses", "https://app.yrdly.ng/home"]) {
+    const r = runtime({ href: "https://app.yrdly.ng/login", referrer });
+    const touch = r.api.acquisitionTouch(new URL("https://app.yrdly.ng/login"), referrer);
+    assert.equal(touch, null);
+    r.api.captureAcquisitionLanding();
+    assert.equal(r.api.signupAttribution().first.source, "unknown");
+  }
+});
+
+test("explicit campaign tags take precedence over internal YRDLY referrers", () => {
+  const url = new URL("https://app.yrdly.ng/login?utm_source=instagram&utm_medium=social&utm_campaign=december_2026_acquisition");
+  const touch = runtime().api.acquisitionTouch(url, "https://yrdly.ng/");
+  assert.deepEqual(touch, {
+    source: "instagram",
+    medium: "social",
+    campaign: "december_2026_acquisition",
+  });
+});
