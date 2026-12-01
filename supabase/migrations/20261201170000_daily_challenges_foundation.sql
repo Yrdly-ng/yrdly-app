@@ -1,0 +1,173 @@
+-- YRDLY Daily Challenges: additive foundation for multi-format community challenges.
+-- Safe alongside legacy daily_prompts; does not publish challenges, create prizes,
+-- send notifications, or change existing posts.
+CREATE TABLE IF NOT EXISTS public.daily_challenges (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text UNIQUE,
+  title text NOT NULL CHECK (char_length(btrim(title)) BETWEEN 8 AND 120),
+  prompt text NOT NULL CHECK (char_length(btrim(prompt)) BETWEEN 12 AND 500),
+  description text,
+  category text NOT NULL CHECK (category IN
+    ('football','relationships','memes','campus','photography','neighbourhood','business','food','culture','general')),
+  format text NOT NULL DEFAULT 'discussion' CHECK (format IN
+    ('discussion','photo','video','poll','caption','story','competition')),
+  scope text NOT NULL DEFAULT 'national' CHECK (scope IN ('national','state','lga','ward','campus')),
+  state text,
+  lga text,
+  ward text,
+  campus text,
+  starts_at timestamptz NOT NULL,
+  ends_at timestamptz NOT NULL,
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN
+    ('draft','scheduled','active','closed','archived','paused')),
+  rules text,
+  cover_image_url text,
+  created_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  approved_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  approved_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (ends_at > starts_at),
+  CHECK ((scope = 'national') OR state IS NOT NULL),
+  CHECK ((scope NOT IN ('lga','ward')) OR lga IS NOT NULL),
+  CHECK ((scope <> 'ward') OR ward IS NOT NULL),
+  CHECK ((scope <> 'campus') OR campus IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS daily_challenges_discovery_idx
+  ON public.daily_challenges(status, starts_at DESC, ends_at);
+CREATE INDEX IF NOT EXISTS daily_challenges_scope_idx
+  ON public.daily_challenges(scope, state, lga, ward, campus, status);
+
+ALTER TABLE public.posts
+  ADD COLUMN IF NOT EXISTS daily_challenge_id uuid
+  REFERENCES public.daily_challenges(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS posts_daily_challenge_recent_idx
+  ON public.posts(daily_challenge_id, created_at DESC)
+  WHERE daily_challenge_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS posts_daily_challenge_one_submission_per_user
+  ON public.posts(daily_challenge_id, user_id)
+  WHERE daily_challenge_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.validate_daily_challenge_post()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
+AS $$
+DECLARE challenge public.daily_challenges%ROWTYPE;
+BEGIN
+  IF NEW.daily_challenge_id IS NULL THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' AND OLD.daily_challenge_id IS NOT NULL THEN
+    IF NEW.daily_challenge_id IS DISTINCT FROM OLD.daily_challenge_id
+       OR NEW.user_id IS DISTINCT FROM OLD.user_id
+       OR NEW.category IS DISTINCT FROM OLD.category
+       OR NEW.visibility IS DISTINCT FROM OLD.visibility
+       OR NEW.state IS DISTINCT FROM OLD.state
+       OR NEW.lga IS DISTINCT FROM OLD.lga
+       OR NEW.ward IS DISTINCT FROM OLD.ward THEN
+      RAISE EXCEPTION 'Challenge submission context cannot be changed'
+        USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  SELECT * INTO challenge FROM public.daily_challenges
+   WHERE id = NEW.daily_challenge_id AND status = 'active'
+     AND starts_at <= now() AND ends_at > now();
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Challenge is not accepting submissions'
+      USING ERRCODE='23514';
+  END IF;
+  IF NEW.category::text <> 'General' OR lower(COALESCE(NEW.visibility,'public')) <> 'public' THEN
+    RAISE EXCEPTION 'Challenge submissions must be public General posts'
+      USING ERRCODE='23514';
+  END IF;
+  IF challenge.scope <> 'national' AND NEW.state IS DISTINCT FROM challenge.state THEN
+    RAISE EXCEPTION 'Submission is outside this challenge area' USING ERRCODE='23514';
+  END IF;
+  IF challenge.scope IN ('lga','ward') AND NEW.lga IS DISTINCT FROM challenge.lga THEN
+    RAISE EXCEPTION 'Submission is outside this challenge area' USING ERRCODE='23514';
+  END IF;
+  IF challenge.scope = 'ward' AND NEW.ward IS DISTINCT FROM challenge.ward THEN
+    RAISE EXCEPTION 'Submission is outside this challenge ward' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.validate_daily_challenge_post() FROM PUBLIC;
+DROP TRIGGER IF EXISTS validate_daily_challenge_post_trigger ON public.posts;
+CREATE TRIGGER validate_daily_challenge_post_trigger
+  BEFORE INSERT OR UPDATE OF daily_challenge_id,user_id,category,visibility,state,lga,ward
+  ON public.posts FOR EACH ROW EXECUTE FUNCTION public.validate_daily_challenge_post();
+
+-- All prizes are explicitly YRDLY-funded. No sponsor model or third-party branding.
+CREATE TABLE IF NOT EXISTS public.daily_challenge_rewards (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  challenge_id uuid NOT NULL UNIQUE REFERENCES public.daily_challenges(id) ON DELETE CASCADE,
+  funding_source text NOT NULL DEFAULT 'yrdly'
+    CHECK (funding_source = 'yrdly'),
+  reward_type text NOT NULL CHECK (reward_type IN ('airtime','data')),
+  network text CHECK (network IS NULL OR network IN ('MTN','Airtel','Glo','9mobile','any')),
+  data_size_mb integer CHECK (data_size_mb IS NULL OR data_size_mb > 0),
+  value_kobo integer CHECK (value_kobo IS NULL OR value_kobo > 0),
+  winner_count integer NOT NULL DEFAULT 1 CHECK (winner_count BETWEEN 1 AND 100),
+  budget_kobo integer NOT NULL CHECK (budget_kobo > 0),
+  terms text NOT NULL,
+  status text NOT NULL DEFAULT 'draft'
+    CHECK (status IN ('draft','approved','locked','fulfilled','cancelled')),
+  approved_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  approved_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((reward_type = 'airtime' AND value_kobo IS NOT NULL AND data_size_mb IS NULL)
+      OR (reward_type = 'data' AND data_size_mb IS NOT NULL))
+);
+ALTER TABLE public.daily_challenge_rewards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.daily_challenge_rewards FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.daily_challenge_rewards TO service_role;
+
+CREATE TABLE IF NOT EXISTS public.daily_challenge_winners (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  challenge_id uuid NOT NULL REFERENCES public.daily_challenges(id) ON DELETE CASCADE,
+  reward_id uuid NOT NULL REFERENCES public.daily_challenge_rewards(id) ON DELETE RESTRICT,
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  submission_post_id uuid NOT NULL REFERENCES public.posts(id) ON DELETE RESTRICT,
+  selection_method text NOT NULL CHECK (selection_method IN ('random_draw','admin_judged')),
+  selection_batch uuid NOT NULL,
+  selected_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  selected_at timestamptz NOT NULL DEFAULT now(),
+  delivery_status text NOT NULL DEFAULT 'pending'
+    CHECK (delivery_status IN ('pending','verified','delivered','failed','cancelled')),
+  delivery_reference text,
+  delivered_at timestamptz,
+  UNIQUE(challenge_id,user_id),
+  UNIQUE(challenge_id,submission_post_id)
+);
+ALTER TABLE public.daily_challenge_winners ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.daily_challenge_winners FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.daily_challenge_winners TO service_role;
+CREATE INDEX IF NOT EXISTS daily_challenge_winners_delivery_idx
+  ON public.daily_challenge_winners(delivery_status, selected_at DESC);
+
+-- Auditable participation streaks; derived updates are performed by trusted server jobs.
+CREATE TABLE IF NOT EXISTS public.daily_challenge_streaks (
+  user_id uuid PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
+  current_streak integer NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
+  longest_streak integer NOT NULL DEFAULT 0 CHECK (longest_streak >= 0),
+  last_participation_date date,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.daily_challenge_streaks ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.daily_challenge_streaks FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.daily_challenge_streaks TO service_role;
+
+ALTER TABLE public.daily_challenges ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.daily_challenges FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.daily_challenges TO anon, authenticated;
+GRANT ALL ON public.daily_challenges TO service_role;
+DROP POLICY IF EXISTS daily_challenges_public_read ON public.daily_challenges;
+CREATE POLICY daily_challenges_public_read ON public.daily_challenges
+  FOR SELECT TO anon, authenticated
+  USING (status IN ('active','closed','archived'));
+
+COMMENT ON TABLE public.daily_challenges IS
+  'YRDLY community challenges. Uses existing posts, likes and comments for participation and engagement.';
+COMMENT ON COLUMN public.posts.daily_challenge_id IS
+  'Optional YRDLY challenge context. Existing daily_prompt_id records remain unchanged.';
+COMMENT ON TABLE public.daily_challenge_rewards IS
+  'YRDLY-funded airtime/data prizes only; no third-party sponsor support.';
