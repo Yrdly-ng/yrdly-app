@@ -125,8 +125,11 @@ export async function POST(request: NextRequest) {
 
   if (body.action === 'draw_winners') {
     const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status,ends_at').eq('id',body.id).maybeSingle();
-    if (!challenge || challenge.status !== 'closed' || Date.parse(challenge.ends_at) > Date.now())
-      return NextResponse.json({ error:'Close the challenge after its end time before selecting winners' }, { status:409 });
+    if (!challenge || Date.parse(challenge.ends_at) > Date.now() || !['active','closed'].includes(challenge.status))
+      return NextResponse.json({ error:'The challenge must have ended before selecting winners' }, { status:409 });
+    if (challenge.status === 'active') {
+      await supabaseAdmin.from('daily_challenges').update({status:'closed',updated_at:new Date().toISOString()}).eq('id',body.id).eq('status','active');
+    }
     const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('id,winner_count,budget_kobo,value_kobo,status').eq('challenge_id',body.id).maybeSingle();
     if (!reward || reward.status !== 'approved')
@@ -164,8 +167,9 @@ export async function POST(request: NextRequest) {
       delivery_status:body.deliveryStatus,
       delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():null,
       delivered_at:body.deliveryStatus==='delivered'?new Date().toISOString():null,
-    }).eq('id',body.winnerId).select('id,challenge_id,delivery_status,delivery_reference,delivered_at').single();
-    if (error || !winner) return NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
+    }).eq('id',body.winnerId).neq('delivery_status','delivered').select('id,challenge_id,delivery_status,delivery_reference,delivered_at').maybeSingle();
+    if (error) return NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'A delivered reward cannot be overwritten' }, { status:409 });
     const { data: pending } = await supabaseAdmin.from('daily_challenge_winners').select('id')
       .eq('challenge_id',winner.challenge_id).neq('delivery_status','delivered').limit(1);
     if (!pending?.length) await supabaseAdmin.from('daily_challenge_rewards').update({status:'fulfilled'}).eq('challenge_id',winner.challenge_id);
