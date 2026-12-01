@@ -74,7 +74,15 @@ export async function GET(request: NextRequest) {
       leaderboardMap.set(post.user_id,current);
     }
     const leaderboard = Array.from(leaderboardMap.values()).sort((a,b)=>b.points-a.points).slice(0,10).map((person,index)=>({rank:index+1,name:person.name,avatar:person.avatar,points:person.points,submissions:person.submissions,likes:person.likes,comments:person.comments}));
-    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], leaderboard },
+    const { data: winnerRows } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('selected_at,delivery_status').eq('challenge_id',id).order('selected_at',{ascending:true});
+    const winners = ['closed','archived'].includes(challenge.status)
+      ? (winnerRows ?? []).map((winner,index)=>({
+          name: 'Winner '+(index+1), avatar: null, selected_at: winner.selected_at,
+          delivery_status: winner.delivery_status === 'delivered' ? 'delivered' : winner.delivery_status === 'verified' ? 'verified' : 'processing',
+        }))
+      : [];
+    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], leaderboard, winners },
       { headers: { 'Cache-Control': 'no-store' } });
   }
   let visible = Array.isArray(data) ? data : data ? [data] : [];
