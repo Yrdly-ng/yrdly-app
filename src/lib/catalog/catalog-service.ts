@@ -1,4 +1,5 @@
 import { supabase } from '../supabase/supabase';
+import { StorageService } from '../media/storage-service';
 import type { CatalogItem } from '@/types/index';
 
 
@@ -268,12 +269,9 @@ export class CatalogService {
       const fileExt = file.name.split('.').pop();
       const fileName = `${businessId}/${Date.now()}-${i}.${fileExt}`;
 
-      const { data, error } = await supabase.storage
-        .from('catalog-items')
-        .upload(fileName, file, {
-          cacheControl: '86400',
-          upsert: false,
-        });
+      const { data, error } = await StorageService.uploadFile(
+        'catalog-items', fileName, file, { cacheControl: '86400' },
+      );
 
       if (error) {
         console.error('Error uploading image:', error);

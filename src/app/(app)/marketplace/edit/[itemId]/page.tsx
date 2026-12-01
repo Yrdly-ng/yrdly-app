@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/use-supabase-auth";
 import { usePosts } from "@/hooks/use-posts";
 import { useCategories } from "@/hooks/use-categories";
 import { supabase } from "@/lib/supabase/supabase";
+import { StorageService } from "@/lib/media/storage-service";
 import { ModerationService } from "@/lib/moderation/moderation-service";
 import { LocationInput, StructuredLocation } from "@/components/location/LocationInput";
 import { useToast } from "@/hooks/use-toast";
@@ -196,13 +197,12 @@ export default function EditMarketplaceItemPage() {
         const ext = file.name.split(".").pop() || "jpg";
         const path = `${user!.id}/${Date.now()}_${i}.${ext}`;
 
-        const { error: uploadErr } = await supabase.storage
-          .from("post-images")
-          .upload(path, file, { contentType: file.type || "image/jpeg", cacheControl: "604800", upsert: true });
-
+        const { data: uploaded, error: uploadErr } = await StorageService.uploadFile(
+          "post-images", path, file, { cacheControl: "604800" },
+        );
         if (uploadErr) throw uploadErr;
 
-        const { data: pubData } = supabase.storage.from("post-images").getPublicUrl(path);
+        const { data: pubData } = supabase.storage.from("post-images").getPublicUrl(uploaded.path);
         if (pubData?.publicUrl) {
           newlyUploadedUrls.push(pubData.publicUrl);
         }

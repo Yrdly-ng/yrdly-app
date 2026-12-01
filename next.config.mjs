@@ -17,6 +17,8 @@ const nextConfig = {
   distDir: process.env.YRDLY_QA_BUILD === 'true' ? '.next-qa' : '.next',
   // Optimize images for mobile
   images: {
+    // Vercel's image optimizer returns 402 (payment required) on this plan.
+    // Keep Storage URLs direct until optimizer billing/availability is resolved.
     unoptimized: true,
     formats: ['image/webp', 'image/avif'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
