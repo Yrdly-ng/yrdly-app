@@ -23,7 +23,8 @@ test('challenge submissions require an active window and enforce geographic scop
  assert.match(posts,/challenge\.scope !== 'national'/);
 });
 test('only admins publish challenges and self-funded rewards',()=>{
- assert.match(adminApi,/data\?\.is_admin !== true/);
+ assert.match(adminApi,/select\('is_admin'\)/);
+ assert.match(adminApi,/!data\?\.is_admin/);
  assert.match(adminApi,/funding_source: 'yrdly'/);
  assert.match(adminApi,/Approve the YRDLY-funded reward before publishing/);
  assert.match(migration,/CHECK \(funding_source = 'yrdly'\)/);
