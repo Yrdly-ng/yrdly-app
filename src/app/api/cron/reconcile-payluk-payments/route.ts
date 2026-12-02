@@ -9,7 +9,7 @@ import { NotificationService } from '@/lib/notifications/server-notification-ser
  * Recovery for pending marketplace orders whose Payluk funded-escrow webhook
  * was missed. It only applies a payment after server-side Payluk verification
  * confirms a live escrow is funded and the provider identifiers/amount match.
- * This is intentionally limited to marketplace post/catalog_item orders.
+ * It supports marketplace listings and business-catalogue parent orders.
  */
 export async function GET(request: NextRequest) {
   return handler(request);
@@ -29,7 +29,7 @@ async function handler(request: NextRequest) {
     .select('id,buyer_id,seller_id,item_id,item_type,amount,total_amount,commission,status,payment_provider,payluk_tx_ref,payluk_escrow_id,metadata')
     .eq('status', 'pending')
     .eq('payment_provider', 'payluk')
-    .in('item_type', ['post', 'catalog_item'])
+    .in('item_type', ['post', 'catalog_item', 'business_order'])
     .not('payluk_tx_ref', 'is', null)
     .not('payluk_escrow_id', 'is', null)
     .gte('created_at', new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString())
@@ -78,13 +78,24 @@ async function handler(request: NextRequest) {
       // Notify parties after the payment state is committed. Notification
       // failures must not cause a provider-confirmed payment to be rolled back.
       try {
-        const [{ data: buyer }, { data: item }] = await Promise.all([
-          supabaseAdmin.from('users').select('name').eq('id', tx.buyer_id).maybeSingle(),
-          supabaseAdmin.from(tx.item_type === 'catalog_item' ? 'catalog_items' : 'posts')
-            .select('title').eq('id', tx.item_id).maybeSingle(),
-        ]);
+        const { data: buyer } = await supabaseAdmin.from('users').select('name').eq('id', tx.buyer_id).maybeSingle();
+        let title = 'your item';
+        if (tx.item_type === 'business_order') {
+          const [{ data: order }, { data: lines }] = await Promise.all([
+            (supabaseAdmin as any).from('business_orders').select('business_id').eq('id', tx.item_id).maybeSingle(),
+            (supabaseAdmin as any).from('business_order_items').select('id').eq('order_id', tx.item_id),
+          ]);
+          const { data: business } = order
+            ? await supabaseAdmin.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
+            : { data: null };
+          title = `${lines?.length || 0} products from ${business?.name || 'this business'}`;
+        } else {
+          const { data: item } = await supabaseAdmin.from(tx.item_type === 'catalog_item' ? 'catalog_items' : 'posts')
+            .select('title').eq('id', tx.item_id).maybeSingle();
+          title = item?.title || 'your item';
+        }
         const buyerName = (buyer?.name || 'A buyer').trim().slice(0, 80);
-        const title = (item?.title || 'your item').trim().slice(0, 100);
+        title = title.trim().slice(0, 100);
         const outcomes = await Promise.allSettled([
           NotificationService.createNotification({
             userId: tx.seller_id,
