@@ -79,6 +79,8 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
       await tab.click();
       await expect(tab).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByRole("region", { name: `${label.toLowerCase()} directory` })).toBeVisible();
+      if (label === "Groups") {
+          }
     }
     await sections.getByRole("button", { name: "People", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
