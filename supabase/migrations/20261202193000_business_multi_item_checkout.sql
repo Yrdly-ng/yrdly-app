@@ -233,6 +233,15 @@ BEGIN
     LOOP
       PERFORM public.release_catalog_stock(line.catalog_item_id, line.quantity);
     END LOOP;
+    IF tx.metadata ? 'cart_id' THEN
+      INSERT INTO public.business_cart_items(cart_id, catalog_item_id, quantity)
+      SELECT (tx.metadata->>'cart_id')::uuid, catalog_item_id, quantity
+        FROM public.business_order_items
+       WHERE order_id = tx.item_id::uuid AND catalog_item_id IS NOT NULL
+      ON CONFLICT (cart_id, catalog_item_id)
+      DO UPDATE SET quantity = LEAST(99, public.business_cart_items.quantity + EXCLUDED.quantity),
+                    updated_at = now();
+    END IF;
     UPDATE public.business_orders SET status = 'cancelled', updated_at = now()
      WHERE id = tx.item_id::uuid AND status = 'pending';
   END IF;
@@ -305,6 +314,33 @@ BEGIN
 END;
 $function$;
 
+
+CREATE OR REPLACE FUNCTION public.expire_stale_checkout_reservations(p_ttl_minutes integer DEFAULT 10)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE tx public.escrow_transactions%ROWTYPE; cnt integer := 0;
+BEGIN
+  IF p_ttl_minutes IS DISTINCT FROM 10 THEN
+    RAISE EXCEPTION 'Checkout reservations expire after exactly 10 minutes';
+  END IF;
+  FOR tx IN
+    SELECT * FROM public.escrow_transactions
+     WHERE item_type IN ('post','catalog_item','business_order')
+       AND status = 'pending'
+       AND payluk_escrow_id IS NULL AND payluk_tx_ref IS NULL
+       AND created_at <= now() - interval '10 minutes'
+     FOR UPDATE SKIP LOCKED
+  LOOP
+    IF public.expire_checkout_reservation(tx.id, NULL, NULL, false) THEN
+      cnt := cnt + 1;
+    END IF;
+  END LOOP;
+  RETURN cnt;
+END;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.sync_business_order_escrow_status()
 RETURNS trigger
