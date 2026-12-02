@@ -22,7 +22,10 @@ async function invoke(slug, role, body, method = 'POST') {
     method, headers: { apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY, 'content-type': 'application/json', ...(role ? { authorization: `Bearer ${actors[role].token}` } : {}) },
     ...(method === 'POST' ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000),
   });
-  return r.status;
+  const status = r.status;
+  // The function validates each bearer token through Auth; pace CI calls to avoid rate-limit 401s.
+  await new Promise(resolve => setTimeout(resolve, 400));
+  return status;
 }
 async function check(name, fn) { await fn(); results.push({ name, passed: true }); console.log(`PASS OTP Edge: ${name}`); }
 try {
