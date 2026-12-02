@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { MARKETPLACE_CONSTANTS } from '@/lib/shared/constants';
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
       );
       if (saveError) throw saveError;
     }
-    await (supabaseAdmin as any).from('business_carts').update({ updated_at: new Date().toISOString(), cart_version: crypto.randomUUID() }).eq('id', cart.id);
+    await (supabaseAdmin as any).from('business_carts').update({ updated_at: new Date().toISOString(), cart_version: randomUUID() }).eq('id', cart.id);
     return GET(new NextRequest(new URL(`/api/business-cart?businessId=${encodeURIComponent(businessId)}`, request.url), {
       headers: { authorization: request.headers.get('authorization') || '' },
     }));
