@@ -99,7 +99,7 @@ BEGIN
     IF NEW.delivery_status = 'awaiting_confirmation' THEN
       IF configured_reward_type <> 'cash'
          OR NEW.approval_status <> 'approved'
-         OR NEW.delivery_channel <> 'bank_transfer'
+         OR NEW.delivery_channel IS DISTINCT FROM 'bank_transfer'
          OR NEW.delivery_amount_kobo IS NULL
          OR NEW.delivery_amount_kobo <> configured_reward_value_kobo
          OR NEW.delivery_reference IS NULL
@@ -122,6 +122,7 @@ BEGIN
       IF NEW.approval_status <> 'approved'
          OR NEW.delivery_reference IS NULL
          OR NULLIF(btrim(NEW.delivery_reference),'') IS NULL
+         OR NEW.delivery_channel IS NULL
          OR NEW.delivery_channel NOT IN ('manual_airtime','manual_data') THEN
         RAISE EXCEPTION 'Airtime/data fulfilment requires approval, channel and transaction reference' USING ERRCODE='23514';
       END IF;
