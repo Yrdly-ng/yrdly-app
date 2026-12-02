@@ -8,8 +8,9 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   // Reuse the existing scheduler credential; this endpoint cannot withdraw funds.
-  const secret = process.env.PAYOUT_RECOVERY_CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  const authorization = request.headers.get('authorization');
+  const secrets = [process.env.CRON_SECRET, process.env.PAYOUT_RECOVERY_CRON_SECRET].filter(Boolean);
+  if (!authorization || !secrets.some(secret => authorization === `Bearer ${secret}`)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {

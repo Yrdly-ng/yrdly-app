@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { PaylukService } from '@/lib/payments/payluk-service';
 import { applyEscrowPayment } from '@/lib/payments/escrow-payment';
+import { paylukAmountsMatch } from '@/lib/payments/payment-state';
 import { NotificationService } from '@/lib/notifications/server-notification-service';
 
 /**
@@ -25,7 +26,7 @@ async function handler(request: NextRequest) {
 
   const { data: transactions, error } = await supabaseAdmin
     .from('escrow_transactions')
-    .select('id,buyer_id,seller_id,item_id,item_type,amount,total_amount,status,payment_provider,payluk_tx_ref,payluk_escrow_id,metadata')
+    .select('id,buyer_id,seller_id,item_id,item_type,amount,total_amount,commission,status,payment_provider,payluk_tx_ref,payluk_escrow_id,metadata')
     .eq('status', 'pending')
     .eq('payment_provider', 'payluk')
     .in('item_type', ['post', 'catalog_item'])
@@ -53,18 +54,16 @@ async function handler(request: NextRequest) {
     try {
       const escrow = await PaylukService.verifyEscrow(tx.payluk_tx_ref);
       // Verify identity, live environment and value before any local mutation.
-      const expectedAmount = Number(tx.total_amount ?? tx.amount);
       if (escrow.environment !== 'live' ||
           escrow.id !== tx.payluk_escrow_id ||
           escrow.paymentToken !== tx.payluk_tx_ref ||
-          !Number.isFinite(expectedAmount) ||
-          Math.abs(Number(escrow.amount) - expectedAmount) > 0.01) {
+          !paylukAmountsMatch(tx, escrow)) {
         console.warn('[PaylukPaymentRecovery] Provider verification mismatch; no update applied', { transactionId: tx.id });
         stillPending++;
         continue;
       }
 
-      if (!['ONGOING', 'COMPLETED', 'CLAIMED'].includes(String(escrow.status).toUpperCase())) {
+      if (String(escrow.status).toUpperCase() !== 'ONGOING' || String(escrow.state).toUpperCase() !== 'OPENED') {
         stillPending++;
         continue;
       }

@@ -38,6 +38,7 @@ function loadRoute(options = {}) {
   };
   const mocks = {
     "@/lib/supabase/supabase-admin": { supabaseAdmin },
+    "@/lib/payments/payment-state": { paylukAmountsMatch: () => true },
     "@/lib/payments/payluk-service": {
       PaylukService: {
         verifyEscrow: async (token) => {
