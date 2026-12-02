@@ -28,6 +28,7 @@ export interface Community {
   member_count: number;
   post_daily_limit: number;
   created_at: string;
+  last_activity_at?: string | null;
   approval_status?: "pending" | "approved" | "rejected";
   reviewed_by?: string | null;
   reviewed_at?: string | null;
@@ -157,7 +158,7 @@ export class CommunityService {
       lga?: string;
       query?: string;
       page?: number;
-      sort?: "popular" | "newest";
+      sort?: "popular" | "active" | "newest";
     } = {},
   ): Promise<Community[]> {
     const PAGE = 30;
@@ -184,7 +185,9 @@ export class CommunityService {
 
     const ordered = opts.sort === "newest"
       ? q.order("created_at", { ascending: false }).order("member_count", { ascending: false })
-      : q.order("member_count", { ascending: false }).order("created_at", { ascending: false });
+      : opts.sort === "active"
+        ? q.order("last_activity_at", { ascending: false, nullsFirst: false }).order("member_count", { ascending: false })
+        : q.order("member_count", { ascending: false }).order("created_at", { ascending: false });
     const { data, error } = await ordered
       .range((opts.page ?? 0) * PAGE, (opts.page ?? 0) * PAGE + PAGE - 1);
 
