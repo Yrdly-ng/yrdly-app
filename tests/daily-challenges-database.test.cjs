@@ -326,10 +326,10 @@ test('post RLS hides local challenge entries outside the saved home area without
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,starts_at,ends_at,status)
  VALUES ($1,'Lagos local post','A local challenge','general','discussion','lga','Lagos','Ikeja',now()-interval '1 hour',now()+interval '1 hour','active'),
         ($2,'National post','A national challenge','general','discussion','national',NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active')`,[localChallenge,nationalChallenge]);
- await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id)
- VALUES ($1,'Author','local entry','General','public','approved',$2),
-        ($1,'Author','national entry','General','public','approved',$3),
-        ($1,'Author','ordinary public post','General','public','approved',NULL)`,[author,localChallenge,nationalChallenge]);
+ await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,state,lga,ward)
+ VALUES ($1,'Author','local entry','General','public','approved',$2,'Lagos','Ikeja','Ward 1'),
+        ($1,'Author','national entry','General','public','approved',$3,NULL,NULL,NULL),
+        ($1,'Author','ordinary public post','General','public','approved',NULL,NULL,NULL,NULL)`,[author,localChallenge,nationalChallenge]);
  await db.query('SET ROLE authenticated');
  await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[local]);
  const localPosts=await db.query('SELECT text FROM posts ORDER BY text');
