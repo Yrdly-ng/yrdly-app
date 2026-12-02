@@ -276,7 +276,7 @@ BEGIN
   END IF;
   INSERT INTO public.daily_challenge_reward_monthly_budgets(period_start,budget_kobo,created_by,updated_by)
     VALUES (p_period_start,p_budget_kobo,p_admin_id,p_admin_id)
-    ON CONFLICT (period_start) DO UPDATE SET budget_kobo=EXCLUDED.budget_kobo,updated_by=EXCLUDED.updated_by,updated_at=now();
+    ON CONFLICT ON CONSTRAINT daily_challenge_reward_monthly_budgets_pkey DO UPDATE SET budget_kobo=EXCLUDED.budget_kobo,updated_by=EXCLUDED.updated_by,updated_at=now();
   RETURN QUERY SELECT p_period_start,p_budget_kobo,committed;
 END;
 $$;
