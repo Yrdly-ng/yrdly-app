@@ -294,10 +294,10 @@ test('RLS applies local challenge scope to linked public posts but not ordinary 
 
 test('challenge post RLS preserves account visibility and local challenge boundaries',async()=>{
  const db=await fixture();const local=id(91),foreign=id(92),banned=id(93),localChallenge=id(94),nationalChallenge=id(95);
- await db.query(`INSERT INTO users(id,name,home_state,home_lga,home_ward,status,is_suspended,is_banned) VALUES
- ($1,'Lagos resident','Lagos','Ikeja','Ward 1','active',false,false),
- ($2,'Ogun resident','Ogun','Abeokuta','Ward 2','active',false,false),
- ($3,'Banned resident','Lagos','Ikeja','Ward 1','banned',false,true)`,[local,foreign,banned]);
+ await db.query(`INSERT INTO users(id,home_state,home_lga,home_ward,status,is_suspended,is_banned) VALUES
+ ($1,'Lagos','Ikeja','Ward 1','active',false,false),
+ ($2,'Ogun','Abeokuta','Ward 2','active',false,false),
+ ($3,'Lagos','Ikeja','Ward 1','banned',false,true)`,[local,foreign,banned]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,ward,starts_at,ends_at,status) VALUES
  ($1,'Lagos posts','Local challenge posts','general','discussion','state','Lagos',NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active'),
  ($2,'National posts','National challenge posts','general','discussion','national',NULL,NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active')`,[localChallenge,nationalChallenge]);
