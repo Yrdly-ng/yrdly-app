@@ -155,8 +155,10 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(adminApi,/transaction reference has already been used/);
  assert.match(cashRecipientMigration,/cash_recipient_details_confirmed/);
  assert.match(adminApi,/confirm_cash_recipient_details/);
- assert.match(admin,/Confirm bank details/);
- assert.doesNotMatch(cashRecipientMigration,/account_number/);
+ assert.match(admin,/Confirm beneficiary verified/);
+ assert.match(admin,/No bank details will be stored/);
+ assert.match(adminApi,/confirmed: true/);
+ assert.doesNotMatch(cashRecipientMigration,/account_number|cash_recipient_bank_name|cash_recipient_account_last4/);
  assert.match(rewardOperationsMigration,/approve_daily_challenge_reward/);
  assert.match(rewardOperationsMigration,/guard_approved_daily_challenge_reward_immutability/);
  assert.match(adminApi,/An approved or committed reward cannot be edited/);
