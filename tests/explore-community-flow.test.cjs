@@ -33,20 +33,21 @@ test("the unified Community destination exposes People, Businesses, and Groups",
   }
 });
 
-test("people search uses public profile fields, excludes the current user and blocked accounts", () => {
+test("people search uses the shared privacy-safe server RPC and supports the same filters as mobile", () => {
   const people = read("src/components/communities/PeopleDirectory.tsx");
   for (const expected of [
     'aria-label="Search people"',
-    '.from("public_profiles")',
-    '.select("id, name, avatar_url, location")',
-    '.neq("id", user.id)',
-    '.ilike("name"',
-    '.limit(30)',
-    'profile?.blocked_users',
+    'supabase.rpc("search_discoverable_people"',
+    'p_search: searchTerm',
+    'p_filter: filter',
+    'p_limit: 30',
+    'p_offset: 0',
+    'type PeopleFilter = "all" | "mutuals" | "sellers"',
     'router.push(`/profile/${person.id}`)',
   ]) {
     assert.ok(people.includes(expected), `People search should include ${expected}`);
   }
+  assert.doesNotMatch(people, /\.from\("public_profiles"\)/);
 });
 
 test("People nearby remains available without duplicating the old Communities selector", () => {
