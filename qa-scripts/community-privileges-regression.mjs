@@ -67,6 +67,16 @@ try {
     assert.equal(ok(await admin.from('communities').select('member_count').eq('id', communityId).single()).member_count, 3);
   });
   await check('moderator invitation and recipient acceptance preserve authorization', async () => {
+    const nonMutualInvite = await actors.buyer.rpc('community_action', {
+      p_community_id: communityId,
+      p_action: 'invite',
+      p_data: { userId: seed.users.organizer },
+    });
+    assert.ok(nonMutualInvite.error, 'non-mutual users must not receive community invitations');
+    ok(await admin.from('followers').upsert([
+      { follower_id: seed.users.buyer, following_id: seed.users.non_admin },
+      { follower_id: seed.users.non_admin, following_id: seed.users.buyer },
+    ], { onConflict: 'follower_id,following_id', ignoreDuplicates: true }));
     ok(await actors.buyer.rpc('community_action', {
       p_community_id: communityId,
       p_action: 'invite',
