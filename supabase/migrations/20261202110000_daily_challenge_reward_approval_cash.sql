@@ -327,7 +327,7 @@ $$;
 REVOKE ALL ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) TO service_role;
 
-DO $
+DO $$
 DECLARE
   existing_check text;
   existing_expression text;
