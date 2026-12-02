@@ -47,4 +47,10 @@ CREATE TRIGGER guard_community_owner_successor
 
 REVOKE ALL ON FUNCTION private.guard_community_owner_successor() FROM PUBLIC, anon, authenticated;
 
+-- Community configuration and ownership changes must use community_action().
+-- Staff moderation retains only the columns used by reviewCommunity().
+REVOKE UPDATE ON TABLE public.communities FROM PUBLIC, anon, authenticated;
+GRANT UPDATE (approval_status, reviewed_by, reviewed_at, rejection_reason)
+  ON TABLE public.communities TO authenticated;
+
 COMMIT;
