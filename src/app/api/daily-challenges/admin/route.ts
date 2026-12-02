@@ -83,8 +83,9 @@ export async function POST(request: NextRequest) {
   }
   if (body.action === 'pause' || body.action === 'close') {
     const status = body.action === 'pause' ? 'paused' : 'closed';
+    const allowedFrom = body.action === 'pause' ? ['active','scheduled'] : ['active','scheduled','paused'];
     const { data, error } = await supabaseAdmin.from('daily_challenges').update({ status, updated_at: new Date().toISOString() })
-      .eq('id', body.id).in('status',['active','scheduled']).select('id,status').maybeSingle();
+      .eq('id', body.id).in('status',allowedFrom).select('id,status').maybeSingle();
     if (error) return NextResponse.json({ error: 'Could not update challenge' }, { status: 503 });
     if (!data) return NextResponse.json({ error: 'Challenge cannot be changed from its current state' }, { status: 409 });
     return NextResponse.json({ challenge: data });
