@@ -25,6 +25,7 @@ export function CommunityDirectory({
   const router = useRouter();
   const { user, profile } = useAuth();
   const [tab, setTab] = useState<"mine" | "discover">("mine");
+  const [discoverSort, setDiscoverSort] = useState<"popular" | "newest">("popular");
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [mine, setMine] = useState<Community[]>([]);
@@ -61,6 +62,7 @@ export function CommunityDirectory({
           CommunityService.discoverCommunities({
             state: profile?.home_state || undefined,
             query: debounced,
+            sort: discoverSort,
           }),
           CommunityService.listInvitations(user.id),
           CommunityService.listMyCommunitySubmissions(user.id),
@@ -80,7 +82,7 @@ export function CommunityDirectory({
     } finally {
       if (started === request.current) setLoading(false);
     }
-  }, [user?.id, profile?.home_state, debounced, visible]);
+  }, [user?.id, profile?.home_state, debounced, visible, discoverSort]);
   useEffect(() => {
     setMine([]);
     setInvitations([]);
@@ -167,6 +169,7 @@ export function CommunityDirectory({
         state: profile?.home_state || undefined,
         query: debounced,
         page: page.current + 1,
+        sort: discoverSort,
       });
       if (started !== request.current) return;
       setDiscovered((current) =>
@@ -364,9 +367,24 @@ export function CommunityDirectory({
               </button>
             ))}
           </nav>
+          {tab === "discover" && !query.trim() && (
+            <div role="group" aria-label="Sort communities" className="flex items-center gap-1 rounded-xl border border-border p-1">
+              {(["popular", "newest"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={discoverSort === value}
+                  onClick={() => setDiscoverSort(value)}
+                  className={"min-h-9 rounded-lg px-3 text-xs font-semibold transition-colors " + (discoverSort === value ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {value === "popular" ? "Popular" : "Newest"}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             className={communityButton}
-            onClick={() => void load()}
+            onClick={() => void load()
             aria-label="Refresh communities"
           >
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
