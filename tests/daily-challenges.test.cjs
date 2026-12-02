@@ -53,7 +53,7 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(drawMigration,/u\.phone_verified IS TRUE/);
  assert.match(drawMigration,/u\.is_suspended IS FALSE/);
  assert.match(drawMigration,/u\.is_banned IS FALSE/);
- assert.match(readScopeMigration,/CREATE OR REPLACE FUNCTION public\.can_view_daily_challenge/);
+ assert.match(readScopeMigration,/CREATE OR REPLACE FUNCTION yrdly_internal\.can_view_daily_challenge/);
  assert.match(readScopeMigration,/auth\.uid\(\)/);
  assert.match(readScopeMigration,/DROP POLICY IF EXISTS daily_challenges_public_read/);
  assert.match(hideScopeRpcMigration,/yrdly_internal\.can_view_daily_challenge/);
