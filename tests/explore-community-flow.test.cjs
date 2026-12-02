@@ -57,6 +57,11 @@ test("web People directory uses the same privacy-safe paginated RPC and filters 
 
 test("ownership successor trigger rejects suspended, banned and deletion-requested accounts", () => {
   const migration = read("supabase/migrations/20261202014000_community_owner_successor_account_guard.sql");
+  const approvalTrigger = migration.slice(migration.indexOf("CREATE OR REPLACE FUNCTION public.fn_community_owner_on_approval()"));
+  assert.ok(
+    approvalTrigger.indexOf("INSERT INTO public.community_memberships") < approvalTrigger.indexOf("UPDATE public.communities"),
+    "creator membership must exist before the owner guard validates the owner_id update"
+  );
   for (const expected of [
     "private.guard_community_owner_successor",
     "BEFORE UPDATE OF owner_id, type",
