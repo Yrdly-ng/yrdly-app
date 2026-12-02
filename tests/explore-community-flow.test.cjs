@@ -83,6 +83,6 @@ test("privacy-safe people search migration excludes undiscoverable and blocked a
 test("production owner-successor guard migration is tracked at its applied version", () => {
   const migration = read("supabase/migrations/20261202041814_community_owner_successor_account_guard.sql");
   assert.match(migration, /guard_community_owner_successor/);
-  assert.match(migration, /revoke all on function/);
-  assert.match(migration, /grant update \(approval_status, reviewed_by, reviewed_at, rejection_reason\)/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION/i);
+  assert.match(migration, /GRANT UPDATE \(approval_status, reviewed_by, reviewed_at, rejection_reason\)/i);
 });
