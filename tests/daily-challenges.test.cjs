@@ -13,6 +13,7 @@ const postReadScopeMigration=fs.readFileSync('supabase/migrations/20261202014405
 const privateReadScopeMigration=hideScopeRpcMigration;
 const reconcileMigration=fs.readFileSync('supabase/migrations/20261202012717_reconcile_challenge_reward_fulfilment.sql','utf8');
 const contactAccessMigration=fs.readFileSync('supabase/migrations/20261202012927_audit_reward_recipient_contact_access.sql','utf8');
+const rewardOperationsMigration=fs.readFileSync('supabase/migrations/20261202110000_daily_challenge_reward_approval_cash.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
@@ -136,4 +137,24 @@ test('challenge post RLS preserves existing account visibility and friendship ru
  assert.match(postReadMigration,/moderation_status = 'approved'/);
  assert.match(postReadMigration,/yrdly_internal\.can_view_daily_challenge/);
  assert.match(postReadMigration,/audit_is_admin/);
+});
+
+test('cash rewards require per-winner approval and independent transfer confirmation',()=>{
+ const admin=fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8');
+ const detail=fs.readFileSync('src/app/(app)/challenges/[id]/page.tsx','utf8');
+ assert.match(rewardOperationsMigration,/reward_type IN \('airtime','data','cash'\)/);
+ assert.match(rewardOperationsMigration,/approval_status IN \('pending','approved','rejected'\)/);
+ assert.match(rewardOperationsMigration,/cash_transfer_confirmed_by = NEW\.delivery_updated_by/);
+ assert.match(rewardOperationsMigration,/daily_challenge_reward_audit/);
+ assert.match(rewardOperationsMigration,/REVOKE ALL ON public\.daily_challenge_reward_audit FROM PUBLIC, anon, authenticated/);
+ assert.match(adminApi,/approve_winner/);
+ assert.match(adminApi,/reject_winner/);
+ assert.match(adminApi,/submit_cash_transfer/);
+ assert.match(adminApi,/confirm_cash_transfer/);
+ assert.match(adminApi,/different administrator/);
+ assert.match(admin,/value=\"cash\"/);
+ assert.match(admin,/Record cash transfer/);
+ assert.match(admin,/Confirm cash transfer/);
+ assert.match(detail,/cash prize/);
+ assert.match(publicApi,/eq\('approval_status','approved'\)/);
 });
