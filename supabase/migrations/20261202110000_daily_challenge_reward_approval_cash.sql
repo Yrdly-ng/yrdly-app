@@ -54,6 +54,10 @@ ALTER TABLE public.daily_challenge_winners
 CREATE INDEX IF NOT EXISTS daily_challenge_winners_approval_idx
   ON public.daily_challenge_winners(approval_status, selected_at DESC);
 
+CREATE UNIQUE INDEX IF NOT EXISTS daily_challenge_winners_delivery_reference_unique
+  ON public.daily_challenge_winners(delivery_channel,delivery_reference)
+  WHERE delivery_reference IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   challenge_id uuid NOT NULL REFERENCES public.daily_challenges(id) ON DELETE CASCADE,
