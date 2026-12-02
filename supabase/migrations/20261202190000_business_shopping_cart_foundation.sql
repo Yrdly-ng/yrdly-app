@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS public.business_order_items (
   product_image text,
   quantity integer NOT NULL CHECK (quantity > 0 AND quantity <= 99),
   unit_price numeric(12,2) NOT NULL CHECK (unit_price >= 0),
-  line_total numeric(12,2) NOT NULL CHECK (line_total >= 0),
+  line_total numeric(12,2) NOT NULL CHECK (line_total >= 0 AND line_total = quantity * unit_price),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -115,6 +115,15 @@ CREATE POLICY "buyers and sellers read business order items" ON public.business_
     WHERE o.id = order_id
       AND (o.buyer_id = (SELECT auth.uid()) OR o.seller_id = (SELECT auth.uid()))
   ));
+
+-- Explicit grants complement RLS; no anonymous cart or order access.
+REVOKE ALL ON public.business_carts, public.business_cart_items,
+  public.business_orders, public.business_order_items FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.business_carts,
+  public.business_cart_items TO authenticated;
+GRANT SELECT ON public.business_orders, public.business_order_items TO authenticated;
+GRANT ALL ON public.business_carts, public.business_cart_items,
+  public.business_orders, public.business_order_items TO service_role;
 
 -- Order creation, pricing, inventory reservation, and order-item writes are
 -- intentionally service-role-only. Client-supplied prices are never trusted.
