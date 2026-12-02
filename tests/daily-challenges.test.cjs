@@ -3,9 +3,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
 const migration=fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8');
-const scopeMigration=fs.readFileSync('supabase/migrations/20261202010000_enforce_challenge_home_scope.sql','utf8');
-const publishMigration=fs.readFileSync('supabase/migrations/20261202020000_atomic_challenge_publish.sql','utf8');
-const rewardBudgetMigration=fs.readFileSync('supabase/migrations/20261202021000_enforce_challenge_reward_budget.sql','utf8');
+const scopeMigration=fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8');
+const publishMigration=fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8');
+const rewardBudgetMigration=fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
