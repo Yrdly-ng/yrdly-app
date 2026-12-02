@@ -129,7 +129,7 @@ test('local challenge reads are restricted by saved home area in database RLS',(
 });
 
 test('challenge post RLS preserves existing account visibility and friendship rules',()=>{
- const postReadMigration=fs.readFileSync('supabase/migrations/20261202014500_fix_challenge_post_read_scope.sql','utf8');
+ const postReadMigration=fs.readFileSync('supabase/migrations/20261202014607_fix_challenge_post_read_scope.sql','utf8');
  assert.match(postReadMigration,/TO anon, authenticated/);
  assert.match(postReadMigration,/is_account_publicly_visible\(user_id\)/);
  assert.match(postReadMigration,/moderation_status = 'approved'/);
