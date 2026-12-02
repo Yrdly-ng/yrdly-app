@@ -22,6 +22,7 @@ DECLARE
   v_subtotal numeric(12,2) := 0;
   v_commission numeric(12,2);
   v_count integer := 0;
+  v_cart_count integer := 0;
   v_quantity integer;
   v_unit_price numeric(12,2);
   v_line_total numeric(12,2);
@@ -51,7 +52,8 @@ BEGIN
     RAISE EXCEPTION 'You cannot buy from your own business' USING ERRCODE = '23514';
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM public.business_cart_items WHERE cart_id = v_cart.id) THEN
+  SELECT count(*) INTO v_cart_count FROM public.business_cart_items WHERE cart_id = v_cart.id;
+  IF v_cart_count = 0 THEN
     RAISE EXCEPTION 'Your cart is empty' USING ERRCODE = '23514';
   END IF;
 
@@ -101,7 +103,9 @@ BEGIN
     );
   END LOOP;
 
-  IF v_count = 0 THEN RAISE EXCEPTION 'No eligible products remain in this cart' USING ERRCODE = '23514'; END IF;
+  IF v_count = 0 OR v_count <> v_cart_count THEN
+    RAISE EXCEPTION 'One or more cart products are no longer eligible. Review your cart and retry.' USING ERRCODE = '23514';
+  END IF;
 
   v_commission := round(v_subtotal * p_commission_rate, 2);
   UPDATE public.business_orders
