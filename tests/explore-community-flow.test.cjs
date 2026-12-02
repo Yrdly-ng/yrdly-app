@@ -6,7 +6,12 @@ const read = (file) => fs.readFileSync(file, "utf8");
 
 test("Explore Discover preserves Nearby, Communities and My circle as the outer modes", () => {
   const explore = read("src/app/(app)/explore/page.tsx");
-  assert.ok(explore.includes('["nearby", "communities", "circle"]'));
+  assert.match(explore, /key: "nearby", label: "Nearby"/);
+  assert.match(explore, /key: "communities", label: "Communities"/);
+  assert.match(explore, /key: "circle", label: "My circle"/);
+  assert.match(explore, /role="tablist"/);
+  assert.match(explore, /aria-label="Discover modes"/);
+  assert.match(explore, /selectDiscoverMode/);
   assert.ok(explore.includes('mode === "communities"'));
   assert.ok(explore.includes('<CommunityHub showHeader={false} />'));
   assert.ok(explore.includes('<CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />'));
