@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Users, Store, UsersRound } from "lucide-react";
 import { PeopleDirectory } from "@/components/communities/PeopleDirectory";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
@@ -21,6 +21,8 @@ const SECTIONS: { key: Section; label: string; icon: typeof Users }[] = [
 ];
 
 export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get("section");
   const [section, setSection] = useState<Section>(
@@ -32,6 +34,13 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
       setSection(requestedSection);
     }
   }, [requestedSection]);
+
+  const selectSection = (nextSection: Section) => {
+    setSection(nextSection);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("section", nextSection);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
 
   const businessBackTarget = showHeader
     ? "/community?section=businesses"
@@ -56,7 +65,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
               key={key}
               type="button"
               aria-pressed={active}
-              onClick={() => setSection(key)}
+              onClick={() => selectSection(key)}
               className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:text-sm ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
             >
               <Icon size={17} aria-hidden="true" /> {label}
