@@ -35,7 +35,9 @@ async function loginQaBuyer(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page, "Seeded QA buyer must reach home, not onboarding").toHaveURL(/\/home(?:[?#].*)?$/, { timeout: 30000 });
   await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name.includes("auth-token"))).toBe(true);
-  await expect(page.getByRole("button", { name: "Open profile", exact: true })).toBeVisible({ timeout: 30000 });
+  // Desktop uses the sidebar control ("Profile menu"); compact layouts use the topbar ("Open profile").
+  const profileControl = page.locator('button[aria-label="Open profile"]:visible, button[aria-label="Profile menu"]:visible');
+  await expect(profileControl).toHaveCount(1, { timeout: 30000 });
   await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
 }
 
