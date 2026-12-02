@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { PaylukService } from '@/lib/payments/payluk-service';
+import { applyEscrowPayment } from '@/lib/payments/escrow-payment';
+import { paylukAmountsMatch } from '@/lib/payments/payment-state';
+import { CHECKOUT_RESERVATION_TTL_MS, expireCheckoutReservation } from '@/lib/payments/checkout-reservation-expiry';
 import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
 import { flagPayment } from '@/lib/payments/payment-reconciliation';
 import { MARKETPLACE_CONSTANTS } from '@/lib/shared/constants';
@@ -33,6 +36,89 @@ export async function POST(request: NextRequest) {
     const { isUserSuspendedOrBanned } = await import('@/lib/moderation/user-suspension');
     const { suspended } = await isUserSuspendedOrBanned(user.id);
     if (suspended) return NextResponse.json({ error: 'Your account cannot perform transactions.' }, { status: 403 });
+
+    const { data: cart, error: cartError } = await (supabaseAdmin as any)
+      .from('business_carts').select('id,cart_version')
+      .eq('id', cartId).eq('buyer_id', user.id).maybeSingle();
+    if (cartError || !cart) return NextResponse.json({ error: 'Cart not found' }, { status: 404 });
+
+    const { data: existing, error: existingError } = await supabaseAdmin
+      .from('escrow_transactions')
+      .select('id,item_id,buyer_id,seller_id,item_type,status,amount,commission,total_amount,metadata,payluk_tx_ref,payluk_escrow_id,created_at')
+      .eq('buyer_id', user.id).eq('item_type', 'business_order')
+      .contains('metadata', { cart_id: cartId, cart_version: cart.cart_version })
+      .in('status', ['pending', 'creating_escrow', 'reconciling', 'paid', 'shipped', 'delivered', 'completed'])
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (existingError) throw existingError;
+
+    if (existing) {
+      if (['paid', 'shipped', 'delivered', 'completed'].includes(existing.status)) {
+        return NextResponse.json({
+          success: true, alreadyPaid: true, orderId: existing.item_id,
+          transactionId: existing.id, totalAmount: Number(existing.total_amount),
+        });
+      }
+      if (existing.status !== 'pending') {
+        return NextResponse.json({ error: 'This order is still being initialized or reconciled. Check Transactions before retrying.' }, { status: 409 });
+      }
+
+      if (!existing.payluk_escrow_id && !existing.payluk_tx_ref) {
+        if (Date.now() - Date.parse(existing.created_at) >= 10 * 60 * 1000) {
+          const { error: cleanupError } = await supabaseAdmin.rpc('expire_stale_checkout_reservations', { p_ttl_minutes: 10 });
+          if (cleanupError) throw cleanupError;
+          const { data: refreshed } = await supabaseAdmin.from('escrow_transactions')
+            .select('status').eq('id', existing.id).maybeSingle();
+          if (refreshed?.status === 'cancelled') {
+            // The expiry RPC released stock and restored the cart; start a fresh reservation below.
+          } else {
+            return NextResponse.json({ error: 'Previous checkout needs reconciliation. Please contact support before retrying.' }, { status: 409 });
+          }
+        } else {
+          return NextResponse.json({ error: 'Checkout is already being initialized. Please wait a moment and retry.' }, { status: 409 });
+        }
+      } else if (existing.payluk_escrow_id && existing.payluk_tx_ref) {
+        if (Date.now() - Date.parse(existing.created_at) >= CHECKOUT_RESERVATION_TTL_MS) {
+          const expired = await expireCheckoutReservation(existing as any);
+          if (!expired) {
+            const { data: refreshed } = await supabaseAdmin.from('escrow_transactions')
+              .select('status').eq('id', existing.id).maybeSingle();
+            if (refreshed?.status === 'paid') {
+              return NextResponse.json({
+                success: true, alreadyPaid: true, orderId: existing.item_id,
+                transactionId: existing.id, totalAmount: Number(existing.total_amount),
+              });
+            }
+            return NextResponse.json({ error: 'Previous Payluk checkout is being reconciled. Please check Transactions before retrying.' }, { status: 409 });
+          }
+        } else {
+          const remote = await PaylukService.verifyEscrow(existing.payluk_tx_ref);
+          if (!paylukAmountsMatch(existing, remote)) {
+            await flagPayment('payluk', existing.payluk_escrow_id, existing.id, 'business_order_amount_mismatch');
+            return NextResponse.json({ error: 'Payluk amount verification needs reconciliation. Do not pay again.' }, { status: 409 });
+          }
+          const remoteStatus = String(remote.status || '').toUpperCase();
+          if (['ONGOING', 'COMPLETED', 'CLAIMED'].includes(remoteStatus)) {
+            await applyEscrowPayment(existing.id, 'payluk', existing.payluk_escrow_id);
+            return NextResponse.json({
+              success: true, alreadyPaid: true, orderId: existing.item_id,
+              transactionId: existing.id, totalAmount: Number(existing.total_amount),
+            });
+          }
+          if (remoteStatus === 'PENDING' && remote.state === 'AWAITING_PAYMENT') {
+            const buyerPaylukId = await getPaylukCustomerId(user.id);
+            return NextResponse.json({
+              success: true, resumed: true, orderId: existing.item_id,
+              transactionId: existing.id, totalAmount: Number(existing.total_amount),
+              subtotal: Number(existing.amount), buyerPaylukId,
+              paylukPaymentToken: existing.payluk_tx_ref, paylukEscrowId: existing.payluk_escrow_id,
+            });
+          }
+          return NextResponse.json({ error: 'Existing Payluk checkout is not in a payable state. Please check Transactions.' }, { status: 409 });
+        }
+      } else {
+        return NextResponse.json({ error: 'Previous Payluk checkout is incomplete and requires reconciliation.' }, { status: 409 });
+      }
+    }
 
     const { data: reservation, error: reservationError } = await (supabaseAdmin as any).rpc('create_business_order_reservation', {
       p_cart_id: cartId,
