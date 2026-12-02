@@ -12,7 +12,7 @@ test("Explore Discover preserves Nearby, Communities and My circle as the outer 
   assert.match(explore, /role="tablist"/);
   assert.match(explore, /aria-label="Discover modes"/);
   assert.match(explore, /selectDiscoverMode/);
-  assert.ok(explore.includes('mode === "communities"'));
+  assert.ok(explore.includes('discoverMode === "communities"'));
   assert.ok(explore.includes('<CommunityHub showHeader={false} />'));
   assert.ok(explore.includes('<CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />'));
   assert.ok(explore.includes('params.set("mode", mode)'));
