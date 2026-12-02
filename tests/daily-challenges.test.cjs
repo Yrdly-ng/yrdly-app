@@ -33,6 +33,7 @@ test('challenge submissions require an active window and enforce geographic scop
 test('only admins publish challenges and self-funded rewards',()=>{
  assert.match(adminApi,/data\?\.is_admin !== true/);
  assert.match(adminApi,/funding_source: 'yrdly'/);
+ assert.match(fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8'),/\['approved','locked'\]\.includes\(r\.status\)/);
  assert.match(publishMigration,/Approve the YRDLY-funded reward before publishing this giveaway/);
  assert.match(migration,/CHECK \(funding_source = 'yrdly'\)/);
 });
