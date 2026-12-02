@@ -28,11 +28,13 @@ test('challenge submissions require an active window and enforce geographic scop
  assert.match(scopeMigration,/actor_home\.home_state IS DISTINCT FROM challenge\.state/);
  assert.match(publishMigration,/FOR UPDATE/);
  assert.match(publishMigration,/SET status = 'locked'/);
+ assert.match(publishMigration,/GRANT EXECUTE ON FUNCTION public\.publish_daily_challenge/);
  assert.match(rewardBudgetMigration,/budget_kobo::bigint >= value_kobo::bigint \* winner_count::bigint/);
 });
 test('only admins publish challenges and self-funded rewards',()=>{
  assert.match(adminApi,/data\?\.is_admin !== true/);
  assert.match(adminApi,/funding_source: 'yrdly'/);
+ assert.match(adminApi,/rpc\('publish_daily_challenge'/);
  assert.match(fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8'),/\['approved','locked'\]\.includes\(r\.status\)/);
  assert.match(publishMigration,/Approve the YRDLY-funded reward before publishing this giveaway/);
  assert.match(migration,/CHECK \(funding_source = 'yrdly'\)/);
