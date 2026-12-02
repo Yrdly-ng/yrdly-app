@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_audit (
   winner_id uuid REFERENCES public.daily_challenge_winners(id) ON DELETE SET NULL,
   actor_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
   action text NOT NULL CHECK (action IN (
-    'winner_approved','winner_rejected','recipient_verified',
+    'challenge_reward_approved','winner_approved','winner_rejected','recipient_verified',
     'airtime_data_fulfilled','cash_transfer_submitted','cash_transfer_confirmed',
     'fulfilment_failed','fulfilment_cancelled'
   )),
@@ -143,6 +143,23 @@ CREATE TRIGGER guard_daily_challenge_reward_winner_transition_trigger
   FOR EACH ROW EXECUTE FUNCTION public.guard_daily_challenge_reward_winner_transition();
 
 
+CREATE OR REPLACE FUNCTION public.audit_daily_challenge_reward_approval()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF OLD.status IS DISTINCT FROM NEW.status AND NEW.status='approved' THEN
+    INSERT INTO public.daily_challenge_reward_audit(challenge_id,actor_id,action,metadata)
+    VALUES (NEW.challenge_id,NEW.approved_by,'challenge_reward_approved',
+      jsonb_build_object('reward_type',NEW.reward_type,'value_kobo',NEW.value_kobo,
+        'winner_count',NEW.winner_count,'budget_kobo',NEW.budget_kobo,'budget_period',NEW.budget_period));
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.audit_daily_challenge_reward_approval() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS audit_daily_challenge_reward_approval_trigger ON public.daily_challenge_rewards;
+CREATE TRIGGER audit_daily_challenge_reward_approval_trigger
+  AFTER UPDATE ON public.daily_challenge_rewards
+  FOR EACH ROW EXECUTE FUNCTION public.audit_daily_challenge_reward_approval();
 CREATE OR REPLACE FUNCTION public.audit_daily_challenge_reward_winner_transition()
 RETURNS trigger
 LANGUAGE plpgsql
