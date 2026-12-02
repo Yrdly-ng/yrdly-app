@@ -2,6 +2,9 @@
 -- This migration is additive and preserves the existing post/catalog_item checkout contract.
 BEGIN;
 
+ALTER TABLE public.business_carts
+  ADD COLUMN IF NOT EXISTS cart_version uuid NOT NULL DEFAULT gen_random_uuid();
+
 CREATE OR REPLACE FUNCTION public.create_business_order_reservation(
   p_cart_id uuid,
   p_buyer_id uuid,
@@ -125,7 +128,8 @@ BEGIN
       'payluk_fee_mode', 'native_commission_v1',
       'inventory_reserved', true,
       'business_order_id', v_order_id,
-      'cart_id', v_cart.id
+      'cart_id', v_cart.id,
+      'cart_version', v_cart.cart_version
     )
   ) RETURNING id INTO v_tx_id;
 
