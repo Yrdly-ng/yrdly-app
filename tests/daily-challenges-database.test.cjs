@@ -22,6 +22,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202012717_reconcile_challenge_reward_fulfilment.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202012927_audit_reward_recipient_contact_access.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202013926_enforce_challenge_read_scope.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -201,5 +202,27 @@ test('recipient contact audit is private to service-role operations',async()=>{
  assert.equal(result.rows[0].rls,true);
  assert.equal(result.rows[0].authenticated_can_read,false);
  assert.equal(result.rows[0].service_can_insert,true);
+ await db.close();
+});
+
+test('RLS only exposes local challenges to accounts in their saved home area',async()=>{
+ const db=await fixture();const localUser=id(91);const outsider=id(92);const localChallenge=id(93);const nationalChallenge=id(94);
+ await db.query("INSERT INTO users(id,name,home_state,home_lga,home_ward) VALUES ($1,'Lagos resident','Lagos','Ikeja','Ward 1'),($2,'Ogun resident','Ogun','Abeokuta','Ward 2')",[localUser,outsider]);
+ await db.query("INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,starts_at,ends_at,status) VALUES ($1,'Lagos LGA challenge','Share a useful local story','general','discussion','lga','Lagos','Ikeja',now()-interval '1 hour',now()+interval '1 hour','active'),($2,'National challenge','Share a story from anywhere in Nigeria','general','discussion','national',null,null,now()-interval '1 hour',now()+interval '1 hour','active')",[localChallenge,nationalChallenge]);
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[outsider]);
+ await db.query('SET ROLE authenticated');
+ const hidden=await db.query('SELECT count(*)::int AS count FROM daily_challenges WHERE id=$1',[localChallenge]);
+ assert.equal(hidden.rows[0].count,0);
+ await db.query('RESET ROLE');
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[localUser]);
+ await db.query('SET ROLE authenticated');
+ const visible=await db.query('SELECT count(*)::int AS count FROM daily_challenges WHERE id=$1',[localChallenge]);
+ assert.equal(visible.rows[0].count,1);
+ await db.query('RESET ROLE');
+ await db.query("SELECT set_config('request.jwt.claim.sub','',false)");
+ await db.query('SET ROLE anon');
+ const national=await db.query('SELECT count(*)::int AS count FROM daily_challenges WHERE id=$1',[nationalChallenge]);
+ assert.equal(national.rows[0].count,1);
+ await db.query('RESET ROLE');
  await db.close();
 });
