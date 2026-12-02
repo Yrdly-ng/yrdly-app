@@ -15,6 +15,13 @@ async function fixture(){
  CREATE FUNCTION public.audit_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $function$ SELECT false $function$;
  CREATE FUNCTION public.is_account_publicly_visible(p_user_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$ SELECT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_user_id AND NOT coalesce(u.is_suspended,false) AND NOT coalesce(u.is_banned,false) AND coalesce(u.status,'') NOT IN ('suspended','banned')) $function$;
  CREATE TABLE public.followers(follower_id uuid,following_id uuid);
+ CREATE TABLE public.notifications(
+   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,type text NOT NULL,
+   title varchar NOT NULL DEFAULT 'Notification',message text NOT NULL,related_id uuid,
+   related_type varchar,data jsonb DEFAULT '{}'::jsonb,is_read boolean DEFAULT false,
+   created_at timestamptz DEFAULT now(),
+   CONSTRAINT notifications_type_check CHECK(type IN ('system_announcement'))
+ );
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
  author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);
@@ -367,6 +374,11 @@ test('cash reward approval, manual transfer and two-person confirmation are enfo
  await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,secondAdmin]);
  const audit=await db.query("SELECT action FROM daily_challenge_reward_audit WHERE challenge_id=$1 ORDER BY created_at",[challenge]);
  assert.deepEqual(new Set(audit.rows.map(row=>row.action)),new Set(['winner_approved','recipient_verified','cash_transfer_submitted','cash_transfer_confirmed']));
+ const notifications=await db.query("SELECT type,title FROM notifications WHERE user_id=$1 ORDER BY created_at",[winnerUser]);
+ assert.equal(notifications.rows.length,2);
+ assert.ok(notifications.rows.every(row=>row.type==='daily_challenge_reward'));
+ assert.ok(notifications.rows.some(row=>row.title==='You won a YRDLY Daily Challenge'));
+ assert.ok(notifications.rows.some(row=>row.title==='Your YRDLY reward has been fulfilled'));
  const status=await db.query("SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status",[challenge]);
  assert.equal(status.rows[0].status,'fulfilled');
  const permissions=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_audit','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_audit','select') AS authenticated_read");
