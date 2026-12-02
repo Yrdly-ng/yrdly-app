@@ -16,9 +16,9 @@ async function fixture(){
  category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);`);
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261202010000_enforce_challenge_home_scope.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261202020000_atomic_challenge_publish.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261202021000_enforce_challenge_reward_budget.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
