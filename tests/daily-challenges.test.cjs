@@ -63,5 +63,8 @@ test('trending and leaderboard are derived from public approved engagement',()=>
  assert.match(publicApi,/sort === 'trending'/);
  assert.match(publicApi,/leaderboardMap/);
  assert.match(publicApi,/moderation_status/);
+ assert.match(publicApi,/page_size/);
+ assert.match(publicApi,/submissions_has_more/);
+ assert.match(fs.readFileSync('src/app/(app)/challenges/page.tsx','utf8'),/Load more/);
  assert.ok(fs.existsSync('src/components/posts/DailyChallengeQuote.tsx'));
 });
