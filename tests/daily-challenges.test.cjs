@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
-const migration=fs.readFileSync('supabase/migrations/20261201170000_daily_challenges_foundation.sql','utf8');
+const migration=fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
