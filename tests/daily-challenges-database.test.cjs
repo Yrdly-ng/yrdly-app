@@ -402,6 +402,7 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  const configured=await db.query('SELECT * FROM public.set_daily_challenge_monthly_budget($1,20000,$2)',[month,admin]);
  assert.equal(Number(configured.rows[0].budget_kobo),20000);
  const approved=await db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeOne,admin]);
+ await assert.rejects(()=>db.query("UPDATE daily_challenge_rewards SET value_kobo=value_kobo+10000,status='draft' WHERE id=$1",[rewardOne]),/cannot be edited or reset to draft/);
  await assert.rejects(()=>db.query("UPDATE daily_challenges SET starts_at=starts_at+interval '1 month' WHERE id=$1",[challengeOne]),/cannot move to another budget month/);
  assert.equal(approved.rows[0].status,'approved');
  assert.equal(Number(approved.rows[0].committed_budget_kobo),15000);
