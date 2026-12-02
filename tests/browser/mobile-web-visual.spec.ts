@@ -849,9 +849,10 @@ test("Explore Communities keeps People, Businesses and Groups inside one destina
   await expect(sections).toBeVisible();
   await expect(sections.getByRole("button", { name: "People" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "All" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Mutuals" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sellers" })).toBeVisible();
+  const peopleFilters = page.getByRole("group", { name: "People filters" });
+  await expect(peopleFilters.getByRole("button", { name: "All" })).toBeVisible();
+  await expect(peopleFilters.getByRole("button", { name: "Mutuals" })).toBeVisible();
+  await expect(peopleFilters.getByRole("button", { name: "Sellers" })).toBeVisible();
 
   await sections.getByRole("button", { name: "Businesses" }).click();
   await expect(page.getByRole("heading", { name: /Your local directory/ })).toBeVisible();
