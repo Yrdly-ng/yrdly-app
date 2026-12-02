@@ -425,6 +425,11 @@ export function BusinessDetailScreen({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not start checkout.");
+      if (result.alreadyPaid) {
+        toast({ title: "Order already paid", description: "Opening your order details." });
+        router.push(`/transactions/${result.transactionId}`);
+        return;
+      }
       const publicKey = process.env.NEXT_PUBLIC_PAYLUK_PUBLIC_KEY;
       if (!publicKey || !result.paylukPaymentToken || !result.buyerPaylukId) throw new Error("Secure payment is not configured.");
       const { initEscrowCheckout, pay } = await import("payluk-escrow-inline-checkout");
