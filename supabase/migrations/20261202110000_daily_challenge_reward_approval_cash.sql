@@ -5,7 +5,8 @@
 
 ALTER TABLE public.daily_challenge_rewards
   DROP CONSTRAINT IF EXISTS daily_challenge_rewards_check,
-  DROP CONSTRAINT IF EXISTS daily_challenge_rewards_reward_type_check;
+  DROP CONSTRAINT IF EXISTS daily_challenge_rewards_reward_type_check,
+  DROP CONSTRAINT IF EXISTS daily_challenge_rewards_type_details_check;
 
 ALTER TABLE public.daily_challenge_rewards
   ADD CONSTRAINT daily_challenge_rewards_reward_type_check
@@ -31,6 +32,10 @@ ALTER TABLE public.daily_challenge_winners
 
 ALTER TABLE public.daily_challenge_winners
   DROP CONSTRAINT IF EXISTS daily_challenge_winners_delivery_status_check,
+  DROP CONSTRAINT IF EXISTS daily_challenge_winners_approval_status_check,
+  DROP CONSTRAINT IF EXISTS daily_challenge_winners_approval_metadata_check,
+  DROP CONSTRAINT IF EXISTS daily_challenge_winners_delivery_amount_check,
+  DROP CONSTRAINT IF EXISTS daily_challenge_winners_delivery_channel_check,
   ADD CONSTRAINT daily_challenge_winners_delivery_status_check
     CHECK (delivery_status IN ('pending','verified','awaiting_confirmation','delivered','failed','cancelled')),
   ADD CONSTRAINT daily_challenge_winners_approval_status_check
