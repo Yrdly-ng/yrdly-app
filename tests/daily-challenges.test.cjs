@@ -7,6 +7,7 @@ const scopeMigration=fs.readFileSync('supabase/migrations/20261202010419_enforce
 const publishMigration=fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8');
 const rewardBudgetMigration=fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8');
 const drawMigration=fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8');
+const reconcileMigration=fs.readFileSync('supabase/migrations/20261202011300_reconcile_challenge_reward_fulfilment.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
@@ -52,6 +53,9 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(drawMigration,/selection_batch/);
  assert.match(drawMigration,/eligible_count/);
  assert.match(adminApi,/delivery_reference/);
+ assert.match(adminApi,/reconcile_daily_challenge_reward_fulfilment/);
+ assert.match(reconcileMigration,/FOR UPDATE/);
+ assert.match(reconcileMigration,/outstanding_winners = 0/);
 });
 test('public challenge API hides drafts and returns only approved entries',()=>{
  assert.match(publicApi,/\.in\('status'/);
