@@ -1,18 +1,18 @@
 BEGIN;
 
--- PostgREST can expose a request through the authenticator database role
--- while the verified JWT role is still authenticated. The trigger therefore
--- authorizes from auth.role(), not current_user. Nested membership writes made
--- by community_action are allowed through without re-entering the lifecycle
--- command by checking pg_trigger_depth().
+-- PostgREST executes requests as the authenticator role while the verified
+-- JWT role is available through auth.role(). Internal writes made by the
+-- SECURITY DEFINER community action run as postgres and must pass through
+-- untouched; legacy REST writes must enter the same guarded lifecycle RPC.
 CREATE OR REPLACE FUNCTION private.community_legacy_membership()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 BEGIN
-  IF auth.role() IS DISTINCT FROM 'authenticated' OR pg_trigger_depth() > 1 THEN
+  IF current_user NOT IN ('authenticated', 'authenticator')
+     OR auth.role() IS DISTINCT FROM 'authenticated' THEN
     IF TG_OP = 'DELETE' THEN
       RETURN OLD;
     END IF;
