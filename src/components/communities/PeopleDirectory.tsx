@@ -167,7 +167,7 @@ export function PeopleDirectory() {
       </div>
       {!user && <p className="text-sm text-muted-foreground">Sign in to discover people on YRDLY.</p>}
       {user && (
-        <div aria-label="People filters" className="flex flex-wrap gap-2">
+        <div role="group" aria-label="People filters" className="flex flex-wrap gap-2">
           {filters.map((item) => (
             <button
               key={item.key}
