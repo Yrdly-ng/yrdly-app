@@ -132,6 +132,11 @@ export async function POST(request: NextRequest) {
     const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status,ends_at').eq('id', body.id).maybeSingle();
     if (!challenge || !['draft','scheduled'].includes(challenge.status) || Date.parse(challenge.ends_at) <= Date.now())
       return NextResponse.json({ error: 'Rewards can only be configured before publication' }, { status: 409 });
+    const { data: existingReward, error: existingRewardError } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('status').eq('challenge_id',body.id).maybeSingle();
+    if (existingRewardError) return NextResponse.json({ error:'Could not verify existing reward configuration' }, { status:503 });
+    if (existingReward && existingReward.status !== 'draft')
+      return NextResponse.json({ error:'An approved or committed reward cannot be edited. Cancel it and create a separately reviewed challenge instead.' }, { status:409 });
     const unitCost = body.valueKobo;
     if (unitCost * body.winnerCount > body.budgetKobo)
       return NextResponse.json({ error: 'Reward total exceeds the approved budget' }, { status: 400 });
