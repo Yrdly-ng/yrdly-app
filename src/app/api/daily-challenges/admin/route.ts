@@ -22,9 +22,11 @@ export async function GET(request: NextRequest) {
   if (error) return NextResponse.json({ error: 'Could not load challenge queue' }, { status: 503 });
   const ids = (data ?? []).map(item => item.id);
   const [{ data: rewards }, { data: winners }] = ids.length ? await Promise.all([
-    supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,status,terms').in('challenge_id',ids),
-    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,user_id,submission_post_id,selection_method,selected_at,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
+    supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,budget_period,status,terms').in('challenge_id',ids),
+    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,reward_id,user_id,submission_post_id,selection_method,selected_at,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivery_channel,delivery_amount_kobo,cash_transfer_confirmed_by,cash_transfer_confirmed_at,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
+  const { data: monthlyBudgets, error: budgetError } = await supabaseAdmin.rpc('get_daily_challenge_monthly_reward_budgets');
+  if (budgetError) return NextResponse.json({ error:'Could not load monthly reward budget commitments' }, { status:503 });
   const winnerPostIds = [...new Set((winners ?? []).map(w => w.submission_post_id).filter(Boolean))];
   const { data: winnerPosts } = winnerPostIds.length
     ? await supabaseAdmin.from('posts').select('id,author_name,author_image').in('id', winnerPostIds)
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
     entry_author_name: winnerPostsById.get(winner.submission_post_id)?.author_name ?? 'YRDLY Member',
     entry_author_image: winnerPostsById.get(winner.submission_post_id)?.author_image ?? null,
   }));
-  return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: enrichedWinners });
+  return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: enrichedWinners, monthlyBudgets });
 }
 export async function POST(request: NextRequest) {
   const auth = await adminUser(request);
@@ -67,6 +69,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ challenge: data }, { status: 201 });
   }
 
+  if (body.action === 'set_monthly_budget') {
+    if (typeof body.periodStart !== 'string' || !/^\d{4}-\d{2}-01$/.test(body.periodStart) ||
+        !Number.isInteger(body.budgetKobo) || body.budgetKobo < 10000)
+      return NextResponse.json({ error:'Choose a valid month and a budget of at least ₦100' }, { status:400 });
+    const { data, error } = await supabaseAdmin.rpc('set_daily_challenge_monthly_budget', {
+      p_period_start:body.periodStart,p_budget_kobo:body.budgetKobo,p_admin_id:auth.user.id,
+    });
+    if (error) {
+      const status = error.code === '42501' ? 403 : error.code === '23514' ? 409 : 503;
+      return NextResponse.json({ error:status===503?'Could not save monthly reward budget':error.message }, { status });
+    }
+    const budget = Array.isArray(data) ? data[0] : data;
+    return NextResponse.json({ monthlyBudget:budget });
+  }
+
   if (!UUID.test(body.id ?? '')) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
   if (body.action === 'publish') {
     const { data, error } = await supabaseAdmin.rpc('publish_daily_challenge', {
@@ -91,23 +108,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ challenge: data });
   }
   if (body.action === 'reward') {
-    if (!['airtime','data'].includes(body.rewardType) || !['MTN','Airtel','Glo','9mobile','any'].includes(body.network) ||
+    const isCash = body.rewardType === 'cash';
+    if (!['airtime','data','cash'].includes(body.rewardType) || (!isCash && !['MTN','Airtel','Glo','9mobile','any'].includes(body.network)) || (isCash && body.network != null) ||
         !Number.isInteger(body.winnerCount) || body.winnerCount < 1 || body.winnerCount > 100 ||
         !Number.isInteger(body.valueKobo) || body.valueKobo < 10000 ||
         !Number.isInteger(body.budgetKobo) || body.budgetKobo < 10000 ||
         typeof body.terms !== 'string' || body.terms.trim().length < 20 ||
         (body.rewardType === 'airtime' && (!Number.isInteger(body.valueKobo) || body.valueKobo < 10000)) ||
-        (body.rewardType === 'data' && (!Number.isInteger(body.dataSizeMb) || body.dataSizeMb < 50))) {
+        (body.rewardType === 'data' && (!Number.isInteger(body.dataSizeMb) || body.dataSizeMb < 50)) ||
+        (isCash && (!Number.isInteger(body.valueKobo) || body.valueKobo < 10000))) {
       return NextResponse.json({ error: 'Invalid YRDLY-funded reward details' }, { status: 400 });
     }
     const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status,ends_at').eq('id', body.id).maybeSingle();
     if (!challenge || !['draft','scheduled'].includes(challenge.status) || Date.parse(challenge.ends_at) <= Date.now())
       return NextResponse.json({ error: 'Rewards can only be configured before publication' }, { status: 409 });
+    const { data: existingReward, error: existingRewardError } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('status').eq('challenge_id',body.id).maybeSingle();
+    if (existingRewardError) return NextResponse.json({ error:'Could not verify existing reward configuration' }, { status:503 });
+    if (existingReward && existingReward.status !== 'draft')
+      return NextResponse.json({ error:'An approved or committed reward cannot be edited. Create a new challenge for a revised giveaway.' }, { status:409 });
     const unitCost = body.valueKobo;
     if (unitCost * body.winnerCount > body.budgetKobo)
       return NextResponse.json({ error: 'Reward total exceeds the approved budget' }, { status: 400 });
     const { data, error } = await supabaseAdmin.from('daily_challenge_rewards').upsert({
-      challenge_id: body.id, funding_source: 'yrdly', reward_type: body.rewardType, network: body.network,
+      challenge_id: body.id, funding_source: 'yrdly', reward_type: body.rewardType, network: isCash ? null : body.network,
       data_size_mb: body.rewardType === 'data' ? body.dataSizeMb : null,
       value_kobo: unitCost, winner_count: body.winnerCount, budget_kobo: body.budgetKobo,
       terms: body.terms.trim(), status: 'draft',
@@ -139,12 +163,16 @@ export async function POST(request: NextRequest) {
     const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status').eq('id',body.id).maybeSingle();
     if (!challenge || !['draft','scheduled'].includes(challenge.status))
       return NextResponse.json({ error: 'Reward approval is only available before publication' }, { status: 409 });
-    const { data, error } = await supabaseAdmin.from('daily_challenge_rewards').update({
-      status:'approved',approved_by:auth.user.id,approved_at:new Date().toISOString(),
-    }).eq('challenge_id',body.id).eq('status','draft').select('id,status,budget_kobo,winner_count,value_kobo').maybeSingle();
-    if (error) return NextResponse.json({ error:'Could not approve reward' }, { status:503 });
-    if (!data) return NextResponse.json({ error:'No draft reward found' }, { status:404 });
-    return NextResponse.json({ reward:data });
+    const { data, error } = await supabaseAdmin.rpc('approve_daily_challenge_reward', {
+      p_challenge_id:body.id,p_admin_id:auth.user.id,
+    });
+    if (error) {
+      const status = error.code === '42501' ? 403 : error.code === '23514' ? 409 : 503;
+      return NextResponse.json({ error:status===503?'Could not approve reward':error.message }, { status });
+    }
+    const reward = Array.isArray(data) ? data[0] : data;
+    if (!reward) return NextResponse.json({ error:'No draft reward found' }, { status:404 });
+    return NextResponse.json({ reward });
   }
 
   if (body.action === 'draw_winners') {
@@ -159,14 +187,37 @@ export async function POST(request: NextRequest) {
     if (!data) return NextResponse.json({ error: 'Winner selection returned no result' }, { status: 503 });
     return NextResponse.json(data);
   }
+  if (body.action === 'approve_winner' || body.action === 'reject_winner') {
+    if (!UUID.test(body.winnerId ?? '')) return NextResponse.json({ error:'Invalid winner' }, { status:400 });
+    const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,challenge_id,approval_status,delivery_status').eq('id',body.winnerId).maybeSingle();
+    if (currentError) return NextResponse.json({ error:'Could not load winner approval' }, { status:503 });
+    if (!current) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
+    if (current.approval_status !== 'pending' || current.delivery_status !== 'pending')
+      return NextResponse.json({ error:'This winner already has an approval or fulfilment decision' }, { status:409 });
+    const now = new Date().toISOString();
+    const approved = body.action === 'approve_winner';
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!approved && (!reason || reason.length > 500))
+      return NextResponse.json({ error:'A rejection reason is required (maximum 500 characters)' }, { status:400 });
+    const update = approved
+      ? { approval_status:'approved',approved_by:auth.user.id,approved_at:now }
+      : { approval_status:'rejected',rejected_by:auth.user.id,rejected_at:now,rejection_reason:reason };
+    const { data, error } = await supabaseAdmin.from('daily_challenge_winners').update(update)
+      .eq('id',body.winnerId).eq('approval_status','pending').select('id,challenge_id,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason').maybeSingle();
+    if (error) return NextResponse.json({ error:'Could not save winner decision' }, { status:503 });
+    if (!data) return NextResponse.json({ error:'Winner decision changed concurrently; refresh and retry' }, { status:409 });
+    return NextResponse.json({ winner:data });
+  }
+
   if (body.action === 'get_recipient_contact') {
     if (!UUID.test(body.winnerId ?? '')) return NextResponse.json({ error:'Invalid winner' }, { status:400 });
     const { data: winner, error: winnerError } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('id,user_id,delivery_status').eq('id',body.winnerId).maybeSingle();
+      .select('id,user_id,delivery_status,approval_status').eq('id',body.winnerId).maybeSingle();
     if (winnerError) return NextResponse.json({ error:'Could not verify winner' }, { status:503 });
     if (!winner) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
-    if (!['pending','verified'].includes(winner.delivery_status))
-      return NextResponse.json({ error:'Recipient details are unavailable for this fulfilment state' }, { status:409 });
+    if (winner.approval_status !== 'approved' || !['pending','verified'].includes(winner.delivery_status))
+      return NextResponse.json({ error:'Approve the winner before accessing recipient details' }, { status:409 });
     const { data: recipient, error: recipientError } = await supabaseAdmin.from('users')
       .select('id,name,phone,phone_verified,status,is_suspended,is_banned').eq('id',winner.user_id).maybeSingle();
     if (recipientError) return NextResponse.json({ error:'Could not verify recipient account' }, { status:503 });
@@ -192,30 +243,120 @@ export async function POST(request: NextRequest) {
         (body.deliveryStatus === 'delivered' && (typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 120)) ||
         (['failed','cancelled'].includes(body.deliveryStatus) && (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500)))
       return NextResponse.json({ error:'Invalid fulfilment update' }, { status:400 });
-    const { data: current } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('id,challenge_id,delivery_status').eq('id',body.winnerId).maybeSingle();
+    const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,challenge_id,reward_id,approval_status,delivery_status,delivery_reference').eq('id',body.winnerId).maybeSingle();
+    if (currentError) return NextResponse.json({ error:'Could not load winner' }, { status:503 });
     if (!current) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
+    if (current.approval_status !== 'approved')
+      return NextResponse.json({ error:'An administrator must approve this winner before fulfilment' }, { status:409 });
+    const { data: reward, error: rewardError } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('reward_type,value_kobo').eq('id',current.reward_id).maybeSingle();
+    if (rewardError || !reward) return NextResponse.json({ error:'Could not verify reward details' }, { status:503 });
+    if (body.deliveryStatus === 'delivered' && reward.reward_type === 'cash')
+      return NextResponse.json({ error:'Cash transfers must be submitted for independent confirmation' }, { status:409 });
     if ((body.deliveryStatus==='verified' && current.delivery_status!=='pending') ||
         (body.deliveryStatus==='delivered' && current.delivery_status!=='verified') ||
-        (['failed','cancelled'].includes(body.deliveryStatus) && !['pending','verified'].includes(current.delivery_status)))
+        (['failed','cancelled'].includes(body.deliveryStatus) && !['pending','verified','awaiting_confirmation'].includes(current.delivery_status)))
       return NextResponse.json({ error:'Invalid reward fulfilment transition' }, { status:409 });
-    const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
+    const now = new Date().toISOString();
+    const channel = reward.reward_type === 'airtime' ? 'manual_airtime' : reward.reward_type === 'data' ? 'manual_data' : null;
+    const update: Record<string,unknown> = {
       delivery_status:body.deliveryStatus,
-      delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():null,
+      delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():(['failed','cancelled'].includes(body.deliveryStatus)&&current.delivery_status==='awaiting_confirmation'?current.delivery_reference:null),
       delivery_note:['failed','cancelled'].includes(body.deliveryStatus)?body.reason.trim():null,
-      delivery_updated_by:auth.user.id,delivery_updated_at:new Date().toISOString(),
-      delivered_at:body.deliveryStatus==='delivered'?new Date().toISOString():null,
-    }).eq('id',body.winnerId).eq('delivery_status',current.delivery_status)
-      .select('id,challenge_id,delivery_status,delivery_reference,delivery_note,delivered_at').maybeSingle();
-    if (error) return NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
+      delivery_updated_by:auth.user.id,delivery_updated_at:now,
+      delivered_at:body.deliveryStatus==='delivered'?now:null,
+    };
+    if (body.deliveryStatus === 'delivered') {
+      update.delivery_channel = channel;
+      update.delivery_amount_kobo = reward.value_kobo;
+    }
+    const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update(update)
+      .eq('id',body.winnerId).eq('delivery_status',current.delivery_status).eq('approval_status','approved')
+      .select('id,challenge_id,delivery_status,delivery_reference,delivery_note,delivery_channel,delivery_amount_kobo,delivered_at').maybeSingle();
+    if (error) return error.code === '23505' ? NextResponse.json({ error:'This transaction reference has already been used' }, { status:409 }) : NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
     if (!winner) return NextResponse.json({ error:'Reward fulfilment changed concurrently; refresh and retry' }, { status:409 });
     const { data: rewardStatus, error: reconcileError } = await supabaseAdmin.rpc('reconcile_daily_challenge_reward_fulfilment', {
       p_challenge_id: winner.challenge_id,
     });
-    return NextResponse.json({
-      winner,
-      reward_status: reconcileError ? 'reconciliation_required' : rewardStatus,
+    return NextResponse.json({ winner, reward_status: reconcileError ? 'reconciliation_required' : rewardStatus });
+  }
+
+  if (body.action === 'confirm_cash_recipient_details') {
+    if (body.confirmed !== true) return NextResponse.json({ error:'Confirm that the beneficiary was independently verified in the corporate banking portal' }, { status:400 });
+    if (!UUID.test(body.winnerId ?? '') || body.confirmed !== true)
+      return NextResponse.json({ error:'Explicit beneficiary verification confirmation is required' }, { status:400 });
+    const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,reward_id,approval_status,delivery_status,cash_recipient_details_confirmed_at')
+      .eq('id',body.winnerId).maybeSingle();
+    if (currentError) return NextResponse.json({ error:'Could not load winner' }, { status:503 });
+    if (!current || current.approval_status !== 'approved' || current.delivery_status !== 'pending' || current.cash_recipient_details_confirmed_at)
+      return NextResponse.json({ error:'This winner is not ready for bank-detail verification' }, { status:409 });
+    const { data: reward, error: rewardError } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('reward_type').eq('id',current.reward_id).maybeSingle();
+    if (rewardError || reward?.reward_type !== 'cash')
+      return NextResponse.json({ error:'Bank-detail verification is only for cash rewards' }, { status:409 });
+    const now = new Date().toISOString();
+    const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
+      cash_recipient_details_confirmed_at:now,
+      cash_recipient_details_confirmed_by:auth.user.id,
+      delivery_status:'verified',
+      delivery_updated_by:auth.user.id,
+      delivery_updated_at:now,
+    }).eq('id',body.winnerId).eq('approval_status','approved').eq('delivery_status','pending')
+      .is('cash_recipient_details_confirmed_at',null)
+      .select('id,delivery_status,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by').maybeSingle();
+    if (error) return NextResponse.json({ error:'Could not confirm cash beneficiary verification' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'Cash beneficiary verification changed concurrently; refresh the queue' }, { status:409 });
+    return NextResponse.json({ winner });
+  }
+
+  if (body.action === 'submit_cash_transfer') {
+    if (!UUID.test(body.winnerId ?? '') || typeof body.reference !== 'string' || !body.reference.trim() || body.reference.trim().length > 120)
+      return NextResponse.json({ error:'A valid cash transfer reference is required' }, { status:400 });
+    const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,challenge_id,reward_id,approval_status,delivery_status,cash_recipient_details_confirmed_at').eq('id',body.winnerId).maybeSingle();
+    if (currentError) return NextResponse.json({ error:'Could not load winner' }, { status:503 });
+    if (!current) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
+    if (current.approval_status !== 'approved' || current.delivery_status !== 'verified' || !current.cash_recipient_details_confirmed_at)
+      return NextResponse.json({ error:'Winner must be approved and bank details confirmed first' }, { status:409 });
+    const { data: reward, error: rewardError } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('reward_type,value_kobo').eq('id',current.reward_id).maybeSingle();
+    if (rewardError || reward?.reward_type !== 'cash' || !reward.value_kobo)
+      return NextResponse.json({ error:'This winner does not have a cash reward' }, { status:409 });
+    const now = new Date().toISOString();
+    const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
+      delivery_status:'awaiting_confirmation',delivery_channel:'bank_transfer',
+      delivery_amount_kobo:reward.value_kobo,delivery_reference:body.reference.trim(),
+      delivery_updated_by:auth.user.id,delivery_updated_at:now,delivery_note:null,
+    }).eq('id',body.winnerId).eq('delivery_status','verified').eq('approval_status','approved')
+      .select('id,challenge_id,delivery_status,delivery_reference,delivery_amount_kobo,delivery_updated_by').maybeSingle();
+    if (error) return error.code === '23505' ? NextResponse.json({ error:'This bank transfer reference has already been used' }, { status:409 }) : NextResponse.json({ error:'Could not record cash transfer' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'Cash transfer was already updated; refresh the queue' }, { status:409 });
+    return NextResponse.json({ winner });
+  }
+
+  if (body.action === 'confirm_cash_transfer') {
+    if (!UUID.test(body.winnerId ?? '')) return NextResponse.json({ error:'Invalid winner' }, { status:400 });
+    const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,challenge_id,reward_id,approval_status,delivery_status,delivery_updated_by').eq('id',body.winnerId).maybeSingle();
+    if (currentError) return NextResponse.json({ error:'Could not load cash transfer' }, { status:503 });
+    if (!current || current.delivery_status !== 'awaiting_confirmation' || current.approval_status !== 'approved')
+      return NextResponse.json({ error:'No cash transfer is awaiting confirmation' }, { status:409 });
+    if (current.delivery_updated_by === auth.user.id)
+      return NextResponse.json({ error:'A different administrator must confirm this transfer' }, { status:403 });
+    const now = new Date().toISOString();
+    const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
+      delivery_status:'delivered',cash_transfer_confirmed_by:auth.user.id,
+      cash_transfer_confirmed_at:now,delivered_at:now,
+    }).eq('id',body.winnerId).eq('delivery_status','awaiting_confirmation')
+      .neq('delivery_updated_by',auth.user.id).select('id,challenge_id,delivery_status,delivery_reference,cash_transfer_confirmed_by,cash_transfer_confirmed_at,delivered_at').maybeSingle();
+    if (error) return NextResponse.json({ error:'Could not confirm cash transfer' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'Transfer confirmation changed concurrently; refresh and retry' }, { status:409 });
+    const { data: rewardStatus, error: reconcileError } = await supabaseAdmin.rpc('reconcile_daily_challenge_reward_fulfilment', {
+      p_challenge_id:winner.challenge_id,
     });
+    return NextResponse.json({ winner, reward_status:reconcileError?'reconciliation_required':rewardStatus });
   }
   return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 }
