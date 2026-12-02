@@ -424,3 +424,32 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  assert.ok(rewardAudit.rows.every(row=>row.action==='challenge_reward_approved'));
  await db.close();
 });
+
+
+test('manual airtime and data fulfilment require approval, channel and provider reference',async()=>{
+ const db=await fixture();const admin=id(91),user=id(92),airChallenge=id(93),dataChallenge=id(94);
+ const airReward=id(95),dataReward=id(96),airPost=id(97),dataPost=id(98),batch=id(99);
+ await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
+ await db.query("INSERT INTO users(id,phone_verified,status) VALUES ($1,true,'active')",[user]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'QA airtime','Test airtime fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed'),
+        ($2,'QA data','Test data fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed')`,[airChallenge,dataChallenge]);
+ await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,$2,'yrdly','airtime','MTN',NULL,10000,1,10000,'Manual airtime fulfilment QA','locked'),
+        ($3,$4,'yrdly','data','Airtel',1024,15000,1,15000,'Manual data fulfilment QA','locked')`,[airReward,airChallenge,dataReward,dataChallenge]);
+ await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
+ VALUES ($1,$3,'QA User','Airtime entry','Giveaway',$2),($4,$3,'QA User','Data entry','Giveaway',$5)`,[airPost,airChallenge,user,dataPost,dataChallenge]);
+ await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch,selected_by)
+ VALUES ($1,$2,$3,$4,'random_draw',1,$5,$6),($7,$8,$3,$9,'random_draw',1,$5,$6)`,
+ [airChallenge,airReward,user,airPost,batch,admin,dataChallenge,dataReward,dataPost]);
+ for(const challenge of [airChallenge,dataChallenge]){
+   await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now() WHERE challenge_id=$1",[challenge,admin]);
+   await db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,admin]);
+ }
+ await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='delivered' WHERE challenge_id=$1",[airChallenge]),/requires approval, channel and transaction reference/);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',delivery_channel='manual_airtime',delivery_amount_kobo=10000,delivery_reference='QA-MTN-REF',delivery_updated_by=$2,delivery_updated_at=now(),delivered_at=now() WHERE challenge_id=$1",[airChallenge,admin]);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',delivery_channel='manual_data',delivery_amount_kobo=15000,delivery_reference='QA-AIRTEL-DATA-REF',delivery_updated_by=$2,delivery_updated_at=now(),delivered_at=now() WHERE challenge_id=$1",[dataChallenge,admin]);
+ const actions=await db.query("SELECT action FROM daily_challenge_reward_audit WHERE action='airtime_data_fulfilled'");
+ assert.equal(actions.rows.length,2);
+ await db.close();
+});
