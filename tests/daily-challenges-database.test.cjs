@@ -17,6 +17,7 @@ async function fixture(){
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);`);
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202010000_enforce_challenge_home_scope.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202020000_atomic_challenge_publish.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -47,5 +48,32 @@ test('draft, expired and private challenge posts cannot be submitted',async()=>{
  VALUES ($1,'Future challenge','Share your neighbourhood story with the community','general','discussion',now()+interval '1 day',now()+interval '2 days','draft')`,[challenge]);
  await assert.rejects(()=>db.query(`INSERT INTO posts(user_id,category,visibility,daily_challenge_id)
  VALUES ($1,'General','public',$2)`,[user,challenge]),/not accepting submissions/);
+ await db.close();
+});
+
+test('challenge publication locks an approved reward in the same transaction',async()=>{
+ const db=await fixture();const admin=id(21);const challenge=id(22);
+ await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'QA giveaway challenge','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '1 hour',now()+interval '1 hour','draft')`,[challenge]);
+ await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,'yrdly','airtime','MTN',10000,2,20000,'Two eligible verified users can receive airtime','approved')`,[challenge]);
+ const published=await db.query('SELECT * FROM public.publish_daily_challenge($1,$2)',[challenge,admin]);
+ assert.equal(published.rows[0].status,'active');
+ assert.equal(published.rows[0].reward_status,'locked');
+ const reward=await db.query('SELECT status FROM daily_challenge_rewards WHERE challenge_id=$1',[challenge]);
+ assert.equal(reward.rows[0].status,'locked');
+ await db.close();
+});
+test('challenge with an unapproved reward cannot be published',async()=>{
+ const db=await fixture();const admin=id(31);const challenge=id(32);
+ await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'QA draft reward','Share your neighbourhood story with the community','general','discussion','national',now()-interval '1 hour',now()+interval '1 hour','draft')`,[challenge]);
+ await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,'yrdly','airtime','MTN',10000,1,10000,'One eligible verified user receives airtime','draft')`,[challenge]);
+ await assert.rejects(()=>db.query('SELECT * FROM public.publish_daily_challenge($1,$2)',[challenge,admin]),/Approve the YRDLY-funded reward/);
+ const row=await db.query('SELECT status FROM daily_challenges WHERE id=$1',[challenge]);
+ assert.equal(row.rows[0].status,'draft');
  await db.close();
 });
