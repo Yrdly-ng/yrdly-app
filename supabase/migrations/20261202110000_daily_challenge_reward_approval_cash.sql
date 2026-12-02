@@ -226,7 +226,7 @@ FROM public.daily_challenges c WHERE c.id = r.challenge_id AND r.budget_period I
 ALTER TABLE public.daily_challenge_rewards ALTER COLUMN budget_period SET NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.set_daily_challenge_reward_budget_period()
-RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   SELECT date_trunc('month', c.starts_at AT TIME ZONE 'Africa/Lagos')::date
     INTO NEW.budget_period FROM public.daily_challenges c WHERE c.id = NEW.challenge_id;
@@ -257,7 +257,7 @@ GRANT ALL ON public.daily_challenge_reward_monthly_budgets TO service_role;
 CREATE OR REPLACE FUNCTION public.set_daily_challenge_monthly_budget(
   p_period_start date, p_budget_kobo bigint, p_admin_id uuid
 ) RETURNS TABLE(period_start date, budget_kobo bigint, committed_budget_kobo bigint)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   committed bigint;
 BEGIN
@@ -286,7 +286,7 @@ GRANT EXECUTE ON FUNCTION public.set_daily_challenge_monthly_budget(date,bigint,
 CREATE OR REPLACE FUNCTION public.approve_daily_challenge_reward(
   p_challenge_id uuid, p_admin_id uuid
 ) RETURNS TABLE(reward_id uuid, status text, budget_period date, challenge_budget_kobo bigint, monthly_budget_kobo bigint, committed_budget_kobo bigint)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   reward_row public.daily_challenge_rewards%ROWTYPE;
   monthly_cap bigint;
