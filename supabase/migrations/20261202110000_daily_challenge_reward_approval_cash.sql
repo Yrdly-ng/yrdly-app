@@ -242,6 +242,30 @@ CREATE TRIGGER set_daily_challenge_reward_budget_period_trigger
   BEFORE INSERT OR UPDATE OF challenge_id ON public.daily_challenge_rewards
   FOR EACH ROW EXECUTE FUNCTION public.set_daily_challenge_reward_budget_period();
 
+CREATE OR REPLACE FUNCTION public.guard_daily_challenge_reward_budget_month_change()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  old_period date;
+  new_period date;
+BEGIN
+  old_period := date_trunc('month',OLD.starts_at AT TIME ZONE 'Africa/Lagos')::date;
+  new_period := date_trunc('month',NEW.starts_at AT TIME ZONE 'Africa/Lagos')::date;
+  IF old_period IS DISTINCT FROM new_period THEN
+    IF EXISTS (SELECT 1 FROM public.daily_challenge_rewards r
+      WHERE r.challenge_id=NEW.id AND r.status IN ('approved','locked','fulfilled')) THEN
+      RAISE EXCEPTION 'A challenge cannot move to another budget month after its reward is approved' USING ERRCODE='23514';
+    END IF;
+    UPDATE public.daily_challenge_rewards SET budget_period=new_period
+      WHERE challenge_id=NEW.id AND status='draft';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.guard_daily_challenge_reward_budget_month_change() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS guard_daily_challenge_reward_budget_month_change_trigger ON public.daily_challenges;
+CREATE TRIGGER guard_daily_challenge_reward_budget_month_change_trigger
+  BEFORE UPDATE OF starts_at ON public.daily_challenges
+  FOR EACH ROW EXECUTE FUNCTION public.guard_daily_challenge_reward_budget_month_change();
 CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_monthly_budgets (
   period_start date PRIMARY KEY CHECK (extract(day FROM period_start) = 1),
   budget_kobo bigint NOT NULL CHECK (budget_kobo >= 10000),
