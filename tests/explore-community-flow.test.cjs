@@ -43,6 +43,7 @@ test("web People directory uses the same privacy-safe paginated RPC and filters 
     'p_limit: PAGE_SIZE',
     'p_offset: nextPage * PAGE_SIZE',
     'type PeopleFilter = "all" | "mutuals" | "sellers"',
+    'role="group" aria-label="People filters"',
     'searchTerm.length < 2',
     'replace(/^@/, "")',
     'label: "Mutuals"',
