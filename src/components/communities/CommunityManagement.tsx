@@ -57,6 +57,8 @@ export function CommunityManager({
       let data: any[] = [];
       if (tab === "members")
         data = await CommunityService.members(community.id, query);
+      if (tab === "banned")
+        data = await CommunityService.members(community.id, query, 0, "banned");
       if (tab === "requests")
         data = await CommunityService.listJoinRequests(community.id);
       if (tab === "review") {
@@ -85,7 +87,7 @@ export function CommunityManager({
       }
       if (started === request.current) {
         setRows(data);
-        setMore(tab === "members" && data.length === 50);
+        setMore(["members", "banned"].includes(tab) && data.length === 50);
       }
     } catch (e: any) {
       if (started === request.current) setError(e.message || "Could not load.");
@@ -207,6 +209,10 @@ export function CommunityManager({
       description:
         "The people in your community. View profiles and manage their roles.",
     },
+    banned: {
+      title: "Banned members",
+      description: "Review people who are currently blocked from this community and lift bans when appropriate.",
+    },
     requests: {
       title: "Join requests",
       description:
@@ -254,6 +260,7 @@ export function CommunityManager({
           {(leader
             ? [
                 "members",
+                "banned",
                 "requests",
                 "invites",
                 "review",
@@ -294,18 +301,22 @@ export function CommunityManager({
             {error} {button("Try again", () => void load())}
           </div>
         )}
-        {["members", "invites"].includes(tab) && (
+        {["members", "banned", "invites"].includes(tab) && (
           <input
             className={communityField}
             aria-label={
-              tab === "members"
-                ? "Find community members"
-                : "Find mutual friends"
+              tab === "invites"
+                ? "Find mutual friends"
+                : tab === "banned"
+                  ? "Find banned members"
+                  : "Find community members"
             }
             placeholder={
-              tab === "members"
-                ? "Search members by name"
-                : "Search your mutual friends"
+              tab === "invites"
+                ? "Search your mutual friends"
+                : tab === "banned"
+                  ? "Search banned members"
+                  : "Search members by name"
             }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -387,7 +398,7 @@ export function CommunityManager({
                 key={row.id}
                 className="space-y-4 rounded-3xl border border-border bg-card p-5"
               >
-                {tab === "members" && (
+                {["members", "banned"].includes(tab) && (
                   <>
                     <a
                       href={`/profile/${row.user_id}`}
@@ -647,7 +658,7 @@ export function CommunityManager({
             {more &&
               button("Load more members", () => {
                 setLoading(true);
-                void CommunityService.members(community.id, query, page + 1)
+                void CommunityService.members(community.id, query, page + 1, tab === "banned" ? "banned" : "active")
                   .then((data) => {
                     setRows((current) => [...current, ...data]);
                     setPage(page + 1);
