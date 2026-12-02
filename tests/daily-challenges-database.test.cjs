@@ -35,6 +35,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202014607_fix_challenge_post_read_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202014607_fix_challenge_post_read_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202014607_fix_challenge_post_read_scope.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202110000_daily_challenge_reward_approval_cash.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -175,7 +176,7 @@ test('winner draw uses all eligible entries beyond the API row cap and commits o
  assert.equal(new Set(payload.winners.map(w=>w.user_id)).size,2);
  const states=await db.query('SELECT c.status AS challenge_status,r.status AS reward_status FROM daily_challenges c JOIN daily_challenge_rewards r ON r.challenge_id=c.id WHERE c.id=$1',[challenge]);
  assert.deepEqual(states.rows,[{challenge_status:'closed',reward_status:'locked'}]);
- await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',delivery_reference='QA-REF' WHERE challenge_id=$1",[challenge]);
+ await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now(),delivery_status='delivered',delivery_reference='QA-REF',delivery_channel='manual_airtime',delivery_amount_kobo=10000,delivery_updated_by=$2,delivery_updated_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,admin]);
  const reconciled=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
  assert.equal(reconciled.rows[0].status,'fulfilled');
  const contactPerms=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_contact_access_logs','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_contact_access_logs','select') AS authenticated_read,has_table_privilege('service_role','public.daily_challenge_reward_contact_access_logs','insert') AS service_insert");
@@ -193,11 +194,12 @@ test('reward fulfilment reconciliation is safe when winners complete at differen
  VALUES ($1,$2,'yrdly','airtime','any',10000,2,20000,'Two verified winners receive airtime','locked')`,[reward,challenge]);
  await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
  VALUES ($1,$2,'Winner one','entry one','General',$3),($4,$5,'Winner two','entry two','General',$3)`,[postOne,one,challenge,postTwo,two]);
- await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch,delivery_status,delivery_reference)
- VALUES ($1,$2,$3,$4,'random_draw',2,$5,'delivered','QA-REF'),($1,$2,$6,$7,'random_draw',2,$5,'verified',NULL)`,[challenge,reward,one,postOne,id(78),two,postTwo]);
+ await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch,approval_status,approved_by,approved_at,delivery_status,delivery_reference,delivery_channel,delivery_amount_kobo,delivery_updated_by,delivery_updated_at,delivered_at)
+ VALUES ($1,$2,$3,$4,'random_draw',2,$5,'approved',$8,now(),'delivered','QA-REF','manual_airtime',10000,$8,now(),now()),
+        ($1,$2,$6,$7,'random_draw',2,$5,'approved',$8,now(),'verified',NULL,NULL,NULL,NULL,NULL,NULL)`,[challenge,reward,one,postOne,id(78),two,postTwo,admin]);
  const first=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
  assert.equal(first.rows[0].status,'locked');
- await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered' WHERE challenge_id=$1 AND user_id=$2",[challenge,two]);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',delivery_reference='QA-REF-2',delivery_channel='manual_airtime',delivery_amount_kobo=10000,delivery_updated_by=$3,delivery_updated_at=now(),delivered_at=now() WHERE challenge_id=$1 AND user_id=$2",[challenge,two,admin]);
  const final=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
  assert.equal(final.rows[0].status,'fulfilled');
  const rewardState=await db.query('SELECT status FROM daily_challenge_rewards WHERE id=$1',[reward]);
@@ -342,5 +344,31 @@ test('post RLS hides local challenge entries outside the saved home area without
  const outsiderPosts=await db.query('SELECT text FROM posts ORDER BY text');
  assert.deepEqual(outsiderPosts.rows.map(row=>row.text),['national entry','ordinary public post']);
  await db.query('RESET ROLE');
+ await db.close();
+});
+
+test('cash reward approval, manual transfer and two-person confirmation are enforced',async()=>{
+ const db=await fixture();
+ const firstAdmin=id(121),secondAdmin=id(122),winnerUser=id(123),challenge=id(124),reward=id(125),post=id(126);
+ await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,true,false),($3,false,true)',[firstAdmin,secondAdmin,winnerUser]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'Cash prize QA','Share a useful local story with YRDLY','general','discussion','national',now()-interval '1 hour',now()+interval '1 hour','closed')`,[challenge]);
+ await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,$2,'yrdly','cash',NULL,100000,1,100000,'One eligible winner receives a cash prize by bank transfer','locked')`,[reward,challenge]);
+ await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
+ VALUES ($1,$2,'Cash winner','eligible entry','General',$3)`,[post,winnerUser,challenge]);
+ await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch)
+ VALUES ($1,$2,$3,$4,'random_draw',1,$5)`,[challenge,reward,winnerUser,post,id(127)]);
+ await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='awaiting_confirmation',delivery_channel='bank_transfer',delivery_amount_kobo=100000,delivery_reference='BANK-QA-REF',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
+ await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]),/different administrator/);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,secondAdmin]);
+ const audit=await db.query("SELECT action FROM daily_challenge_reward_audit WHERE challenge_id=$1 ORDER BY created_at",[challenge]);
+ assert.deepEqual(audit.rows.map(row=>row.action),['winner_approved','recipient_verified','cash_transfer_submitted','cash_transfer_confirmed']);
+ const status=await db.query("SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status",[challenge]);
+ assert.equal(status.rows[0].status,'fulfilled');
+ const permissions=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_audit','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_audit','select') AS authenticated_read");
+ assert.deepEqual(permissions.rows,[{anon_read:false,authenticated_read:false}]);
  await db.close();
 });
