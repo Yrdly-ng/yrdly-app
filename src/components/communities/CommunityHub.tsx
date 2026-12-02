@@ -3,7 +3,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Users, Store, UsersRound } from "lucide-react";
-import { CommunityScreen } from "@/components/communities/CommunityScreen";
 import { PeopleDirectory } from "@/components/communities/PeopleDirectory";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -66,15 +65,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
         })}
       </nav>
       <section aria-label={`${section} directory`}>
-        {section === "people" && (
-          <div className="space-y-5">
-            <PeopleDirectory />
-            <div className="space-y-2">
-              <h2 className="font-yrdly-display text-lg font-semibold">People nearby</h2>
-              <CommunityScreen showCommunitiesMode={false} />
-            </div>
-          </div>
-        )}
+        {section === "people" && <PeopleDirectory />}
         {section === "businesses" && <BusinessesScreen backTarget={businessBackTarget} />}
         {section === "groups" && (
           <Suspense fallback={<div className="space-y-3"><Skeleton className="h-24 w-full rounded-2xl" /><Skeleton className="h-24 w-full rounded-2xl" /></div>}>
