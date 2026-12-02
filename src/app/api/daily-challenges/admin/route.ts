@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   const ids = (data ?? []).map(item => item.id);
   const [{ data: rewards }, { data: winners }] = ids.length ? await Promise.all([
     supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,budget_period,status,terms').in('challenge_id',ids),
-    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,reward_id,user_id,submission_post_id,selection_method,selected_at,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivery_channel,delivery_amount_kobo,cash_transfer_confirmed_by,cash_transfer_confirmed_at,cash_recipient_bank_name,cash_recipient_account_last4,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
+    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,reward_id,user_id,submission_post_id,selection_method,selected_at,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivery_channel,delivery_amount_kobo,cash_transfer_confirmed_by,cash_transfer_confirmed_at,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
   const { data: monthlyBudgets, error: budgetError } = await supabaseAdmin.rpc('get_daily_challenge_monthly_reward_budgets');
   if (budgetError) return NextResponse.json({ error:'Could not load monthly reward budget commitments' }, { status:503 });
@@ -283,24 +283,20 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'confirm_cash_recipient_details') {
-    if (!UUID.test(body.winnerId ?? '') || typeof body.bankName !== 'string' ||
-        !body.bankName.trim() || body.bankName.trim().length > 80 ||
-        typeof body.accountLast4 !== 'string' || !/^\\d{4}$/.test(body.accountLast4.trim()))
-      return NextResponse.json({ error:'Enter the bank name and the last four digits of the verified account' }, { status:400 });
+    if (!UUID.test(body.winnerId ?? '') || body.confirmed !== true)
+      return NextResponse.json({ error:"Explicit confirmation is required after checking the beneficiary in YRDLY's corporate banking portal" }, { status:400 });
     const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
       .select('id,challenge_id,reward_id,approval_status,delivery_status,cash_recipient_details_confirmed_at')
       .eq('id',body.winnerId).maybeSingle();
     if (currentError) return NextResponse.json({ error:'Could not load winner' }, { status:503 });
     if (!current || current.approval_status !== 'approved' || current.delivery_status !== 'pending' || current.cash_recipient_details_confirmed_at)
-      return NextResponse.json({ error:'This winner is not ready for bank-detail confirmation' }, { status:409 });
+      return NextResponse.json({ error:'This winner is not ready for beneficiary verification' }, { status:409 });
     const { data: reward, error: rewardError } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('reward_type').eq('id',current.reward_id).maybeSingle();
     if (rewardError || reward?.reward_type !== 'cash')
-      return NextResponse.json({ error:'Bank details can only be confirmed for cash rewards' }, { status:409 });
+      return NextResponse.json({ error:'Beneficiary verification is only required for cash rewards' }, { status:409 });
     const now = new Date().toISOString();
     const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
-      cash_recipient_bank_name:body.bankName.trim(),
-      cash_recipient_account_last4:body.accountLast4.trim(),
       cash_recipient_details_confirmed_at:now,
       cash_recipient_details_confirmed_by:auth.user.id,
       delivery_status:'verified',
@@ -308,10 +304,10 @@ export async function POST(request: NextRequest) {
       delivery_updated_at:now,
     }).eq('id',body.winnerId).eq('approval_status','approved').eq('delivery_status','pending')
       .is('cash_recipient_details_confirmed_at',null)
-      .select('id,delivery_status,cash_recipient_bank_name,cash_recipient_account_last4,cash_recipient_details_confirmed_at').maybeSingle();
-    if (error) return NextResponse.json({ error:'Could not confirm cash recipient details' }, { status:503 });
-    if (!winner) return NextResponse.json({ error:'Cash recipient details changed concurrently; refresh the queue' }, { status:409 });
-    return NextResponse.json({ winner });
+      .select('id,delivery_status,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by').maybeSingle();
+    if (error) return NextResponse.json({ error:'Could not record beneficiary verification' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'Beneficiary verification changed concurrently; refresh the queue' }, { status:409 });
+    return NextResponse.json({ winner, bank_details_stored:false });
   }
 
   if (body.action === 'submit_cash_transfer') {
