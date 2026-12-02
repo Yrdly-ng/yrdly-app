@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, UserPlus, Users, MapPin } from "lucide-react";
+import { Search, UserPlus, Users, BadgeCheck } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,19 +14,23 @@ type Person = {
   id: string;
   name: string | null;
   avatar_url: string | null;
-  location: unknown;
+  username: string | null;
+  phone_verified: boolean;
+  distance_band: string;
 };
+
+type PeopleFilter = "all" | "mutuals" | "sellers";
+
+const FILTERS: { key: PeopleFilter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "mutuals", label: "Mutuals" },
+  { key: "sellers", label: "Sellers" },
+];
 
 function PersonCard({ person }: { person: Person }) {
   const router = useRouter();
   const friendship = useFriendshipGlobal(person.id);
-  const location =
-    person.location && typeof person.location === "object"
-      ? [
-          (person.location as Record<string, unknown>).lga,
-          (person.location as Record<string, unknown>).state,
-        ].filter((value): value is string => typeof value === "string" && !!value)
-        : [];
+
   return (
     <GlassCard className="rounded-2xl" contentClassName="flex min-w-0 items-center gap-3 p-3.5">
       <button
@@ -41,18 +45,21 @@ function PersonCard({ person }: { person: Person }) {
         </Avatar>
       </button>
       <div className="min-w-0 flex-1">
-        <button
-          type="button"
-          onClick={() => router.push(`/profile/${person.id}`)}
-          className="block max-w-full truncate text-left text-sm font-semibold hover:underline"
-        >
-          {person.name || "YRDLY member"}
-        </button>
-        {location.length > 0 && (
-          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-            <MapPin size={12} /> {location.join(", ")}
-          </p>
-        )}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => router.push(`/profile/${person.id}`)}
+            className="block max-w-full truncate text-left text-sm font-semibold hover:underline"
+          >
+            {person.name || "YRDLY member"}
+          </button>
+          {person.phone_verified && (
+            <BadgeCheck size={15} className="shrink-0 text-primary" aria-label="Phone verified" />
+          )}
+        </div>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {person.username ? `@${person.username}` : person.distance_band || "On YRDLY"}
+        </p>
       </div>
       {friendship.status === "none" && (
         <button
@@ -85,18 +92,19 @@ function PersonCard({ person }: { person: Person }) {
 }
 
 export function PeopleDirectory() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<PeopleFilter>("all");
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const term = query.trim();
-    const searchTerm = term
-      .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
-      .replace(/\s+/g, " ")
+    const searchTerm = query
+      .trim()
+      .replace(/[^\\p{L}\\p{N}\\s'-]/gu, " ")
+      .replace(/\\s+/g, " ")
       .trim();
     if (searchTerm.length < 2 || !user?.id) {
       setPeople([]);
@@ -111,17 +119,18 @@ export function PeopleDirectory() {
       setLoading(true);
       setError(null);
       try {
-        const { data, error: queryError } = await supabase
-          .from("public_profiles")
-          .select("id, name, avatar_url, location")
-          .neq("id", user.id)
-          .ilike("name", `%${searchTerm}%`)
-          .order("name", { ascending: true })
-          .limit(30);
+        // Use the same server-side privacy-safe RPC as the native app. It
+        // enforces discoverability, blocks, account status and filter rules
+        // before any profile data is returned to the browser.
+        const { data, error: queryError } = await supabase.rpc("search_discoverable_people", {
+          p_search: searchTerm,
+          p_filter: filter,
+          p_limit: 30,
+          p_offset: 0,
+        });
         if (queryError) throw queryError;
         if (cancelled) return;
-        const blocked = Array.isArray(profile?.blocked_users) ? profile.blocked_users : [];
-        setPeople(((data || []) as Person[]).filter((person) => !blocked.includes(person.id)));
+        setPeople((data || []) as Person[]);
         setSearched(true);
       } catch {
         if (!cancelled) {
@@ -137,7 +146,7 @@ export function PeopleDirectory() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, user?.id, profile?.blocked_users]);
+  }, [query, filter, user?.id]);
 
   return (
     <section className="space-y-4">
@@ -147,17 +156,30 @@ export function PeopleDirectory() {
           aria-label="Search people"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search people by name…"
+          placeholder="Search people by name or username…"
           autoComplete="off"
           className="h-12 w-full rounded-2xl border border-border bg-card pl-11 pr-4 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
+      </div>
+      <div className="flex flex-wrap items-center gap-2" aria-label="People filters">
+        {FILTERS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={filter === key}
+            onClick={() => setFilter(key)}
+            className={`min-h-9 rounded-full border px-4 text-xs font-semibold transition-colors ${filter === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       {!user && <p className="text-sm text-muted-foreground">Sign in to discover people on YRDLY.</p>}
       {query.trim().length < 2 && user && (
         <div className="rounded-2xl border border-dashed border-border px-5 py-7 text-center">
           <Users className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
           <p className="text-sm font-medium">Find people on YRDLY</p>
-          <p className="mt-1 text-xs text-muted-foreground">Enter at least two letters of a person&apos;s name to search.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Search by name or username. Only discoverable accounts appear.</p>
         </div>
       )}
       {loading && (
