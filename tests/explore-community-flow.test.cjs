@@ -55,6 +55,21 @@ test("web People directory uses the same privacy-safe paginated RPC and filters 
   assert.doesNotMatch(people, /from\(["']public_profiles["']\)/);
 });
 
+test("ownership successor trigger rejects suspended, banned and deletion-requested accounts", () => {
+  const migration = read("supabase/migrations/20261202014000_community_owner_successor_account_guard.sql");
+  for (const expected of [
+    "private.guard_community_owner_successor",
+    "BEFORE UPDATE OF owner_id, type",
+    "m.status = 'active'",
+    "coalesce(u.status, 'active') = 'active'",
+    "NOT coalesce(u.is_suspended, false)",
+    "NOT coalesce(u.is_banned, false)",
+    "NOT coalesce(u.delete_requested, false)",
+  ]) {
+    assert.ok(migration.includes(expected), `Ownership guard should enforce ${expected}`);
+  }
+});
+
 test("shared People search RPC enforces discovery, account-status and block privacy on the server", () => {
   const migration = read("supabase/migrations/20261201162550_community_people_search_v1.sql");
   for (const expected of [
