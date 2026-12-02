@@ -35,7 +35,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
 
   const businessBackTarget = showHeader
     ? "/community?section=businesses"
-    : "/explore?tab=discover&mode=communities";
+    : "/explore?tab=discover&mode=communities&section=businesses";
 
   return (
     <div className="w-full space-y-5 pb-24 font-yrdly-body text-foreground">
