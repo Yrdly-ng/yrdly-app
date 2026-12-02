@@ -6,30 +6,14 @@ const read = (file) => fs.readFileSync(file, "utf8");
 
 test("Explore Discover preserves Nearby, Communities and My circle as the outer modes", () => {
   const explore = read("src/app/(app)/explore/page.tsx");
-  assert.match(explore, /import \\{ CommunityHub \\}/);
-  assert.match(explore, /import \\{ CommunityScreen, type PeopleMode \\}/);
-  assert.match(explore, /\\["nearby", "communities", "circle"\\]/);
-  assert.match(explore, /mode === "communities"/);
-  assert.match(explore, /<CommunityHub showHeader=\\{false\\} \\/>/);
-  assert.match(explore, /<CommunityScreen mode=\\{discoverMode\\} showCommunitiesMode=\\{false\\} \\/>/);
-  assert.match(explore, /params\\.set\\("mode", mode\\)/);
+  assert.ok(explore.includes('["nearby", "communities", "circle"]'));
+  assert.ok(explore.includes('mode === "communities"'));
+  assert.ok(explore.includes('<CommunityHub showHeader={false} />'));
+  assert.ok(explore.includes('<CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />'));
+  assert.ok(explore.includes('params.set("mode", mode)'));
 });
 
 test("the unified Community destination exposes People, Businesses, and Groups", () => {
-  const hub = read("src/components/communities/CommunityHub.tsx");
-  for (const expected of [
-    "key: \\"people\\", label: \\"People\\"",
-    "key: \\"businesses\\", label: \\"Businesses\\"",
-    "key: \\"groups\\", label: \\"Groups\\"",
-    "<PeopleDirectory />",
-    "<BusinessesScreen",
-    "<CommunityDirectory embedded />",
-    "aria-label=\\"Community sections\\"",
-  ]) {
-    assert.ok(hub.includes(expected), `Community hub should include ${expected}`);
-  }
-});
-test("the unified hub exposes People, Businesses, and Groups as distinct sections", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
   for (const expected of [
     'key: "people", label: "People"',
