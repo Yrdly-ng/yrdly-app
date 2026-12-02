@@ -14,7 +14,11 @@ async function fixture(){
    home_state text,home_lga text,home_ward text,status text DEFAULT 'active',is_suspended boolean DEFAULT false,is_banned boolean DEFAULT false);
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
  author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
- moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);`);
+ moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);
+ CREATE TABLE public.followers(follower_id uuid,following_id uuid);
+ CREATE FUNCTION public.audit_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $audit$ SELECT false $audit$;
+ ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
+ GRANT SELECT ON public.posts TO anon,authenticated;`);
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8'));
@@ -24,6 +28,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202012927_audit_reward_recipient_contact_access.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202013926_enforce_challenge_read_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202014147_hide_challenge_read_scope_rpc.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202014405_enforce_challenge_post_read_scope.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -252,5 +257,34 @@ test('database RLS restricts local challenge reads to saved home area',async()=>
  await db.query("SELECT set_config('request.jwt.claim.sub','',false)");
  const anonymousRows=await db.query('SELECT title FROM daily_challenges ORDER BY title');
  assert.deepEqual(anonymousRows.rows.map(row=>row.title),['National QA']);
+ await db.close();
+});
+
+test('RLS applies local challenge scope to linked public posts but not ordinary posts',async()=>{
+ const db=await fixture();const localUser=id(111);const outsider=id(112);const localChallenge=id(113);const nationalChallenge=id(114);
+ await db.query("INSERT INTO users(id,name,home_state,home_lga,home_ward) VALUES ($1,'Lagos resident','Lagos','Ikeja','Ward 1'),($2,'Ogun resident','Ogun','Abeokuta','Ward 2')",[localUser,outsider]);
+ await db.query("INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,starts_at,ends_at,status) VALUES ($1,'Lagos LGA challenge','Share a useful local story','general','discussion','lga','Lagos','Ikeja',now()-interval '1 hour',now()+interval '1 hour','active'),($2,'National challenge','Share a story from anywhere in Nigeria','general','discussion','national',null,null,now()-interval '1 hour',now()+interval '1 hour','active')",[localChallenge,nationalChallenge]);
+ await db.query("INSERT INTO posts(user_id,category,visibility,moderation_status,daily_challenge_id) VALUES ($1,'General','public','approved',$2),($1,'General','public','approved',$3),($1,'General','public','approved',null)",[localUser,localChallenge,nationalChallenge]);
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[outsider]);
+ await db.query('SET ROLE authenticated');
+ const hidden=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id=$1',[localChallenge]);
+ assert.equal(hidden.rows[0].count,0);
+ const national=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id=$1',[nationalChallenge]);
+ assert.equal(national.rows[0].count,1);
+ const ordinary=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id IS NULL');
+ assert.equal(ordinary.rows[0].count,1);
+ await db.query('RESET ROLE');
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[localUser]);
+ await db.query('SET ROLE authenticated');
+ const visible=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id=$1',[localChallenge]);
+ assert.equal(visible.rows[0].count,1);
+ await db.query('RESET ROLE');
+ await db.query("SELECT set_config('request.jwt.claim.sub','',false)");
+ await db.query('SET ROLE anon');
+ const anonLocal=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id=$1',[localChallenge]);
+ assert.equal(anonLocal.rows[0].count,0);
+ const anonNational=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id=$1',[nationalChallenge]);
+ assert.equal(anonNational.rows[0].count,1);
+ await db.query('RESET ROLE');
  await db.close();
 });
