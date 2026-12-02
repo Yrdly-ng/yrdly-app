@@ -66,6 +66,8 @@ test("ownership successor trigger rejects suspended, banned and deletion-request
     "NOT coalesce(u.is_suspended, false)",
     "NOT coalesce(u.is_banned, false)",
     "NOT coalesce(u.delete_requested, false)",
+    "REVOKE UPDATE ON TABLE public.communities FROM PUBLIC, anon, authenticated",
+    "GRANT UPDATE (approval_status, reviewed_by, reviewed_at, rejection_reason)",
   ]) {
     assert.ok(migration.includes(expected), `Ownership guard should enforce ${expected}`);
   }
