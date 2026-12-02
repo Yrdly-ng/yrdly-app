@@ -23,8 +23,10 @@ async function invoke(slug, role, body, method = 'POST') {
     ...(method === 'POST' ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000),
   });
   const status = r.status;
-  // The function validates each bearer token through Auth; pace CI calls to avoid rate-limit 401s.
-  await new Promise(resolve => setTimeout(resolve, 400));
+  const responseBody = await r.text();
+  if (status === 401) console.log(`OTP auth diagnostic (${slug}): ${responseBody.slice(0, 300)}`);
+  // Space auth-backed edge requests so CI does not create a burst against Auth.
+  await new Promise(resolve => setTimeout(resolve, 800));
   return status;
 }
 async function check(name, fn) { await fn(); results.push({ name, passed: true }); console.log(`PASS OTP Edge: ${name}`); }
@@ -33,6 +35,9 @@ try {
     const client = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
     const auth = ok(await client.auth.signInWithPassword({ email: env[`QA_${role.toUpperCase()}_EMAIL`], password: env[`QA_${role.toUpperCase()}_PASSWORD`] }));
     assert.equal(auth.user.id, seed.users[role]);
+    assert.ok(auth.session?.access_token, `QA ${role} login must issue an access token`);
+    const active = await client.rpc('is_current_session_active');
+    assert.equal(active.data, true, `QA ${role} session must be active (${active.error?.code || 'no RPC error'})`);
     actors[role] = { client, token: auth.session.access_token };
   }
   for (const operation of ['send', 'verify']) {
