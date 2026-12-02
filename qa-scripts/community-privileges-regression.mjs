@@ -8,7 +8,12 @@ import { readQaEnv, readOutput, createAdminClient, QA_PREFIX } from './qa-common
 const { env, projectRef } = await readQaEnv();
 const seed = await readOutput(), admin = createAdminClient(env);
 const communityId = randomUUID(), requestId = randomUUID();
-const results = [], actors = {};
+const results = [], actors = [];
+const mutualFriendLinks = [
+  { follower_id: seed.users.buyer, following_id: seed.users.non_admin },
+  { follower_id: seed.users.non_admin, following_id: seed.users.buyer },
+];
+const createdFriendLinks = [];
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anonymous = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
 const ok = result => {
@@ -73,10 +78,14 @@ try {
       p_data: { userId: seed.users.organizer },
     });
     assert.ok(nonMutualInvite.error, 'non-mutual users must not receive community invitations');
-    ok(await admin.from('followers').upsert([
-      { follower_id: seed.users.buyer, following_id: seed.users.non_admin },
-      { follower_id: seed.users.non_admin, following_id: seed.users.buyer },
-    ], { onConflict: 'follower_id,following_id', ignoreDuplicates: true }));
+    for (const link of mutualFriendLinks) {
+      const existing = ok(await admin.from('followers').select('id')
+        .eq('follower_id', link.follower_id).eq('following_id', link.following_id).maybeSingle());
+      if (!existing) {
+        ok(await admin.from('followers').insert(link));
+        createdFriendLinks.push(link);
+      }
+    }
     ok(await actors.buyer.rpc('community_action', {
       p_community_id: communityId,
       p_action: 'invite',
@@ -115,8 +124,8 @@ try {
   results.push({ name: 'community regression completed', passed: false, reason: error.message.replace(/https?:\/\/\S+/g, '[URL]') });
   console.error('Community regression failed; credential details withheld.');
 } finally {
-  for (const [followerId, followingId] of [[seed.users.buyer, seed.users.non_admin], [seed.users.non_admin, seed.users.buyer]]) {
-    const result = await admin.from('followers').delete().eq('follower_id', followerId).eq('following_id', followingId);
+  for (const { follower_id, following_id } of createdFriendLinks) {
+    const result = await admin.from('followers').delete().eq('follower_id', follower_id).eq('following_id', following_id);
     if (result.error) results.push({ name: 'cleanup QA mutual-friend fixture', passed: false, reason: result.error.code });
   }
   for (const [table, column, id] of [['community_invites', 'community_id', communityId], ['community_join_requests', 'id', requestId], ['community_memberships', 'community_id', communityId], ['communities', 'id', communityId]]) {
