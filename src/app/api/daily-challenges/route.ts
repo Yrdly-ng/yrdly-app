@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabaseAdmin.from('daily_challenges')
     .select('id,slug,title,prompt,description,category,format,scope,state,lga,ward,starts_at,ends_at,status,rules,cover_image_url,created_at')
-    .in('status', status === 'archive' ? ['closed','archived'] : ['active','scheduled','closed'])
+    .in('status', status === 'archive' ? ['closed','archived'] : status === 'upcoming' ? ['scheduled'] : ['active','scheduled','closed'])
     .order('starts_at', { ascending: status === 'upcoming' }).limit(500);
   if (id) query = supabaseAdmin.from('daily_challenges')
     .select('id,slug,title,prompt,description,category,format,scope,state,lga,ward,starts_at,ends_at,status,rules,cover_image_url,created_at')
