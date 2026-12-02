@@ -6,6 +6,7 @@ const migration=fs.readFileSync('supabase/migrations/20261202000838_daily_challe
 const scopeMigration=fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8');
 const publishMigration=fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8');
 const rewardBudgetMigration=fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8');
+const drawMigration=fs.readFileSync('supabase/migrations/20261202012000_database_winner_draw.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
@@ -40,7 +41,12 @@ test('only admins publish challenges and self-funded rewards',()=>{
  assert.match(migration,/CHECK \(funding_source = 'yrdly'\)/);
 });
 test('giveaway draw uses secure randomness and verified phone accounts',()=>{
- assert.match(adminApi,/randomInt/);
+ assert.match(adminApi,/rpc\('draw_daily_challenge_winners'/);
+ assert.match(drawMigration,/ORDER BY gen_random_uuid\(\)/);
+ assert.match(drawMigration,/u\.phone_verified IS TRUE/);
+ assert.match(drawMigration,/u\.is_suspended IS FALSE/);
+ assert.match(drawMigration,/u\.is_banned IS FALSE/);
+ assert.match(adminApi,/phone_verified === true/);
  assert.match(adminApi,/phone_verified === true/);
  assert.match(adminApi,/user\.status === 'active'/);
  assert.match(adminApi,/user\.is_suspended !== true/);
