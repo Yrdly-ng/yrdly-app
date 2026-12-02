@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CommunityHub } from "@/components/communities/CommunityHub";
+import { CommunityScreen, type PeopleMode } from "@/components/communities/CommunityScreen";
 import { MarketplaceScreen } from "@/components/marketplace/MarketplaceScreen";
 import { EventsScreen } from "@/components/events/EventsScreen";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
@@ -14,6 +15,12 @@ import { Compass, ShoppingBag, Calendar, Briefcase } from "lucide-react";
 const GREEN = "hsl(var(--primary))";
 
 type ExploreTab = "discover" | "marketplace" | "events" | "businesses";
+
+const DISCOVER_MODES: { key: PeopleMode; label: string }[] = [
+  { key: "nearby", label: "Nearby" },
+  { key: "communities", label: "Communities" },
+  { key: "circle", label: "My circle" },
+];
 
 const TABS: { key: ExploreTab; label: string; icon: any }[] = [
   { key: "discover", label: "Discover", icon: Compass },
@@ -40,6 +47,8 @@ function ExploreContent() {
     tabParam && TABS.some((t) => t.key === tabParam) ? tabParam : "discover";
 
   const [activeAlerts, setActiveAlerts] = useState(0);
+  const requestedMode = searchParams.get("mode");
+  const discoverMode: PeopleMode = requestedMode === "communities" || requestedMode === "circle" ? requestedMode : "nearby";
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +65,13 @@ function ExploreContent() {
   const selectTab = (tab: ExploreTab) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", tab);
+    router.push(`/explore?${params}`, { scroll: false });
+  };
+
+  const selectDiscoverMode = (mode: PeopleMode) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", "discover");
+    params.set("mode", mode);
     router.push(`/explore?${params}`, { scroll: false });
   };
 
@@ -80,9 +96,13 @@ function ExploreContent() {
           </Suspense>
         );
       default:
-        return <CommunityHub showHeader={false} />;
+        return discoverMode === "communities" ? (
+          <CommunityHub showHeader={false} />
+        ) : (
+          <CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />
+        );
     }
-  }, [activeTab]);
+  }, [activeTab, discoverMode]);
 
   return (
     <div
@@ -113,6 +133,7 @@ function ExploreContent() {
 
       {/* ── Top Filter Tabs (Mobile Parity) ── */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
+
         {TABS.map(({ key, label }) => {
           const isActive = activeTab === key;
           return (
@@ -133,6 +154,35 @@ function ExploreContent() {
           );
         })}
       </div>
+
+      {activeTab === "discover" && (
+        <div
+          role="tablist"
+          aria-label="Discover modes"
+          className="flex items-center gap-2 overflow-x-auto pb-3 scrollbar-hide"
+        >
+          {DISCOVER_MODES.map(({ key, label }) => {
+            const isActive = discoverMode === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => selectDiscoverMode(key)}
+                className="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors"
+                style={{
+                  background: isActive ? GREEN : "var(--yrdly-glass-bg)",
+                  color: isActive ? "#000" : "var(--yrdly-text-primary)",
+                  border: isActive ? "none" : "1px solid var(--yrdly-glass-border)",
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* ── Main Tab Content ── */}
       <div>{tabContent}</div>
