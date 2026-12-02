@@ -283,18 +283,18 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'confirm_cash_recipient_details') {
-    if (!UUID.test(body.winnerId ?? '') || body.confirmed !== true)
-      return NextResponse.json({ error:"Explicit confirmation is required after checking the beneficiary in YRDLY's corporate banking portal" }, { status:400 });
+    if (!UUID.test(body.winnerId ?? ''))
+      return NextResponse.json({ error:'Invalid winner' }, { status:400 });
     const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('id,challenge_id,reward_id,approval_status,delivery_status,cash_recipient_details_confirmed_at')
+      .select('id,reward_id,approval_status,delivery_status,cash_recipient_details_confirmed_at')
       .eq('id',body.winnerId).maybeSingle();
     if (currentError) return NextResponse.json({ error:'Could not load winner' }, { status:503 });
     if (!current || current.approval_status !== 'approved' || current.delivery_status !== 'pending' || current.cash_recipient_details_confirmed_at)
-      return NextResponse.json({ error:'This winner is not ready for beneficiary verification' }, { status:409 });
+      return NextResponse.json({ error:'This winner is not ready for bank-detail verification' }, { status:409 });
     const { data: reward, error: rewardError } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('reward_type').eq('id',current.reward_id).maybeSingle();
     if (rewardError || reward?.reward_type !== 'cash')
-      return NextResponse.json({ error:'Beneficiary verification is only required for cash rewards' }, { status:409 });
+      return NextResponse.json({ error:'Bank-detail verification is only for cash rewards' }, { status:409 });
     const now = new Date().toISOString();
     const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
       cash_recipient_details_confirmed_at:now,
@@ -305,9 +305,9 @@ export async function POST(request: NextRequest) {
     }).eq('id',body.winnerId).eq('approval_status','approved').eq('delivery_status','pending')
       .is('cash_recipient_details_confirmed_at',null)
       .select('id,delivery_status,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by').maybeSingle();
-    if (error) return NextResponse.json({ error:'Could not record beneficiary verification' }, { status:503 });
-    if (!winner) return NextResponse.json({ error:'Beneficiary verification changed concurrently; refresh the queue' }, { status:409 });
-    return NextResponse.json({ winner, bank_details_stored:false });
+    if (error) return NextResponse.json({ error:'Could not confirm cash beneficiary verification' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'Cash beneficiary verification changed concurrently; refresh the queue' }, { status:409 });
+    return NextResponse.json({ winner });
   }
 
   if (body.action === 'submit_cash_transfer') {
