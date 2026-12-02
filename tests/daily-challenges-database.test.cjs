@@ -135,6 +135,7 @@ test('database winner draw refuses to select when no eligible entries exist',asy
  VALUES ($1,'yrdly','airtime','any',10000,1,10000,'One verified user can receive airtime','approved')`,[challenge]);
  await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,created_at)
  VALUES ($1,'Unverified','entry','General','public','approved',$2,now()-interval '2 hours')`,[unverified,challenge]);
+ await db.query("UPDATE daily_challenges SET ends_at=now()-interval '1 hour' WHERE id=$1",[challenge]);
  await db.query("UPDATE daily_challenges SET ends_at=now()-interval '1 second' WHERE id=$1",[challenge]);
  await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/No entries meet the verified-account eligibility requirement/);
  const challengeState=await db.query('SELECT status FROM daily_challenges WHERE id=$1',[challenge]);
