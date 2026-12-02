@@ -8,6 +8,7 @@ const publishMigration=fs.readFileSync('supabase/migrations/20261202011023_atomi
 const rewardBudgetMigration=fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8');
 const drawMigration=fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8');
 const readScopeMigration=fs.readFileSync('supabase/migrations/20261202013926_enforce_challenge_read_scope.sql','utf8');
+const privateReadScopeMigration=fs.readFileSync('supabase/migrations/20261202014000_hide_challenge_read_scope_rpc.sql','utf8');
 const reconcileMigration=fs.readFileSync('supabase/migrations/20261202012717_reconcile_challenge_reward_fulfilment.sql','utf8');
 const contactAccessMigration=fs.readFileSync('supabase/migrations/20261202012927_audit_reward_recipient_contact_access.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
@@ -114,5 +115,8 @@ test('local challenge reads are restricted by saved home area in database RLS',(
  assert.match(readScopeMigration,/WHEN auth\.uid\(\) IS NULL THEN false/);
  assert.match(readScopeMigration,/u\.home_state IS NOT DISTINCT FROM p_state/);
  assert.match(readScopeMigration,/daily_challenges_public_read/);
- assert.match(readScopeMigration,/GRANT EXECUTE ON FUNCTION public\.can_view_daily_challenge/);
+ assert.match(privateReadScopeMigration,/CREATE OR REPLACE FUNCTION yrdly_internal\.can_view_daily_challenge/);
+ assert.match(privateReadScopeMigration,/GRANT EXECUTE ON FUNCTION yrdly_internal\.can_view_daily_challenge/);
+ assert.match(privateReadScopeMigration,/DROP FUNCTION public\.can_view_daily_challenge/);
+ assert.match(privateReadScopeMigration,/yrdly_internal\.can_view_daily_challenge\(scope,state,lga,ward\)/);
 });
