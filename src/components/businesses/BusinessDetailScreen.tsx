@@ -65,6 +65,7 @@ import {
 } from "@/lib/businesses/presentation";
 import { GetDirectionsLink } from "@/components/location/GetDirectionsLink";
 import { useBusinessCart } from "@/hooks/use-business-cart";
+import { BusinessOrdersPanel } from "@/components/businesses/BusinessOrdersPanel";
 
 interface BusinessDetailScreenProps {
   business: Business;
@@ -927,6 +928,8 @@ export function BusinessDetailScreen({
                   </div>
                 </div>
               )}
+
+              {isOwner && <BusinessOrdersPanel businessId={business.id} />}
 
               {/* Delete Confirmation Dialog */}
               <AlertDialog
