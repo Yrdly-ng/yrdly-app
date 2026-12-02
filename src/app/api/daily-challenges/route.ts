@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
   const requestedPage = Number.parseInt(request.nextUrl.searchParams.get('page') || '1', 10);
   const page = Number.isFinite(requestedPage) ? Math.max(1, Math.min(requestedPage, 1000)) : 1;
   const pageSize = status === 'archive' ? 20 : 10;
+  const rawSubmissionsPage = Number.parseInt(request.nextUrl.searchParams.get('submissionsPage') || '1', 10);
+  const submissionsPage = Number.isFinite(rawSubmissionsPage) ? Math.max(1, Math.min(rawSubmissionsPage, 1000)) : 1;
   if (id && !UUID.test(id)) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
 
   let query = supabaseAdmin.from('daily_challenges')
@@ -57,7 +59,7 @@ export async function GET(request: NextRequest) {
         .eq('daily_challenge_id', id).eq('moderation_status', 'approved').eq('visibility', 'public'),
       supabaseAdmin.from('posts').select('id,user_id,author_name,author_image,text,title,image_url,image_urls,video_urls,created_at,comment_count,liked_by')
         .eq('daily_challenge_id', id).eq('moderation_status', 'approved').eq('visibility', 'public')
-        .order('created_at', { ascending: false }).range((Math.max(1, Number.parseInt(request.nextUrl.searchParams.get('submissionsPage') || '1', 10)) - 1) * 30, Math.max(1, Number.parseInt(request.nextUrl.searchParams.get('submissionsPage') || '1', 10)) * 30 - 1),
+        .order('created_at', { ascending: false }).range((submissionsPage - 1) * 30, submissionsPage * 30 - 1),
     ]);
     if (countError || postsError) return NextResponse.json({ error: 'Challenge responses are unavailable' }, { status: 503 });
     const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
@@ -85,7 +87,6 @@ export async function GET(request: NextRequest) {
           delivery_status: winner.delivery_status === 'delivered' ? 'delivered' : winner.delivery_status === 'verified' ? 'verified' : 'processing',
         }))
       : [];
-    const submissionsPage = Math.max(1, Number.parseInt(request.nextUrl.searchParams.get('submissionsPage') || '1', 10));
     return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], submissions_page: submissionsPage, submissions_has_more: submissionsPage * 30 < (count ?? 0), leaderboard, winners },
       { headers: { 'Cache-Control': 'no-store' } });
   }
