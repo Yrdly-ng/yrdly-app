@@ -67,7 +67,11 @@ try {
     assert.equal(ok(await admin.from('communities').select('member_count').eq('id', communityId).single()).member_count, 3);
   });
   await check('moderator invitation and recipient acceptance preserve authorization', async () => {
-    ok(await actors.buyer.from('community_invites').insert({ id: invitationId, community_id: communityId, invited_by: seed.users.buyer, invited_user_id: seed.users.non_admin }));
+    ok(await actors.buyer.rpc('community_action', {
+      p_community_id: communityId,
+      p_action: 'invite',
+      p_data: { userId: seed.users.non_admin },
+    }));
     assert.ok((await actors.seller.rpc('accept_community_invite', { p_community_id: communityId })).error);
     ok(await actors.non_admin.rpc('accept_community_invite', { p_community_id: communityId }));
     assert.equal(ok(await admin.from('community_memberships').select('role').eq('community_id', communityId).eq('user_id', seed.users.non_admin).single()).role, 'member');
