@@ -44,18 +44,37 @@ export async function POST(request: NextRequest) {
 
     const { data: activeOrder, error: activeOrderError } = await supabaseAdmin
       .from('escrow_transactions')
-      .select('id,item_id,status,metadata')
+      .select('id,item_id,status,metadata,payluk_escrow_id,payluk_tx_ref,created_at')
       .eq('buyer_id', user.id).eq('item_type', 'business_order')
       .contains('metadata', { business_id: cart.business_id })
       .in('status', ['pending', 'creating_escrow', 'reconciling'])
       .order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (activeOrderError) throw activeOrderError;
     if (activeOrder && (activeOrder.metadata as any)?.cart_version !== cart.cart_version) {
-      return NextResponse.json({
-        error: 'You already have an unpaid order from this business. Finish or resolve that order before checking out a new cart.',
-        transactionId: activeOrder.id,
-        orderId: activeOrder.item_id,
-      }, { status: 409 });
+      let previousOrderResolved = false;
+      const ageMs = Date.now() - Date.parse(activeOrder.created_at);
+      if (activeOrder.status === 'pending' && !activeOrder.payluk_escrow_id && !activeOrder.payluk_tx_ref && ageMs >= 10 * 60 * 1000) {
+        const { error: cleanupError } = await supabaseAdmin.rpc('expire_stale_checkout_reservations', { p_ttl_minutes: 10 });
+        if (cleanupError) throw cleanupError;
+        const { data: refreshed } = await supabaseAdmin.from('escrow_transactions')
+          .select('status').eq('id', activeOrder.id).maybeSingle();
+        previousOrderResolved = refreshed?.status === 'cancelled';
+      } else if (activeOrder.status === 'pending' && activeOrder.payluk_escrow_id && activeOrder.payluk_tx_ref && ageMs >= CHECKOUT_RESERVATION_TTL_MS) {
+        const expired = await expireCheckoutReservation(activeOrder as any);
+        if (expired) previousOrderResolved = true;
+        else {
+          const { data: refreshed } = await supabaseAdmin.from('escrow_transactions')
+            .select('status').eq('id', activeOrder.id).maybeSingle();
+          previousOrderResolved = ['paid', 'shipped', 'delivered', 'completed', 'cancelled'].includes(refreshed?.status || '');
+        }
+      }
+      if (!previousOrderResolved) {
+        return NextResponse.json({
+          error: 'You already have an unpaid order from this business. Finish or resolve that order before checking out a new cart.',
+          transactionId: activeOrder.id,
+          orderId: activeOrder.item_id,
+        }, { status: 409 });
+      }
     }
 
     const { data: existing, error: existingError } = await supabaseAdmin
