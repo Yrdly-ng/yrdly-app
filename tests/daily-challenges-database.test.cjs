@@ -184,7 +184,7 @@ test('winner draw uses all eligible entries beyond the API row cap and commits o
  assert.equal(new Set(payload.winners.map(w=>w.user_id)).size,2);
  const states=await db.query('SELECT c.status AS challenge_status,r.status AS reward_status FROM daily_challenges c JOIN daily_challenge_rewards r ON r.challenge_id=c.id WHERE c.id=$1',[challenge]);
  assert.deepEqual(states.rows,[{challenge_status:'closed',reward_status:'locked'}]);
- await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now(),delivery_status='delivered',delivery_reference='QA-REF',delivery_channel='manual_airtime',delivery_amount_kobo=10000,delivery_updated_by=$2,delivery_updated_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,admin]);
+ await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now(),delivery_status='delivered',delivery_reference='QA-REF-'||user_id::text,delivery_channel='manual_airtime',delivery_amount_kobo=10000,delivery_updated_by=$2,delivery_updated_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,admin]);
  const reconciled=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
  assert.equal(reconciled.rows[0].status,'fulfilled');
  const contactPerms=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_contact_access_logs','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_contact_access_logs','select') AS authenticated_read,has_table_privilege('service_role','public.daily_challenge_reward_contact_access_logs','insert') AS service_insert");
@@ -414,7 +414,9 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  assert.equal(second.rows[0].status,'approved');
  assert.equal(Number(second.rows[0].committed_budget_kobo),25000);
  const allBudgetPeriods=await db.query('SELECT * FROM public.get_daily_challenge_monthly_reward_budgets()');
- assert.equal(Number(allBudgetPeriods.rows.find(row=>row.period_start===month).committed_budget_kobo),25000);
+ const currentBudgetPeriod=allBudgetPeriods.rows.find(row=>new Date(row.period_start).toISOString().slice(0,10)===String(month).slice(0,10));
+ assert.ok(currentBudgetPeriod,'current month budget row should be returned');
+ assert.equal(Number(currentBudgetPeriod.committed_budget_kobo),25000);
  const budgetAudit=await db.query('SELECT previous_budget_kobo,new_budget_kobo FROM daily_challenge_reward_budget_audit WHERE period_start=$1 ORDER BY new_budget_kobo',[month]);
  assert.equal(budgetAudit.rows.length,2);
  assert.equal(Number(budgetAudit.rows[0].new_budget_kobo),20000);
@@ -434,7 +436,7 @@ test('manual airtime and data fulfilment require approval, channel and provider 
  await db.query("INSERT INTO users(id,phone_verified,status) VALUES ($1,true,'active')",[user]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
  VALUES ($1,'QA airtime','Test airtime fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed'),
-        ($2,'QA data','Test data fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed')`,[airChallenge,dataChallenge]);
+        ($2,'QA data reward','Test data fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed')`,[airChallenge,dataChallenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','airtime','MTN',NULL,10000,1,10000,'Manual airtime fulfilment QA','locked'),
         ($3,$4,'yrdly','data','Airtel',1024,15000,1,15000,'Manual data fulfilment QA','locked')`,[airReward,airChallenge,dataReward,dataChallenge]);
@@ -460,8 +462,8 @@ test('a manual bank transfer reference cannot be reused for another winner',asyn
  const admin=id(141),userOne=id(142),userTwo=id(143),challengeOne=id(144),challengeTwo=id(145),rewardOne=id(146),rewardTwo=id(147),postOne=id(148),postTwo=id(149);
  await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,false,true),($3,false,true)',[admin,userOne,userTwo]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'Reference QA one','Test','general','discussion','national',now()-interval '1 day',now()+interval '1 day','closed'),
-        ($2,'Reference QA two','Test','general','discussion','national',now()-interval '1 day',now()+interval '1 day','closed')`,[challengeOne,challengeTwo]);
+ VALUES ($1,'Reference QA one','Test provider reference uniqueness','general','discussion','national',now()-interval '1 day',now()+interval '1 day','closed'),
+        ($2,'Reference QA two','Test provider reference uniqueness','general','discussion','national',now()-interval '1 day',now()+interval '1 day','closed')`,[challengeOne,challengeTwo]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','cash',NULL,10000,1,10000,'Cash QA','locked'),
         ($3,$4,'yrdly','cash',NULL,10000,1,10000,'Cash QA','locked')`,[rewardOne,challengeOne,rewardTwo,challengeTwo]);
