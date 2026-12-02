@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { NotificationService } from '@/lib/notifications/server-notification-service';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+import { PaylukService } from '@/lib/payments/payluk-service';
+import { applyEscrowPayment } from '@/lib/payments/escrow-payment';
+import { paylukAmountsMatch } from '@/lib/payments/payment-state';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { data: { user }, error: authError } = await getAuthenticatedUser(request);
@@ -9,14 +12,50 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { id } = await params;
   const body = await request.json().catch(() => null);
   if (!['shipped', 'delivered'].includes(body?.action)) return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
-  const { data: transaction, error } = await supabaseAdmin.from('escrow_transactions')
-    .select('buyer_id,seller_id,status').eq('id', id).maybeSingle();
+  const { data: initial, error } = await supabaseAdmin.from('escrow_transactions')
+    .select('buyer_id,seller_id,status,amount,commission,metadata,payment_provider,payluk_tx_ref,payluk_escrow_id,total_amount')
+    .eq('id', id).maybeSingle();
   if (error) return NextResponse.json({ error: 'Could not load transaction' }, { status: 500 });
-  if (!transaction) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
+  if (!initial) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
   const shipping = body.action === 'shipped';
-  if (user.id !== (shipping ? transaction.seller_id : transaction.buyer_id)) {
+  if (user.id !== (shipping ? initial.seller_id : initial.buyer_id)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
+  if (initial.status === body.action) return NextResponse.json({ success: true });
+
+  // Webhooks are the normal fast path. If delayed, reconcile a pending order
+  // against Payluk directly; never trust the browser callback for shipment.
+  if (shipping && initial.status === 'pending') {
+    if (initial.payment_provider !== 'payluk' || !initial.payluk_tx_ref || !initial.payluk_escrow_id) {
+      return NextResponse.json({ error: 'Payment has not been confirmed by Payluk yet. Please refresh shortly.' }, { status: 409 });
+    }
+    try {
+      const escrow = await PaylukService.verifyEscrow(initial.payluk_tx_ref);
+      const funded = escrow.environment === 'live' &&
+        escrow.id === initial.payluk_escrow_id &&
+        escrow.paymentToken === initial.payluk_tx_ref &&
+        String(escrow.status).toUpperCase() === 'ONGOING' &&
+        String(escrow.state).toUpperCase() === 'OPENED' &&
+        paylukAmountsMatch({ ...initial, amount: initial.total_amount ?? initial.amount }, escrow);
+      if (!funded) {
+        return NextResponse.json({ error: 'Payluk has not confirmed this payment as funded yet. No shipping status was changed.' }, { status: 409 });
+      }
+      const applied = await applyEscrowPayment(id, 'payluk', escrow.id);
+      if (!applied) {
+        return NextResponse.json({ error: 'Payment state changed during verification. Refresh and retry.' }, { status: 409 });
+      }
+    } catch (verificationError) {
+      console.error('[TransactionStatus] Payluk payment reconciliation failed:', verificationError);
+      return NextResponse.json({ error: 'We could not verify the payment with Payluk. No shipping status was changed; please try again shortly.' }, { status: 503 });
+    }
+  }
+
+  // Reload after provider reconciliation. The status compare-and-set below
+  // prevents stale or concurrent actions from overwriting a newer state.
+  const { data: transaction, error: latestError } = await supabaseAdmin.from('escrow_transactions')
+    .select('buyer_id,seller_id,status').eq('id', id).maybeSingle();
+  if (latestError) return NextResponse.json({ error: 'Could not verify transaction state' }, { status: 500 });
+  if (!transaction) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
   if (transaction.status === body.action) return NextResponse.json({ success: true });
   const allowed = shipping ? ['paid'] : ['paid', 'shipped'];
   if (!allowed.includes(transaction.status)) return NextResponse.json({ error: 'Invalid transaction state' }, { status: 409 });
