@@ -305,5 +305,36 @@ BEGIN
 END;
 $function$;
 
+
+CREATE OR REPLACE FUNCTION public.sync_business_order_escrow_status()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF NEW.item_type = 'business_order' AND NEW.item_id IS NOT NULL
+     AND NEW.status IS DISTINCT FROM OLD.status THEN
+    UPDATE public.business_orders
+       SET status = CASE
+         WHEN NEW.status IN ('paid','processing','shipped','delivered','completed','disputed','cancelled','reconciling')
+           THEN NEW.status
+         ELSE status
+       END,
+       updated_at = now()
+     WHERE id = NEW.item_id::uuid;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS sync_business_order_escrow_status ON public.escrow_transactions;
+CREATE TRIGGER sync_business_order_escrow_status
+AFTER UPDATE OF status ON public.escrow_transactions
+FOR EACH ROW
+EXECUTE FUNCTION public.sync_business_order_escrow_status();
+
+REVOKE ALL ON FUNCTION public.sync_business_order_escrow_status() FROM PUBLIC, anon, authenticated;
+
 COMMIT;
 NOTIFY pgrst, 'reload schema';
