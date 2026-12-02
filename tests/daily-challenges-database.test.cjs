@@ -370,12 +370,13 @@ test('cash reward approval, manual transfer and two-person confirmation are enfo
  await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch)
  VALUES ($1,$2,$3,$4,'random_draw',1,$5)`,[challenge,reward,winnerUser,post,id(127)]);
  await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
- await db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
+ await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]),/bank details must be confirmed/);
+ await db.query("UPDATE daily_challenge_winners SET cash_recipient_bank_name='QA Bank',cash_recipient_account_last4='1234',cash_recipient_details_confirmed_at=now(),cash_recipient_details_confirmed_by=$2,delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
  await db.query("UPDATE daily_challenge_winners SET delivery_status='awaiting_confirmation',delivery_channel='bank_transfer',delivery_amount_kobo=100000,delivery_reference='BANK-QA-REF',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
  await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]),/different administrator/);
  await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,secondAdmin]);
  const audit=await db.query("SELECT action FROM daily_challenge_reward_audit WHERE challenge_id=$1 ORDER BY created_at",[challenge]);
- assert.deepEqual(new Set(audit.rows.map(row=>row.action)),new Set(['winner_approved','recipient_verified','cash_transfer_submitted','cash_transfer_confirmed']));
+ assert.deepEqual(new Set(audit.rows.map(row=>row.action)),new Set(['winner_approved','cash_recipient_details_confirmed','recipient_verified','cash_transfer_submitted','cash_transfer_confirmed']));
  const notifications=await db.query("SELECT type,title,data->>'status' AS status FROM notifications WHERE user_id=$1 ORDER BY created_at",[winnerUser]);
  assert.deepEqual(new Set(notifications.rows.map(row=>row.status)),new Set(['approved','delivered']));
  assert.ok(notifications.rows.every(row=>row.type==='daily_challenge_reward'));
@@ -472,7 +473,7 @@ test('a manual bank transfer reference cannot be reused for another winner',asyn
  await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch)
  VALUES ($1,$2,$3,$4,'random_draw',1,$5),($6,$7,$8,$9,'random_draw',1,$10)`,[challengeOne,rewardOne,userOne,postOne,id(150),challengeTwo,rewardTwo,userTwo,postTwo,id(151)]);
  await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now() WHERE challenge_id IN ($1,$3)",[challengeOne,admin,challengeTwo]);
- await db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id IN ($1,$3)",[challengeOne,admin,challengeTwo]);
+ await db.query("UPDATE daily_challenge_winners SET cash_recipient_bank_name='QA Bank',cash_recipient_account_last4='5678',cash_recipient_details_confirmed_at=now(),cash_recipient_details_confirmed_by=$2,delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id IN ($1,$3)",[challengeOne,admin,challengeTwo]);
  await db.query("UPDATE daily_challenge_winners SET delivery_status='awaiting_confirmation',delivery_channel='bank_transfer',delivery_amount_kobo=10000,delivery_reference='DUPLICATE-QA-REF',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challengeOne,admin]);
  await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='awaiting_confirmation',delivery_channel='bank_transfer',delivery_amount_kobo=10000,delivery_reference='DUPLICATE-QA-REF',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challengeTwo,admin]),/duplicate key|unique constraint/i);
  await db.close();
