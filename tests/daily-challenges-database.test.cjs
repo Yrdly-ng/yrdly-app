@@ -13,7 +13,7 @@ async function fixture(){
  CREATE TABLE public.users(id uuid PRIMARY KEY,name text,is_admin boolean DEFAULT false,phone_verified boolean DEFAULT false,
    home_state text,home_lga text,home_ward text,status text DEFAULT 'active',is_suspended boolean DEFAULT false,is_banned boolean DEFAULT false);
  CREATE FUNCTION public.audit_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $function$ SELECT false $function$;
- CREATE FUNCTION public.is_account_publicly_visible(p_user_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $function$ SELECT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_user_id AND NOT coalesce(u.is_suspended,false) AND NOT coalesce(u.is_banned,false) AND coalesce(u.status,'') NOT IN ('suspended','banned')) $function$;
+ CREATE FUNCTION public.is_account_publicly_visible(p_user_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$ SELECT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_user_id AND NOT coalesce(u.is_suspended,false) AND NOT coalesce(u.is_banned,false) AND coalesce(u.status,'') NOT IN ('suspended','banned')) $function$;
  CREATE TABLE public.followers(follower_id uuid,following_id uuid);
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
  author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
