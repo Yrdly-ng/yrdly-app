@@ -920,8 +920,9 @@ export function BusinessDetailScreen({
                       <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
                         <span className="min-w-0 truncate">{entry.catalog_items?.title} × {entry.quantity}</span>
                         <div className="flex items-center gap-1">
-                          <button aria-label="Decrease quantity" className="rounded border p-1" onClick={() => void businessCart.changeQuantity(entry.catalog_item_id, entry.quantity - 1).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><Minus className="h-3 w-3" /></button>
-                          <button aria-label="Remove item" className="rounded border p-1" onClick={() => void businessCart.remove(entry.catalog_item_id)}><X className="h-3 w-3" /></button>
+                          <button aria-label="Decrease quantity" className="rounded border p-1" onClick={() => void (entry.quantity <= 1 ? businessCart.remove(entry.catalog_item_id) : businessCart.changeQuantity(entry.catalog_item_id, entry.quantity - 1)).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><Minus className="h-3 w-3" /></button>
+                          <button aria-label="Increase quantity" className="rounded border p-1" onClick={() => void businessCart.changeQuantity(entry.catalog_item_id, entry.quantity + 1).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><Plus className="h-3 w-3" /></button>
+                          <button aria-label="Remove item" className="rounded border p-1" onClick={() => void businessCart.remove(entry.catalog_item_id).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><X className="h-3 w-3" /></button>
                         </div>
                       </div>
                     ))}
