@@ -99,14 +99,14 @@ export async function GET(
 
     let orderItems: any[] = [];
     if (transaction.item_type === 'business_order') {
-      const { data: lines, error: linesError } = await supabaseAdmin
+      const { data: lines, error: linesError } = await (supabaseAdmin as any)
         .from('business_order_items')
         .select('id,catalog_item_id,product_title,product_description,product_image,quantity,unit_price,line_total')
         .eq('order_id', transaction.item_id)
         .order('created_at', { ascending: true });
       if (linesError) throw linesError;
       orderItems = lines || [];
-      const { data: order } = await supabaseAdmin
+      const { data: order } = await (supabaseAdmin as any)
         .from('business_orders').select('business_id').eq('id', transaction.item_id).maybeSingle();
       const { data: business } = order
         ? await supabaseAdmin.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
