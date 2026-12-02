@@ -43,7 +43,10 @@ try {
     { community_id: communityId, user_id: seed.users.seller, role: 'member', status: 'active' },
   ]));
   ok(await admin.from('community_join_requests').insert({ id: requestId, community_id: communityId, user_id: seed.users.organizer, status: 'pending' }));
-  await check('anonymous cannot infer a private community moderator', async () => assert.equal(ok(await role(anonymous, seed.users.buyer)), false));
+  await check('anonymous cannot infer a private community moderator', async () => {
+    const result = await role(anonymous, seed.users.buyer);
+    assert.equal(result.error?.code, '42501');
+  });
   await check('member cannot infer another private community moderator', async () => assert.equal(ok(await role(actors.seller, seed.users.buyer)), false));
   await check('moderator can check only their own role', async () => {
     assert.equal(ok(await role(actors.buyer, seed.users.buyer)), true);
