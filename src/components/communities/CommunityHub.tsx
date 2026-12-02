@@ -71,7 +71,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
             </div>
           </div>
         )}
-        {section === "businesses" && <BusinessesScreen backTarget="/explore?tab=discover&mode=communities" />}
+        {section === "businesses" && <BusinessesScreen backTarget="/explore?tab=discover&mode=communities&section=businesses" />}
         {section === "groups" && (
           <Suspense fallback={<div className="space-y-3"><Skeleton className="h-24 w-full rounded-2xl" /><Skeleton className="h-24 w-full rounded-2xl" /></div>}>
             <CommunityDirectory embedded communityType="interest" />
