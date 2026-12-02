@@ -370,7 +370,7 @@ test('cash reward approval, manual transfer and two-person confirmation are enfo
  await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch)
  VALUES ($1,$2,$3,$4,'random_draw',1,$5)`,[challenge,reward,winnerUser,post,id(127)]);
  await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
- await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]),/bank details must be confirmed/);
+ await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]),/Cash beneficiary must be verified in the corporate banking portal before fulfilment/);
  await db.query("UPDATE daily_challenge_winners SET cash_recipient_details_confirmed_at=now(),cash_recipient_details_confirmed_by=$2 WHERE challenge_id=$1",[challenge,firstAdmin]);
  await db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
  await db.query("UPDATE daily_challenge_winners SET delivery_status='awaiting_confirmation',delivery_channel='bank_transfer',delivery_amount_kobo=100000,delivery_reference='BANK-QA-REF',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
