@@ -235,7 +235,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.set_daily_challenge_reward_budget_period() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS set_daily_challenge_reward_budget_period_trigger ON public.daily_challenge_rewards;
 CREATE TRIGGER set_daily_challenge_reward_budget_period_trigger
@@ -279,7 +279,7 @@ BEGIN
     ON CONFLICT (period_start) DO UPDATE SET budget_kobo=EXCLUDED.budget_kobo,updated_by=EXCLUDED.updated_by,updated_at=now();
   RETURN QUERY SELECT p_period_start,p_budget_kobo,committed;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.set_daily_challenge_monthly_budget(date,bigint,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_daily_challenge_monthly_budget(date,bigint,uuid) TO service_role;
 
@@ -323,7 +323,7 @@ BEGIN
   RETURN QUERY SELECT reward_row.id,'approved'::text,reward_row.budget_period,
     reward_row.budget_kobo,monthly_cap,committed+reward_row.budget_kobo;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) TO service_role;
 
