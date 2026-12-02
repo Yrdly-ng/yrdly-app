@@ -97,6 +97,29 @@ export async function GET(
       }
     }
 
+    let orderItems: any[] = [];
+    if (transaction.item_type === 'business_order') {
+      const { data: lines, error: linesError } = await supabaseAdmin
+        .from('business_order_items')
+        .select('id,catalog_item_id,product_title,product_description,product_image,quantity,unit_price,line_total')
+        .eq('order_id', transaction.item_id)
+        .order('created_at', { ascending: true });
+      if (linesError) throw linesError;
+      orderItems = lines || [];
+      const { data: order } = await supabaseAdmin
+        .from('business_orders').select('business_id').eq('id', transaction.item_id).maybeSingle();
+      const { data: business } = order
+        ? await supabaseAdmin.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
+        : { data: null };
+      itemData = {
+        id: transaction.item_id,
+        title: business?.name ? `Order from ${business.name}` : 'Business order',
+        price: transaction.amount,
+        image_urls: orderItems.map((line) => line.product_image).filter(Boolean),
+        order_items: orderItems,
+      };
+    }
+
     const disputesList = Array.isArray(transaction.disputes) ? transaction.disputes : [];
     const resolvedDispute = disputesList
       .filter((d: any) => d.status === 'resolved' && Number(d.refund_amount) > 0)
@@ -111,6 +134,7 @@ export async function GET(
       buyer: buyer || { id: transaction.buyer_id, name: 'Unknown', email: '' },
       seller: seller || { id: transaction.seller_id, name: 'Unknown', email: '' },
       item: itemData || { id: transaction.item_id, title: 'Item', price: transaction.amount || 0 },
+      order_items: orderItems,
     });
   } catch (error) {
     console.error('[TransactionAPI] Error fetching transaction:', error);
