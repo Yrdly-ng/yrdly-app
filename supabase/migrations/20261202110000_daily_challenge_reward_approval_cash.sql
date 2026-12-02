@@ -382,7 +382,7 @@ BEGIN
     SET status='approved',approved_by=p_admin_id,approved_at=now()
     WHERE r.id=reward_row.id;
   RETURN QUERY SELECT reward_row.id,'approved'::text,reward_row.budget_period,
-    reward_row.budget_kobo,monthly_cap,committed+reward_row.budget_kobo;
+    reward_row.budget_kobo::bigint,monthly_cap,committed+reward_row.budget_kobo;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) FROM PUBLIC, anon, authenticated;
