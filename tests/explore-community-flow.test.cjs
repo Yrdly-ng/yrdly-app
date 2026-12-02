@@ -55,6 +55,23 @@ test("web People directory uses the same privacy-safe paginated RPC and filters 
   assert.doesNotMatch(people, /from\(["']public_profiles["']\)/);
 });
 
+test("shared People search RPC enforces discovery, account-status and block privacy on the server", () => {
+  const migration = read("supabase/migrations/20261201162550_community_people_search_v1.sql");
+  for (const expected of [
+    "u.discoverable is true",
+    "u.is_banned",
+    "u.is_suspended",
+    "u.status, 'active'",
+    "viewer.blocked_users",
+    "public.user_blocks",
+    "grant execute on function public.search_discoverable_people",
+    "to authenticated",
+    "from public, anon",
+  ]) {
+    assert.ok(migration.includes(expected), `People search migration should enforce ${expected}`);
+  }
+});
+
 test("People nearby remains available without duplicating the old Communities selector", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
   const screen = read("src/components/communities/CommunityScreen.tsx");
