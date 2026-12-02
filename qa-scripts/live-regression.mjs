@@ -21,7 +21,10 @@ async function check(name, run) {
 }
 async function api(role, path, body, method = 'POST') {
   const response = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json', ...(role ? { authorization: `Bearer ${actors[role].token}` } : {}) }, ...(method === 'GET' ? {} : { body: JSON.stringify(body || {}) }) });
-  return { status: response.status, body: await response.json() };
+  const result = { status: response.status, body: await response.json() };
+  // Pace auth-backed requests to avoid exhausting Supabase Auth's user-lookup rate limit in CI.
+  await new Promise(resolve => setTimeout(resolve, 400));
+  return result;
 }
 try {
   for (const role of ['buyer', 'seller', 'organizer', 'admin', 'non_admin']) {
