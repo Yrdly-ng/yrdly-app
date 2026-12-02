@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'set_monthly_budget') {
-    if (typeof body.periodStart !== 'string' || !/^\\d{4}-\\d{2}-01$/.test(body.periodStart) ||
+    if (typeof body.periodStart !== 'string' || !/^\d{4}-\d{2}-01$/.test(body.periodStart) ||
         !Number.isInteger(body.budgetKobo) || body.budgetKobo < 10000)
       return NextResponse.json({ error:'Choose a valid month and a budget of at least ₦100' }, { status:400 });
     const { data, error } = await supabaseAdmin.rpc('set_daily_challenge_monthly_budget', {
