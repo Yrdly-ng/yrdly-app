@@ -46,15 +46,11 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(drawMigration,/u\.phone_verified IS TRUE/);
  assert.match(drawMigration,/u\.is_suspended IS FALSE/);
  assert.match(drawMigration,/u\.is_banned IS FALSE/);
- assert.match(adminApi,/phone_verified === true/);
- assert.match(adminApi,/phone_verified === true/);
- assert.match(adminApi,/user\.status === 'active'/);
- assert.match(adminApi,/user\.is_suspended !== true/);
- assert.match(adminApi,/user\.is_banned !== true/);
- assert.match(adminApi,/eq\('visibility','public'\)/);
+ assert.match(drawMigration,/u\.status = 'active'/);
+ assert.match(drawMigration,/p\.visibility = 'public'/);
  assert.match(fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8'),/useLocationData/);
- assert.match(adminApi,/selection_batch/);
- assert.match(adminApi,/eligible_entry_count:eligibleEntries.length/);
+ assert.match(drawMigration,/selection_batch/);
+ assert.match(drawMigration,/eligible_count/);
  assert.match(adminApi,/delivery_reference/);
 });
 test('public challenge API hides drafts and returns only approved entries',()=>{
