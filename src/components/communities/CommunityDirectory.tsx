@@ -459,7 +459,7 @@ export function CommunityDirectory({
                         : item.type === "lga"
                           ? "Your local area"
                           : "Shared interest"}
-                      {Date.now() - new Date(item.last_activity_at || item.created_at).getTime() < 7 * 24 * 60 * 60 * 1000
+                      {item.last_activity_at && Date.now() - new Date(item.last_activity_at).getTime() < 7 * 24 * 60 * 60 * 1000
                         ? " · Active"
                         : Date.now() - new Date(item.last_activity_at || item.created_at).getTime() >= 30 * 24 * 60 * 60 * 1000
                           ? " · Quiet lately"
