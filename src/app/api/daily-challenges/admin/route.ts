@@ -148,6 +148,14 @@ export async function POST(request: NextRequest) {
     if (!data) return NextResponse.json({ error: 'Winner selection returned no result' }, { status: 503 });
     return NextResponse.json(data);
   }
+  if (body.action === 'reconcile_reward') {
+    if (!UUID.test(body.id ?? '')) return NextResponse.json({ error:'Invalid challenge' }, { status:400 });
+    const { data, error } = await supabaseAdmin.rpc('reconcile_daily_challenge_reward_fulfilment', {
+      p_challenge_id: body.id,
+    });
+    if (error) return NextResponse.json({ error:'Could not reconcile reward status' }, { status:503 });
+    return NextResponse.json({ reward_status: data });
+  }
   if (body.action === 'update_delivery') {
     if (!UUID.test(body.winnerId ?? '') || !['verified','delivered','failed','cancelled'].includes(body.deliveryStatus) ||
         (body.deliveryStatus === 'delivered' && (typeof body.reference !== 'string' || !body.reference.trim() || body.reference.length > 120)) ||
@@ -170,10 +178,13 @@ export async function POST(request: NextRequest) {
       .select('id,challenge_id,delivery_status,delivery_reference,delivery_note,delivered_at').maybeSingle();
     if (error) return NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
     if (!winner) return NextResponse.json({ error:'Reward fulfilment changed concurrently; refresh and retry' }, { status:409 });
-    const { data: pending } = await supabaseAdmin.from('daily_challenge_winners').select('id')
-      .eq('challenge_id',winner.challenge_id).neq('delivery_status','delivered').limit(1);
-    if (!pending?.length) await supabaseAdmin.from('daily_challenge_rewards').update({status:'fulfilled'}).eq('challenge_id',winner.challenge_id);
-    return NextResponse.json({ winner });
+    const { data: rewardStatus, error: reconcileError } = await supabaseAdmin.rpc('reconcile_daily_challenge_reward_fulfilment', {
+      p_challenge_id: winner.challenge_id,
+    });
+    return NextResponse.json({
+      winner,
+      reward_status: reconcileError ? 'reconciliation_required' : rewardStatus,
+    });
   }
   return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 }
