@@ -1,0 +1,39 @@
+-- Enforce geographic challenge visibility at the database boundary too.
+-- The public API applies the same scope check, but direct REST reads must not expose
+-- state/LGA/ward challenges to accounts outside their saved home area.
+CREATE OR REPLACE FUNCTION public.can_view_daily_challenge(
+  p_scope text,
+  p_state text,
+  p_lga text,
+  p_ward text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $scope$
+  SELECT CASE
+    WHEN p_scope = 'national' THEN true
+    WHEN auth.uid() IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1
+        FROM public.users u
+       WHERE u.id = auth.uid()
+         AND u.home_state IS NOT DISTINCT FROM p_state
+         AND (p_scope = 'state' OR u.home_lga IS NOT DISTINCT FROM p_lga)
+         AND (p_scope IN ('state','lga') OR u.home_ward IS NOT DISTINCT FROM p_ward)
+    )
+  END;
+$scope$;
+
+REVOKE ALL ON FUNCTION public.can_view_daily_challenge(text,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_view_daily_challenge(text,text,text,text) TO anon, authenticated;
+
+DROP POLICY IF EXISTS daily_challenges_public_read ON public.daily_challenges;
+CREATE POLICY daily_challenges_public_read ON public.daily_challenges
+  FOR SELECT TO anon, authenticated
+  USING (
+    status IN ('active','closed','archived')
+    AND public.can_view_daily_challenge(scope,state,lga,ward)
+  );
