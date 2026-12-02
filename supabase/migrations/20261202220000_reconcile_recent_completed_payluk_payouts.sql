@@ -15,8 +15,7 @@ BEGIN
  WHERE payment_provider='payluk'
    AND execution_stage='submitted'
    AND transaction_reference IS NOT NULL
-   AND reconciliation_due_at IS NOT NULL
-   AND reconciliation_due_at<=now()
+   AND (reconciliation_due_at IS NULL OR reconciliation_due_at<=now())
    AND (
      (status='processing' AND coalesce(processed_at,requested_at)<=now()-interval '2 minutes')
      OR
