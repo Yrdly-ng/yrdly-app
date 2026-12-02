@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+import { MARKETPLACE_CONSTANTS } from '@/lib/shared/constants';
 
 export async function GET(request: NextRequest) {
   const { data: { user }, error } = await getAuthenticatedUser(request);
@@ -65,10 +66,13 @@ export async function POST(request: NextRequest) {
       }
     } else {
       const { data: product, error: productError } = await supabaseAdmin
-        .from('catalog_items').select('id,business_id,in_stock,quantity,inventory_count,moderation_status')
+        .from('catalog_items').select('id,business_id,price,in_stock,quantity,inventory_count,moderation_status')
         .eq('id', itemId).eq('business_id', businessId).maybeSingle();
       if (productError || !product || product.moderation_status !== 'approved') {
         return NextResponse.json({ error: 'Product unavailable' }, { status: 404 });
+      }
+      if (Number(product.price) < MARKETPLACE_CONSTANTS.MIN_PRICE) {
+        return NextResponse.json({ error: `Products must be at least ₦${MARKETPLACE_CONSTANTS.MIN_PRICE.toLocaleString()} to use escrow checkout.` }, { status: 409 });
       }
       const nextQuantity = action === 'add' ? Number(existing?.quantity || 0) + quantity : quantity;
       const stock = Number(product.quantity ?? product.inventory_count ?? (product.in_stock ? 1 : 0));
