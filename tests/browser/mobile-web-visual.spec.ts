@@ -80,7 +80,10 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
       await expect(tab).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByRole("region", { name: `${label.toLowerCase()} directory` })).toBeVisible();
       if (label === "Groups") {
-          }
+        const groupDirectory = page.getByRole("region", { name: "groups directory" });
+        await groupDirectory.getByRole("navigation", { name: "Community directory" }).getByRole("button", { name: "Explore", exact: true }).click();
+        await expect(groupDirectory.getByRole("heading", { name: "Find groups" })).toBeVisible({ timeout: 30000 });
+      }
     }
     await sections.getByRole("button", { name: "People", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
@@ -88,7 +91,6 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
     await expect.poll(() => page.evaluate(() =>
       document.documentElement.scrollWidth <= window.innerWidth + 1
     )).toBe(true);
-    await expect(page.getByText("Find groups", { exact: true })).toBeVisible({ timeout: 30000 });
     await page.screenshot({ path: `.qa-artifacts/mobile-web-visual/explore-communities-${width}.png`, fullPage: true });
     await outerModes.getByRole("tab", { name: "Nearby" }).click();
     await expect(sections).toHaveCount(0);
