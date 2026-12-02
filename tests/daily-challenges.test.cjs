@@ -31,6 +31,7 @@ test('only admins publish challenges and self-funded rewards',()=>{
 test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(adminApi,/randomInt/);
  assert.match(adminApi,/phone_verified === true/);
+ assert.match(adminApi,/eq\('visibility','public'\)/);
  assert.match(adminApi,/selection_batch/);
  assert.match(adminApi,/eligible_entry_count:eligibleEntries.length/);
  assert.match(adminApi,/delivery_reference/);
