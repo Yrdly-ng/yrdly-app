@@ -1,0 +1,309 @@
+-- Multi-item business catalogue checkout lifecycle.
+-- This migration is additive and preserves the existing post/catalog_item checkout contract.
+BEGIN;
+
+CREATE OR REPLACE FUNCTION public.create_business_order_reservation(
+  p_cart_id uuid,
+  p_buyer_id uuid,
+  p_delivery_details jsonb DEFAULT '{}'::jsonb,
+  p_commission_rate numeric DEFAULT 0.05
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_cart public.business_carts%ROWTYPE;
+  v_business public.businesses%ROWTYPE;
+  v_item record;
+  v_order_id uuid;
+  v_tx_id uuid;
+  v_subtotal numeric(12,2) := 0;
+  v_commission numeric(12,2);
+  v_count integer := 0;
+  v_quantity integer;
+  v_unit_price numeric(12,2);
+  v_line_total numeric(12,2);
+BEGIN
+  IF p_buyer_id IS NULL OR p_cart_id IS NULL THEN
+    RAISE EXCEPTION 'Cart and buyer are required' USING ERRCODE = '22023';
+  END IF;
+  IF p_commission_rate IS NULL OR p_commission_rate < 0 OR p_commission_rate > 0.5 THEN
+    RAISE EXCEPTION 'Invalid commission rate' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_cart
+    FROM public.business_carts
+   WHERE id = p_cart_id AND buyer_id = p_buyer_id
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Cart not found' USING ERRCODE = 'P0002'; END IF;
+
+  SELECT b.* INTO v_business
+    FROM public.businesses b
+   WHERE b.id = v_cart.business_id
+     AND b.is_active = true
+     AND b.moderation_status = 'approved'
+     AND b.is_flagged = false
+   FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Business unavailable' USING ERRCODE = '23514'; END IF;
+  IF v_business.owner_id = p_buyer_id THEN
+    RAISE EXCEPTION 'You cannot buy from your own business' USING ERRCODE = '23514';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.business_cart_items WHERE cart_id = v_cart.id) THEN
+    RAISE EXCEPTION 'Your cart is empty' USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO public.business_orders(
+    business_id, buyer_id, seller_id, status, currency, subtotal,
+    delivery_fee, total_amount, delivery_details, metadata
+  ) VALUES (
+    v_business.id, p_buyer_id, v_business.owner_id, 'pending', 'NGN',
+    0, 0, 0, coalesce(p_delivery_details, '{}'::jsonb),
+    jsonb_build_object('source', 'business_cart_v1', 'inventory_reserved', false)
+  ) RETURNING id INTO v_order_id;
+
+  -- Lock catalogue rows in stable ID order to avoid deadlocks between carts.
+  FOR v_item IN
+    SELECT ci.id, ci.title, ci.description, ci.images, ci.price,
+           ci.in_stock, ci.quantity, ci.inventory_count, ci.moderation_status,
+           b.id AS business_id
+      FROM public.business_cart_items c
+      JOIN public.catalog_items ci ON ci.id = c.catalog_item_id
+      JOIN public.businesses b ON b.id = ci.business_id
+     WHERE c.cart_id = v_cart.id
+       AND b.id = v_business.id
+       AND ci.moderation_status = 'approved'
+     ORDER BY ci.id
+     FOR UPDATE OF ci
+  LOOP
+    SELECT c.quantity INTO v_quantity
+      FROM public.business_cart_items c
+     WHERE c.cart_id = v_cart.id AND c.catalog_item_id = v_item.id;
+    v_unit_price := round(v_item.price::numeric, 2);
+    IF v_unit_price < 1200 OR v_unit_price::text IN ('NaN','Infinity','-Infinity') THEN
+      RAISE EXCEPTION 'A cart item has an invalid or unavailable price' USING ERRCODE = '23514';
+    END IF;
+    IF NOT public.reserve_catalog_stock(v_item.id, v_quantity) THEN
+      RAISE EXCEPTION 'Insufficient stock for %', v_item.title USING ERRCODE = '23514';
+    END IF;
+    v_line_total := round(v_unit_price * v_quantity, 2);
+    v_subtotal := v_subtotal + v_line_total;
+    v_count := v_count + 1;
+
+    INSERT INTO public.business_order_items(
+      order_id, catalog_item_id, product_title, product_description,
+      product_image, quantity, unit_price, line_total
+    ) VALUES (
+      v_order_id, v_item.id, v_item.title, v_item.description,
+      v_item.images[1], v_quantity, v_unit_price, v_line_total
+    );
+  END LOOP;
+
+  IF v_count = 0 THEN RAISE EXCEPTION 'No eligible products remain in this cart' USING ERRCODE = '23514'; END IF;
+
+  v_commission := round(v_subtotal * p_commission_rate, 2);
+  UPDATE public.business_orders
+     SET subtotal = v_subtotal, total_amount = v_subtotal,
+         metadata = metadata || jsonb_build_object('inventory_reserved', true),
+         updated_at = now()
+   WHERE id = v_order_id;
+
+  INSERT INTO public.escrow_transactions(
+    item_id, buyer_id, seller_id, amount, commission, total_amount,
+    seller_amount, status, payment_method, delivery_details, item_type, metadata
+  ) VALUES (
+    v_order_id::text, p_buyer_id, v_business.owner_id, v_subtotal,
+    v_commission, v_subtotal, v_subtotal, 'pending', 'card',
+    coalesce(p_delivery_details, '{}'::jsonb), 'business_order',
+    jsonb_build_object(
+      'payluk_fee_mode', 'native_commission_v1',
+      'inventory_reserved', true,
+      'business_order_id', v_order_id,
+      'cart_id', v_cart.id
+    )
+  ) RETURNING id INTO v_tx_id;
+
+  UPDATE public.business_orders SET escrow_transaction_id = v_tx_id, updated_at = now()
+   WHERE id = v_order_id;
+
+  DELETE FROM public.business_cart_items WHERE cart_id = v_cart.id;
+  UPDATE public.business_carts SET updated_at = now() WHERE id = v_cart.id;
+
+  RETURN jsonb_build_object(
+    'order_id', v_order_id,
+    'transaction_id', v_tx_id,
+    'business_id', v_business.id,
+    'seller_id', v_business.owner_id,
+    'subtotal', v_subtotal,
+    'commission', v_commission,
+    'total_amount', v_subtotal,
+    'item_count', v_count
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.create_business_order_reservation(uuid, uuid, jsonb, numeric) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_business_order_reservation(uuid, uuid, jsonb, numeric) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.apply_escrow_payment(
+  p_transaction_id uuid,
+  p_provider text,
+  p_reference text
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  tx public.escrow_transactions%ROWTYPE;
+BEGIN
+  SELECT * INTO tx FROM public.escrow_transactions WHERE id = p_transaction_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unknown transaction'; END IF;
+  IF tx.status IN ('paid','shipped','delivered','completed') THEN RETURN 'replay'; END IF;
+  IF tx.status NOT IN ('pending','creating_escrow','reconciling') THEN
+    INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+    VALUES(p_provider,p_reference,tx.id,'late_success') ON CONFLICT DO NOTHING;
+    RETURN 'review';
+  END IF;
+
+  IF tx.item_type = 'business_order' THEN
+    IF coalesce(tx.metadata->>'inventory_reserved','false') <> 'true' THEN
+      INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+      VALUES(p_provider,p_reference,tx.id,'business_order_inventory_not_reserved') ON CONFLICT DO NOTHING;
+      UPDATE public.escrow_transactions SET status = 'reconciling', updated_at = now() WHERE id = tx.id;
+      RETURN 'review';
+    END IF;
+    UPDATE public.business_orders
+       SET status = 'paid', updated_at = now()
+     WHERE id = tx.item_id::uuid
+       AND escrow_transaction_id = tx.id
+       AND status = 'pending';
+    IF NOT FOUND THEN
+      INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+      VALUES(p_provider,p_reference,tx.id,'business_order_state_mismatch') ON CONFLICT DO NOTHING;
+      UPDATE public.escrow_transactions SET status = 'reconciling', updated_at = now() WHERE id = tx.id;
+      RETURN 'review';
+    END IF;
+  ELSIF tx.item_type = 'catalog_item' AND coalesce(tx.metadata->>'inventory_reserved','false') <> 'true' THEN
+    IF NOT public.reserve_catalog_stock(tx.item_id::uuid,1) THEN
+      INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+      VALUES(p_provider,p_reference,tx.id,'paid_without_stock') ON CONFLICT DO NOTHING;
+      UPDATE public.escrow_transactions SET status = 'reconciling',updated_at = now() WHERE id = tx.id;
+      RETURN 'review';
+    END IF;
+    tx.metadata := coalesce(tx.metadata,'{}'::jsonb) || '{"inventory_reserved":true}'::jsonb;
+  END IF;
+
+  UPDATE public.escrow_transactions SET status = 'paid', payment_provider = p_provider,
+    payment_reference = p_reference, paid_at = now(), updated_at = now(), metadata = tx.metadata
+   WHERE id = tx.id;
+
+  IF coalesce(tx.item_type,'post') = 'post' THEN
+    UPDATE public.posts SET is_sold = true,sold_to_user_id = tx.buyer_id,sold_at = now(),transaction_id = tx.id,updated_at = now()
+     WHERE id::text = tx.item_id AND (is_sold = false OR transaction_id = tx.id);
+    IF NOT FOUND THEN RAISE EXCEPTION 'Listing changed before payment'; END IF;
+  END IF;
+  RETURN 'applied';
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.abandon_checkout_reservation(p_transaction_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  tx public.escrow_transactions%ROWTYPE;
+  line record;
+BEGIN
+  SELECT * INTO tx FROM public.escrow_transactions WHERE id = p_transaction_id FOR UPDATE;
+  IF NOT FOUND OR tx.status NOT IN ('pending','creating_escrow') OR tx.payluk_escrow_id IS NOT NULL THEN RETURN; END IF;
+
+  IF tx.item_type = 'catalog_item' AND tx.metadata->>'inventory_reserved' = 'true' THEN
+    PERFORM public.release_catalog_stock(tx.item_id::uuid,1);
+  ELSIF tx.item_type = 'business_order' AND tx.metadata->>'inventory_reserved' = 'true' THEN
+    FOR line IN
+      SELECT catalog_item_id, quantity
+        FROM public.business_order_items
+       WHERE order_id = tx.item_id::uuid AND catalog_item_id IS NOT NULL
+    LOOP
+      PERFORM public.release_catalog_stock(line.catalog_item_id, line.quantity);
+    END LOOP;
+    UPDATE public.business_orders SET status = 'cancelled', updated_at = now()
+     WHERE id = tx.item_id::uuid AND status = 'pending';
+  END IF;
+
+  UPDATE public.escrow_transactions
+     SET status = 'cancelled',
+         metadata = coalesce(metadata,'{}'::jsonb) || '{"inventory_reserved":false}'::jsonb,
+         updated_at = now()
+   WHERE id = tx.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.expire_checkout_reservation(
+  p_transaction_id uuid,
+  p_expected_escrow_id text,
+  p_expected_token text,
+  p_provider_invalidated boolean DEFAULT false
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  tx public.escrow_transactions%ROWTYPE;
+  lifetime interval;
+  line record;
+BEGIN
+  SELECT * INTO tx FROM public.escrow_transactions WHERE id = p_transaction_id FOR UPDATE;
+  IF NOT FOUND OR tx.item_type NOT IN ('post','catalog_item','business_order')
+     OR tx.status NOT IN ('pending','creating_escrow','reconciling')
+     OR tx.payluk_escrow_id IS DISTINCT FROM p_expected_escrow_id
+     OR tx.payluk_tx_ref IS DISTINCT FROM p_expected_token THEN
+    RETURN false;
+  END IF;
+
+  IF tx.payluk_escrow_id IS NOT NULL OR tx.payluk_tx_ref IS NOT NULL THEN
+    IF tx.payluk_escrow_id IS NULL OR tx.payluk_tx_ref IS NULL
+       OR p_provider_invalidated IS DISTINCT FROM true THEN RETURN false; END IF;
+    lifetime := interval '2 hours';
+  ELSE
+    IF tx.status <> 'pending' THEN RETURN false; END IF;
+    lifetime := interval '10 minutes';
+  END IF;
+  IF tx.created_at > now() - lifetime THEN RETURN false; END IF;
+
+  IF tx.metadata->>'inventory_reserved' = 'true' THEN
+    IF tx.item_type = 'catalog_item' THEN
+      PERFORM public.release_catalog_stock(tx.item_id::uuid,1);
+    ELSIF tx.item_type = 'business_order' THEN
+      FOR line IN
+        SELECT catalog_item_id, quantity
+          FROM public.business_order_items
+         WHERE order_id = tx.item_id::uuid AND catalog_item_id IS NOT NULL
+      LOOP
+        PERFORM public.release_catalog_stock(line.catalog_item_id, line.quantity);
+      END LOOP;
+      UPDATE public.business_orders SET status = 'cancelled', updated_at = now()
+       WHERE id = tx.item_id::uuid AND status = 'pending';
+    END IF;
+  END IF;
+
+  UPDATE public.escrow_transactions
+     SET status = 'cancelled',
+         metadata = coalesce(metadata,'{}'::jsonb)
+           || jsonb_build_object('inventory_reserved',false,'expired_at',now()),
+         updated_at = now()
+   WHERE id = tx.id;
+  RETURN true;
+END;
+$function$;
+
+COMMIT;
+NOTIFY pgrst, 'reload schema';
