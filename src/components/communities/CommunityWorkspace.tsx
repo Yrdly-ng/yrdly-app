@@ -770,7 +770,9 @@ export function CommunityWorkspace({
                 ))}
                 {!posts.length && (
                   <p className="py-8 text-center text-muted-foreground">
-                    No posts yet. Share something with your community.
+                    {community.type === "interest"
+                      ? "This group is just getting started. Introduce yourself, share an idea or ask a question to get the conversation going."
+                      : "No posts yet. Share a useful local update, ask a question or recommend something nearby."}
                   </p>
                 )}
                 {hasMore &&
