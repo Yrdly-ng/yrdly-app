@@ -208,7 +208,7 @@ test('recipient contact audit is private to service-role operations',async()=>{
 
 test('RLS only exposes local challenges to accounts in their saved home area',async()=>{
  const db=await fixture();const localUser=id(91);const outsider=id(92);const localChallenge=id(93);const nationalChallenge=id(94);
- await db.query("INSERT INTO users(id,name,home_state,home_lga,home_ward) VALUES ($1,'Lagos resident','Lagos','Ikeja','Ward 1'),($2,'Ogun resident','Ogun','Abeokuta','Ward 2')",[localUser,outsider]);
+ await db.query("INSERT INTO users(id,home_state,home_lga,home_ward) VALUES ($1,'Lagos','Ikeja','Ward 1'),($2,'Ogun','Abeokuta','Ward 2')",[localUser,outsider]);
  await db.query("INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,starts_at,ends_at,status) VALUES ($1,'Lagos LGA challenge','Share a useful local story','general','discussion','lga','Lagos','Ikeja',now()-interval '1 hour',now()+interval '1 hour','active'),($2,'National challenge','Share a story from anywhere in Nigeria','general','discussion','national',null,null,now()-interval '1 hour',now()+interval '1 hour','active')",[localChallenge,nationalChallenge]);
  await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[outsider]);
  await db.query('SET ROLE authenticated');
