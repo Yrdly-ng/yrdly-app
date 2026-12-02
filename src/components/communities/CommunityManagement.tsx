@@ -501,10 +501,9 @@ export function CommunityManager({
                                     true,
                                   )}
                                   {role === "staff" &&
-                                    !community.owner_id &&
                                     community.type === "interest" &&
                                     button(
-                                      "Assign owner",
+                                      community.owner_id ? "Recover ownership" : "Assign owner",
                                       () =>
                                         void run("staff_recover", {
                                           userId: row.user_id,
