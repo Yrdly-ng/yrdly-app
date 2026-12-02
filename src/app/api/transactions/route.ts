@@ -63,6 +63,26 @@ export async function GET(request: NextRequest) {
         : Promise.resolve({ data: [] }),
     ]);
 
+    const businessOrderIds = transactions.filter((tx) => tx.item_type === 'business_order').map((tx) => tx.item_id);
+    const [{ data: businessOrders }, { data: businessOrderLines }] = businessOrderIds.length > 0
+      ? await Promise.all([
+          supabaseAdmin.from('business_orders').select('id,business_id').in('id', businessOrderIds),
+          supabaseAdmin.from('business_order_items').select('id,order_id,product_title,product_image,quantity,unit_price,line_total').in('order_id', businessOrderIds).order('created_at', { ascending: true }),
+        ])
+      : [{ data: [] }, { data: [] }];
+    const businessIds = Array.from(new Set((businessOrders || []).map((order) => order.business_id)));
+    const { data: businesses } = businessIds.length > 0
+      ? await supabaseAdmin.from('businesses').select('id,name').in('id', businessIds)
+      : { data: [] };
+    const businessNameMap = new Map((businesses || []).map((business) => [business.id, business.name]));
+    const businessOrderMap = new Map((businessOrders || []).map((order) => [order.id, order]));
+    const businessLinesMap = new Map<string, any[]>();
+    (businessOrderLines || []).forEach((line) => {
+      const lines = businessLinesMap.get(line.order_id) || [];
+      lines.push(line);
+      businessLinesMap.set(line.order_id, lines);
+    });
+
     // Create lookup maps
     const userMap = new Map(users?.map(u => [u.id, u]) || []);
     const itemMap = new Map<string, any>();
@@ -96,6 +116,19 @@ export async function GET(request: NextRequest) {
         image_urls: imgs,
         images: imgs,
         price: c.price,
+      });
+    });
+
+    businessOrderIds.forEach((orderId) => {
+      const order = businessOrderMap.get(orderId);
+      const lines = businessLinesMap.get(orderId) || [];
+      itemMap.set(orderId, {
+        id: orderId,
+        title: order?.business_id ? `Order from ${businessNameMap.get(order.business_id) || 'business'}` : 'Business order',
+        image_urls: lines.map((line) => line.product_image).filter(Boolean),
+        images: lines.map((line) => line.product_image).filter(Boolean),
+        price: transactions.find((tx) => tx.item_id === orderId)?.amount || 0,
+        order_items: lines,
       });
     });
 
