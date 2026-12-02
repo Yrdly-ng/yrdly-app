@@ -148,6 +148,8 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(rewardOperationsMigration,/cash_transfer_confirmed_by = NEW\.delivery_updated_by/);
  assert.match(rewardOperationsMigration,/daily_challenge_reward_audit/);
  assert.match(rewardOperationsMigration,/daily_challenge_reward_monthly_budgets/);
+ assert.match(rewardOperationsMigration,/daily_challenge_winners_delivery_reference_unique/);
+ assert.match(adminApi,/transaction reference has already been used/);
  assert.match(rewardOperationsMigration,/approve_daily_challenge_reward/);
  assert.match(rewardOperationsMigration,/guard_approved_daily_challenge_reward_immutability/);
  assert.match(adminApi,/An approved or committed reward cannot be edited/);
