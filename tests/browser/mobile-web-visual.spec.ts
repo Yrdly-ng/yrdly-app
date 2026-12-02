@@ -87,7 +87,7 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
       if (label === "Groups") {
         const groupDirectory = page.getByRole("region", { name: "groups directory" });
         await groupDirectory.getByRole("navigation", { name: "Community directory" }).getByRole("button", { name: "Explore", exact: true }).click();
-        await expect(groupDirectory.getByRole("heading", { name: "Find groups" })).toBeVisible({ timeout: 30000 });
+        await expect(groupDirectory.getByRole("heading", { name: "Groups" })).toBeVisible({ timeout: 30000 });
       }
     }
     await sections.getByRole("button", { name: "People", exact: true }).click();
