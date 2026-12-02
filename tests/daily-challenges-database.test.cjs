@@ -158,7 +158,7 @@ test('winner draw uses all eligible entries beyond the API row cap and commits o
  assert.equal(new Set(payload.winners.map(w=>w.user_id)).size,2);
  const states=await db.query('SELECT c.status AS challenge_status,r.status AS reward_status FROM daily_challenges c JOIN daily_challenge_rewards r ON r.challenge_id=c.id WHERE c.id=$1',[challenge]);
  assert.deepEqual(states.rows,[{challenge_status:'closed',reward_status:'locked'}]);
- await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered' WHERE challenge_id=$1",[challenge]);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',delivery_reference='QA-REF' WHERE challenge_id=$1",[challenge]);
  const reconciled=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
  assert.equal(reconciled.rows[0].status,'fulfilled');
  const contactPerms=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_contact_access_logs','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_contact_access_logs','select') AS authenticated_read,has_table_privilege('service_role','public.daily_challenge_reward_contact_access_logs','insert') AS service_insert");
