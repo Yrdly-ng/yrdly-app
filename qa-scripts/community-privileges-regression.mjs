@@ -7,7 +7,7 @@ import { readQaEnv, readOutput, createAdminClient, QA_PREFIX } from './qa-common
 
 const { env, projectRef } = await readQaEnv();
 const seed = await readOutput(), admin = createAdminClient(env);
-const communityId = randomUUID(), invitationId = randomUUID(), requestId = randomUUID();
+const communityId = randomUUID(), requestId = randomUUID();
 const results = [], actors = {};
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anonymous = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
@@ -125,7 +125,7 @@ try {
   }
   for (const client of Object.values(actors)) await client.auth.signOut({ scope: 'local' }).catch(() => {});
   await mkdir('.qa-artifacts', { recursive: true });
-  await writeFile('.qa-artifacts/community-privileges-regression.json', JSON.stringify({ projectRef, checkedAt: new Date().toISOString(), fixtures: { communityId, invitationId, requestId }, results }, null, 2), { mode: 0o600 });
+  await writeFile('.qa-artifacts/community-privileges-regression.json', JSON.stringify({ projectRef, checkedAt: new Date().toISOString(), fixtures: { communityId, requestId }, results }, null, 2), { mode: 0o600 });
 }
 const failed = results.filter(result => !result.passed);
 console.log(`Community privileges: ${results.length - failed.length}/${results.length} passed`);
