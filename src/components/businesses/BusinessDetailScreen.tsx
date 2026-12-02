@@ -915,6 +915,7 @@ export function BusinessDetailScreen({
                     <div>
                       <p className="font-semibold flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> {businessCart.count} item{businessCart.count === 1 ? "" : "s"} in your cart</p>
                       <p className="text-sm text-muted-foreground">₦{businessCart.subtotal.toLocaleString()} · this business only</p>
+                      <p className="text-xs text-muted-foreground">In-person handover; delivery is arranged separately.</p>
                     </div>
                     <Button onClick={() => void handleBusinessCartCheckout()} disabled={businessCart.checkingOut || !businessCart.cartId}>
                       {businessCart.checkingOut ? "Starting..." : "Checkout"}
