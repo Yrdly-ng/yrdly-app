@@ -60,27 +60,17 @@ export async function POST(request: NextRequest) {
 
   if (!UUID.test(body.id ?? '')) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
   if (body.action === 'publish') {
-    const { data: challenge, error: lookupError } = await supabaseAdmin.from('daily_challenges')
-      .select('id,starts_at,ends_at,status').eq('id', body.id).single();
-    if (lookupError || !challenge) return NextResponse.json({ error: 'Challenge not found' }, { status: 404 });
-    if (!['draft','scheduled'].includes(challenge.status) || Date.parse(challenge.ends_at) <= Date.now())
-      return NextResponse.json({ error: 'Only a future challenge can be published' }, { status: 409 });
-    const now = Date.now();
-    const nextStatus = Date.parse(challenge.starts_at) <= now ? 'active' : 'scheduled';
-    const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards').select('id,status')
-      .eq('challenge_id', body.id).maybeSingle();
-    if (reward && reward.status !== 'approved')
-      return NextResponse.json({ error: 'Approve the YRDLY-funded reward before publishing this giveaway' }, { status: 409 });
-    const { data, error } = await supabaseAdmin.from('daily_challenges').update({
-      status: nextStatus, approved_by: auth.user.id, approved_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-    }).eq('id', body.id).in('status',['draft','scheduled']).select('id,status').single();
-    if (error || !data) return NextResponse.json({ error: 'Could not publish challenge' }, { status: 503 });
-    if (reward) {
-      const { error: lockError } = await supabaseAdmin.from('daily_challenge_rewards')
-        .update({ status: 'locked' }).eq('id', reward.id).eq('status', 'approved');
-      if (lockError) console.error('Challenge published; reward budget lock needs reconciliation', { challengeId: body.id, code: lockError.code });
+    const { data, error } = await supabaseAdmin.rpc('publish_daily_challenge', {
+      p_challenge_id: body.id,
+      p_admin_id: auth.user.id,
+    });
+    if (error) {
+      const status = error.code === '42501' ? 403 : error.code === '23514' ? 409 : 503;
+      return NextResponse.json({ error: status === 503 ? 'Could not publish challenge' : error.message }, { status });
     }
-    return NextResponse.json({ challenge: data });
+    const published = Array.isArray(data) ? data[0] : data;
+    if (!published) return NextResponse.json({ error: 'Challenge could not be published' }, { status: 503 });
+    return NextResponse.json({ challenge: { id: published.challenge_id, status: published.status }, reward_status: published.reward_status });
   }
   if (body.action === 'pause' || body.action === 'close') {
     const status = body.action === 'pause' ? 'paused' : 'closed';
