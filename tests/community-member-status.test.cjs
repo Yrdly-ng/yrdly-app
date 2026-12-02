@@ -18,6 +18,7 @@ test('web community member queries default to active memberships and expose bann
   assert.match(management, /\["members", "banned"\]\.includes\(tab\)/);
   assert.match(service, /sort\?: "popular" \| "active" \| "newest"/);
   assert.match(service, /last_activity_at/);
+  assert.match(service, /community:communities\(id,name,description,avatar_url,type\)/);
   assert.match(service, /if \(opts\.type\) \{\s*q = q\.eq\("type", opts\.type\);/s);
   assert.match(directory, /value === "active"/);
   assert.match(hub, /CommunityDirectory embedded communityType="interest"/);
