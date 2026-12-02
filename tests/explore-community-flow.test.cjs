@@ -60,6 +60,7 @@ test("ownership successor trigger rejects suspended, banned and deletion-request
   for (const expected of [
     "private.guard_community_owner_successor",
     "BEFORE UPDATE OF owner_id, type",
+    "Interest communities must retain an active owner",
     "m.status = 'active'",
     "coalesce(u.status, 'active') = 'active'",
     "NOT coalesce(u.is_suspended, false)",
