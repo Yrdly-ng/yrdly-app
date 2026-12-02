@@ -377,8 +377,8 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  const db=await fixture();const admin=id(131),challengeOne=id(132),challengeTwo=id(133),rewardOne=id(134),rewardTwo=id(135);
  await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'Monthly cap one','Share a local story for a cash reward','general','discussion','national',now()+interval '2 days',now()+interval '3 days','draft'),
-        ($2,'Monthly cap two','Share another local story for a cash reward','general','discussion','national',now()+interval '3 days',now()+interval '4 days','draft')`,[challengeOne,challengeTwo]);
+ VALUES ($1,'Monthly cap one','Share a local story for a cash reward','general','discussion','national',(date_trunc('month',now() AT TIME ZONE 'Africa/Lagos')+interval '2 days') AT TIME ZONE 'Africa/Lagos',(date_trunc('month',now() AT TIME ZONE 'Africa/Lagos')+interval '3 days') AT TIME ZONE 'Africa/Lagos','draft'),
+        ($2,'Monthly cap two','Share another local story for a cash reward','general','discussion','national',(date_trunc('month',now() AT TIME ZONE 'Africa/Lagos')+interval '3 days') AT TIME ZONE 'Africa/Lagos',(date_trunc('month',now() AT TIME ZONE 'Africa/Lagos')+interval '4 days') AT TIME ZONE 'Africa/Lagos','draft')`,[challengeOne,challengeTwo]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','cash',NULL,10000,1,15000,'One winner receives a cash reward','draft'),
         ($3,$4,'yrdly','cash',NULL,10000,1,10000,'One winner receives a cash reward','draft')`,[rewardOne,challengeOne,rewardTwo,challengeTwo]);
