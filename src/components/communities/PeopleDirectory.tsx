@@ -103,7 +103,7 @@ export function PeopleDirectory() {
   useEffect(() => {
     const searchTerm = query
       .trim()
-      .replace(/[^\p{L}\p{N}\\s'-]/gu, " ")
+      .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (searchTerm.length < 2 || !user?.id) {
