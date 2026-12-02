@@ -42,6 +42,8 @@ jobs:
       - name: Validate ban visibility enforcement
         run: node --test tests/account-ban-visibility-enforcement.test.cjs
       - run: pnpm lint
+      - name: Validate Daily Challenges reward operations and PostgreSQL migrations
+        run: node --test tests/daily-challenges.test.cjs tests/daily-challenges-database.test.cjs
       - run: pnpm test:parity
       - run: pnpm test:payments
       - run: pnpm test:business
