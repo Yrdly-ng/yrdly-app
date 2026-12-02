@@ -34,6 +34,8 @@ async function loginQaBuyer(page: import("@playwright/test").Page) {
     .fill(env.QA_BUYER_PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page, "Seeded QA buyer must reach home, not onboarding").toHaveURL(/\/home(?:[?#].*)?$/, { timeout: 30000 });
+  await expect(page.getByRole("button", { name: "Open profile", exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
 }
 
 async function waitForLoadedContent(
