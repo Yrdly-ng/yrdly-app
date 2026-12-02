@@ -13,4 +13,7 @@ test('web community member queries default to active memberships and expose bann
   assert.match(management, /tab === "banned".*CommunityService\.members\(community\.id, query, 0, "banned"\)/s);
   assert.match(management, /title: "Banned members"/);
   assert.match(management, /\["members", "banned"\]\.includes\(tab\)/);
+  assert.match(service, /sort\?: "popular" \| "newest"/);
+  assert.match(management, /discoverSort/);
+  assert.match(management, /Newest/);
 });
