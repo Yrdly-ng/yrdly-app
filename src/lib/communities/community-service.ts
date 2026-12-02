@@ -169,18 +169,17 @@ export class CommunityService {
       .neq("privacy", "invite");
 
     if (opts.query?.trim()) {
-      // Searching across all communities nationwide
+      // Searching across all communities nationwide, constrained by type when supplied
       q = q.ilike("name", `%${opts.query.trim()}%`);
-    } else {
+    }
+    if (opts.type) {
+      q = q.eq("type", opts.type);
+    } else if (!opts.query?.trim() && opts.state) {
       // Default view: filter by nearby state OR interest groups
-      if (opts.type) {
-        q = q.eq("type", opts.type);
-      } else if (opts.state) {
-        q = q.or(`state.eq."${opts.state}",type.eq.interest`);
-      }
-      if (opts.lga && !opts.query) {
-        q = q.eq("lga", opts.lga);
-      }
+      q = q.or(`state.eq."${opts.state}",type.eq.interest`);
+    }
+    if (opts.lga && !opts.query?.trim()) {
+      q = q.eq("lga", opts.lga);
     }
 
     const ordered = opts.sort === "newest"
