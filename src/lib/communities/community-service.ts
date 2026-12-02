@@ -729,13 +729,14 @@ export class CommunityService {
     if (result.error) throw result.error;
     return result.data || [];
   }
-  static async members(id: string, query = "", page = 0) {
+  static async members(id: string, query = "", page = 0, status: "active" | "banned" = "active") {
     const result = await supabase
       .from("community_memberships")
       .select(
         "*,user:public_profiles!community_memberships_user_id_fkey!inner(id,name,avatar_url,phone_verified)",
       )
       .eq("community_id", id)
+      .eq("status", status)
       .ilike("user.name", `%${query}%`)
       .order("joined_at")
       .range(page * 50, page * 50 + 49);
