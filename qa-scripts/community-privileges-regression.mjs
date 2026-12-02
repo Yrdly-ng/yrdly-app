@@ -52,9 +52,10 @@ try {
     assert.equal(ok(await role(actors.buyer, seed.users.buyer)), true);
     assert.equal(ok(await role(actors.buyer, seed.users.seller)), false);
   });
-  await check('member and moderator membership reads preserve RLS without recursion', async () => {
-    assert.equal(ok(await actors.seller.from('community_memberships').select('id').eq('community_id', communityId)).length, 1);
+  await check('active members can read the private roster while pending users cannot', async () => {
+    assert.equal(ok(await actors.seller.from('community_memberships').select('id').eq('community_id', communityId)).length, 2);
     assert.equal(ok(await actors.buyer.from('community_memberships').select('id').eq('community_id', communityId)).length, 2);
+    assert.equal(ok(await actors.organizer.from('community_memberships').select('id').eq('community_id', communityId)).length, 0);
   });
   await check('ordinary member cannot approve a pending community request', async () => {
     assert.ok((await actors.seller.rpc('approve_community_join_request', { p_community_id: communityId, p_user_id: seed.users.organizer })).error);
