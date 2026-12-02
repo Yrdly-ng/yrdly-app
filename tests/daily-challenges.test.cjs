@@ -60,6 +60,11 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(reconcileMigration,/outstanding_winners = 0/);
  assert.match(adminApi,/get_recipient_contact/);
  assert.match(adminApi,/daily_challenge_reward_contact_access_logs/);
+ const adminGet=adminApi.slice(adminApi.indexOf('export async function GET'),adminApi.indexOf('export async function POST'));
+ assert.doesNotMatch(adminGet,/phone/);
+ const revealBlock=adminApi.slice(adminApi.indexOf("if (body.action === 'get_recipient_contact')"),adminApi.indexOf("if (body.action === 'reconcile_reward')"));
+ assert.ok(revealBlock.indexOf('daily_challenge_reward_contact_access_logs') < revealBlock.indexOf('return NextResponse.json({ recipient:'));
+ assert.match(adminApi,/current\.delivery_status==='delivered' && current\.delivery_status!=='verified'/);
  assert.match(contactAccessMigration,/ENABLE ROW LEVEL SECURITY/);
  assert.match(contactAccessMigration,/REVOKE ALL ON public\.daily_challenge_reward_contact_access_logs/);
 });
