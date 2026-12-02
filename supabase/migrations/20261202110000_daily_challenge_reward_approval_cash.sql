@@ -366,11 +366,15 @@ BEGIN
       notification_message := 'We could not approve this reward. Please contact YRDLY support if you need help.';
     END IF;
     IF notification_title IS NOT NULL THEN
-      INSERT INTO public.notifications(user_id,type,title,message,related_id,related_type,data)
-      VALUES (NEW.user_id,'daily_challenge_reward',notification_title,notification_message,
-        NEW.challenge_id,'daily_challenge',jsonb_build_object('challengeId',NEW.challenge_id,
-        'winnerId',NEW.id,'rewardType',configured_reward_type,'status',notification_status,
-        'url','/challenges/'||NEW.challenge_id::text));
+      BEGIN
+        INSERT INTO public.notifications(user_id,type,title,message,related_id,related_type,data)
+        VALUES (NEW.user_id,'daily_challenge_reward',notification_title,notification_message,
+          NEW.challenge_id,'daily_challenge',jsonb_build_object('challengeId',NEW.challenge_id,
+          'winnerId',NEW.id,'rewardType',configured_reward_type,'status',notification_status,
+          'url','/challenges/'||NEW.challenge_id::text));
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING 'Daily Challenge approval notification could not be recorded for winner %: %',NEW.id,SQLERRM;
+      END;
     END IF;
   END IF;
   notification_title := NULL;
@@ -384,11 +388,15 @@ BEGIN
       notification_message := 'We are reviewing a problem with delivering your reward. Our team will follow up.';
     END IF;
     IF notification_title IS NOT NULL THEN
-      INSERT INTO public.notifications(user_id,type,title,message,related_id,related_type,data)
-      VALUES (NEW.user_id,'daily_challenge_reward',notification_title,notification_message,
-        NEW.challenge_id,'daily_challenge',jsonb_build_object('challengeId',NEW.challenge_id,
-        'winnerId',NEW.id,'rewardType',configured_reward_type,'status',NEW.delivery_status,
-        'url','/challenges/'||NEW.challenge_id::text));
+      BEGIN
+        INSERT INTO public.notifications(user_id,type,title,message,related_id,related_type,data)
+        VALUES (NEW.user_id,'daily_challenge_reward',notification_title,notification_message,
+          NEW.challenge_id,'daily_challenge',jsonb_build_object('challengeId',NEW.challenge_id,
+          'winnerId',NEW.id,'rewardType',configured_reward_type,'status',NEW.delivery_status,
+          'url','/challenges/'||NEW.challenge_id::text));
+      EXCEPTION WHEN OTHERS THEN
+        RAISE WARNING 'Daily Challenge fulfilment notification could not be recorded for winner %: %',NEW.id,SQLERRM;
+      END;
     END IF;
   END IF;
   RETURN NEW;
