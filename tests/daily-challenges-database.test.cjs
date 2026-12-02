@@ -226,3 +226,30 @@ test('RLS only exposes local challenges to accounts in their saved home area',as
  await db.query('RESET ROLE');
  await db.close();
 });
+
+test('database RLS restricts local challenge reads to saved home area',async()=>{
+ const db=await fixture();const local=id(81),sameState=id(82),foreign=id(83);
+ await db.query(`INSERT INTO users(id,home_state,home_lga,home_ward) VALUES
+ ($1,'Lagos','Ikeja','Ward 1'),($2,'Lagos','Surulere','Ward 9'),($3,'Ogun','Abeokuta','Ward 2')`,[local,sameState,foreign]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,ward,starts_at,ends_at,status) VALUES
+ ($1,'National QA','A national challenge for everyone','general','discussion','national',NULL,NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active'),
+ ($2,'Lagos QA','A state challenge','general','discussion','state','Lagos',NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active'),
+ ($3,'Ikeja QA','An LGA challenge','general','discussion','lga','Lagos','Ikeja',NULL,now()-interval '1 hour',now()+interval '1 hour','active'),
+ ($4,'Ward 1 QA','A ward challenge','general','discussion','ward','Lagos','Ikeja','Ward 1',now()-interval '1 hour',now()+interval '1 hour','active')`,[id(84),id(85),id(86),id(87)]);
+ await db.exec('SET ROLE authenticated');
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[local]);
+ const localRows=await db.query('SELECT title FROM daily_challenges ORDER BY title');
+ assert.deepEqual(localRows.rows.map(row=>row.title),['Ikeja QA','Lagos QA','National QA','Ward 1 QA']);
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[sameState]);
+ const sameStateRows=await db.query('SELECT title FROM daily_challenges ORDER BY title');
+ assert.deepEqual(sameStateRows.rows.map(row=>row.title),['Lagos QA','National QA']);
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[foreign]);
+ const foreignRows=await db.query('SELECT title FROM daily_challenges ORDER BY title');
+ assert.deepEqual(foreignRows.rows.map(row=>row.title),['National QA']);
+ await db.exec('RESET ROLE');
+ await db.exec('SET ROLE anon');
+ await db.query("SELECT set_config('request.jwt.claim.sub','',false)");
+ const anonymousRows=await db.query('SELECT title FROM daily_challenges ORDER BY title');
+ assert.deepEqual(anonymousRows.rows.map(row=>row.title),['National QA']);
+ await db.close();
+});
