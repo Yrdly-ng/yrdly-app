@@ -415,10 +415,9 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  const second=await db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeTwo,admin]);
  assert.equal(second.rows[0].status,'approved');
  assert.equal(Number(second.rows[0].committed_budget_kobo),25000);
- const allBudgetPeriods=await db.query('SELECT * FROM public.get_daily_challenge_monthly_reward_budgets()');
- const currentBudgetPeriod=allBudgetPeriods.rows.find(row=>new Date(row.period_start).toISOString().slice(0,10)===String(month).slice(0,10));
- assert.ok(currentBudgetPeriod,'current month budget row should be returned');
- assert.equal(Number(currentBudgetPeriod.committed_budget_kobo),25000);
+ const allBudgetPeriods=await db.query('SELECT * FROM public.get_daily_challenge_monthly_reward_budgets() WHERE period_start=$1',[month]);
+ assert.equal(allBudgetPeriods.rows.length,1,'current month budget row should be returned');
+ assert.equal(Number(allBudgetPeriods.rows[0].committed_budget_kobo),25000);
  const budgetAudit=await db.query('SELECT previous_budget_kobo,new_budget_kobo FROM daily_challenge_reward_budget_audit WHERE period_start=$1 ORDER BY new_budget_kobo',[month]);
  assert.equal(budgetAudit.rows.length,2);
  assert.equal(Number(budgetAudit.rows[0].new_budget_kobo),20000);
@@ -437,13 +436,14 @@ test('manual airtime and data fulfilment require approval, channel and provider 
  await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
  await db.query("INSERT INTO users(id,phone_verified,status) VALUES ($1,true,'active')",[user]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA airtime delivery','Test manual airtime fulfilment for a challenge','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed'),
-        ($2,'QA data reward','Test data fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed')`,[airChallenge,dataChallenge]);
+ VALUES ($1,'QA airtime delivery','Test manual airtime fulfilment for a challenge','general','discussion','national',now()-interval '2 days',now()+interval '1 day','active'),
+        ($2,'QA data reward','Test data fulfilment','general','discussion','national',now()-interval '2 days',now()+interval '1 day','active')`,[airChallenge,dataChallenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','airtime','MTN',NULL,10000,1,10000,'Manual airtime fulfilment QA','locked'),
         ($3,$4,'yrdly','data','Airtel',1024,15000,1,15000,'Manual data fulfilment QA','locked')`,[airReward,airChallenge,dataReward,dataChallenge]);
  await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
- VALUES ($1,$3,'QA User','Airtime entry','Giveaway',$2),($4,$3,'QA User','Data entry','Giveaway',$5)`,[airPost,airChallenge,user,dataPost,dataChallenge]);
+ VALUES ($1,$3,'QA User','Airtime entry','General',$2),($4,$3,'QA User','Data entry','General',$5)`,[airPost,airChallenge,user,dataPost,dataChallenge]);
+ await db.query("UPDATE daily_challenges SET ends_at=now()-interval '1 second',status='closed' WHERE id IN ($1,$2)",[airChallenge,dataChallenge]);
  await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch,selected_by)
  VALUES ($1,$2,$3,$4,'random_draw',1,$5,$6),($7,$8,$3,$9,'random_draw',1,$5,$6)`,
  [airChallenge,airReward,user,airPost,batch,admin,dataChallenge,dataReward,dataPost]);
