@@ -101,7 +101,7 @@ test('database winner draw atomically selects only verified good-standing entrie
  ($4,false,false,'active',false,false),($5,false,true,'active',true,false),($6,false,true,'active',false,true)`,
  [admin,one,two,unverified,suspended,banned]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA winner draw','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()-interval '1 hour','active')`,[challenge]);
+ VALUES ($1,'QA winner draw','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()+interval '1 hour','active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,'yrdly','airtime','any',10000,2,20000,'Two eligible verified users can receive airtime','approved')`,[challenge]);
  await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,created_at)
@@ -111,10 +111,12 @@ test('database winner draw atomically selects only verified good-standing entrie
  ($4,'Suspended','entry four','General','public','approved',$6,now()-interval '2 hours'),
  ($5,'Banned','entry five','General','public','approved',$6,now()-interval '2 hours')`,
  [one,two,unverified,suspended,banned,challenge]);
+ await db.query("UPDATE daily_challenges SET ends_at=now()-interval '1 second' WHERE id=$1",[challenge]);
  const result=await db.query('SELECT public.draw_daily_challenge_winners($1,$2) AS result',[challenge,admin]);
  assert.equal(result.rows[0].result.eligible_entry_count,2);
  assert.equal(result.rows[0].result.winners.length,2);
  assert.deepEqual(new Set(result.rows[0].result.winners.map(w=>w.user_id)),new Set([one,two]));
+ await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/Winners have already been selected/);
  const statuses=await db.query('SELECT status FROM daily_challenges WHERE id=$1',[challenge]);
  assert.equal(statuses.rows[0].status,'closed');
  const reward=await db.query('SELECT status FROM daily_challenge_rewards WHERE challenge_id=$1',[challenge]);
@@ -128,11 +130,12 @@ test('database winner draw refuses to select when no eligible entries exist',asy
  await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
  await db.query('INSERT INTO users(id,phone_verified) VALUES ($1,false)',[unverified]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA no eligible entries','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()-interval '1 hour','active')`,[challenge]);
+ VALUES ($1,'QA no eligible entries','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()+interval '1 hour','active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,'yrdly','airtime','any',10000,1,10000,'One verified user can receive airtime','approved')`,[challenge]);
  await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,created_at)
  VALUES ($1,'Unverified','entry','General','public','approved',$2,now()-interval '2 hours')`,[unverified,challenge]);
+ await db.query("UPDATE daily_challenges SET ends_at=now()-interval '1 second' WHERE id=$1",[challenge]);
  await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/No entries meet the verified-account eligibility requirement/);
  const challengeState=await db.query('SELECT status FROM daily_challenges WHERE id=$1',[challenge]);
  const rewardState=await db.query('SELECT status FROM daily_challenge_rewards WHERE challenge_id=$1',[challenge]);
@@ -163,7 +166,7 @@ test('winner draw uses all eligible entries beyond the API row cap and commits o
  assert.equal(reconciled.rows[0].status,'fulfilled');
  const contactPerms=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_contact_access_logs','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_contact_access_logs','select') AS authenticated_read,has_table_privilege('service_role','public.daily_challenge_reward_contact_access_logs','insert') AS service_insert");
  assert.deepEqual(contactPerms.rows,[{anon_read:false,authenticated_read:false,service_insert:true}]);
- await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/Winners have already been selected/);
+ await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/An approved YRDLY-funded reward is required/);
  await db.close();
 });
 
@@ -171,7 +174,7 @@ test('reward fulfilment reconciliation is safe when winners complete at differen
  const db=await fixture();const admin=id(71),one=id(72),two=id(73),challenge=id(74),reward=id(75),postOne=id(76),postTwo=id(77);
  await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,false,true),($3,false,true)',[admin,one,two]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA fulfilment reconciliation','Share your neighbourhood story','general','discussion','national',now()-interval '1 day',now(),'active')`,[challenge]);
+ VALUES ($1,'QA fulfilment reconciliation','Share your neighbourhood story','general','discussion','national',now()-interval '1 day',now()+interval '1 hour','active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','airtime','any',10000,2,20000,'Two verified winners receive airtime','locked')`,[reward,challenge]);
  await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
