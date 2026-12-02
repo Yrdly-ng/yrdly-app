@@ -55,6 +55,15 @@ try {
     assert.equal(ok(await admin.from('community_memberships').select('role').eq('community_id', communityId).eq('user_id', seed.users.non_admin).single()).role, 'member');
     assert.equal(ok(await admin.from('communities').select('member_count').eq('id', communityId).single()).member_count, 4);
   });
+  await check('members cannot self-promote through legacy membership updates', async () => {
+    const update = await actors.seller.from('community_memberships').update({ role: 'admin' })
+      .eq('community_id', communityId).eq('user_id', seed.users.seller);
+    assert.ok(update.error, 'self-promotion must be rejected by the guarded community action');
+    const membership = ok(await admin.from('community_memberships').select('role,status')
+      .eq('community_id', communityId).eq('user_id', seed.users.seller).single());
+    assert.equal(membership.role, 'member');
+    assert.equal(membership.status, 'active');
+  });
   await check('legacy membership DELETE is routed through guarded leave', async () => {
     const leave = await actors.non_admin.from('community_memberships').delete()
       .eq('community_id', communityId).eq('user_id', seed.users.non_admin);
