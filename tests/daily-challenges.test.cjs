@@ -142,6 +142,7 @@ test('challenge post RLS preserves existing account visibility and friendship ru
 test('cash rewards require per-winner approval and independent transfer confirmation',()=>{
  const admin=fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8');
  const detail=fs.readFileSync('src/app/(app)/challenges/[id]/page.tsx','utf8');
+ const notificationRouting=fs.readFileSync('src/lib/notifications/notification-routing.ts','utf8');
  assert.match(rewardOperationsMigration,/reward_type IN \('airtime','data','cash'\)/);
  assert.match(rewardOperationsMigration,/approval_status IN \('pending','approved','rejected'\)/);
  assert.match(rewardOperationsMigration,/cash_transfer_confirmed_by = NEW\.delivery_updated_by/);
@@ -163,4 +164,6 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(admin,/Confirm cash transfer/);
  assert.match(detail,/cash prize/);
  assert.match(publicApi,/eq\('approval_status','approved'\)/);
+ assert.match(notificationRouting,/daily_challenge_reward/);
+ assert.match(notificationRouting,/daily_challenges/);
 });
