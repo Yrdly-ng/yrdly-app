@@ -149,6 +149,8 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(rewardOperationsMigration,/daily_challenge_reward_audit/);
  assert.match(rewardOperationsMigration,/daily_challenge_reward_monthly_budgets/);
  assert.match(rewardOperationsMigration,/approve_daily_challenge_reward/);
+ assert.match(rewardOperationsMigration,/guard_approved_daily_challenge_reward_immutability/);
+ assert.match(adminApi,/An approved or committed reward cannot be edited/);
  assert.match(rewardOperationsMigration,/set_daily_challenge_monthly_budget/);
  assert.match(adminApi,/set_daily_challenge_monthly_budget/);
  assert.match(adminApi,/get_daily_challenge_monthly_reward_budgets/);
