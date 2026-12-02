@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   if (!businessId) return NextResponse.json({ error: 'businessId is required' }, { status: 400 });
 
   const { data: cart, error: cartError } = await (supabaseAdmin as any)
-    .from('business_carts').select('id,business_id,buyer_id,updated_at')
+    .from('business_carts').select('id,business_id,buyer_id,updated_at,cart_version')
     .eq('buyer_id', user.id).eq('business_id', businessId).maybeSingle();
   if (cartError) return NextResponse.json({ error: 'Could not load cart' }, { status: 500 });
   if (!cart) return NextResponse.json({ cart: null, items: [] });
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
       );
       if (saveError) throw saveError;
     }
-    await (supabaseAdmin as any).from('business_carts').update({ updated_at: new Date().toISOString() }).eq('id', cart.id);
+    await (supabaseAdmin as any).from('business_carts').update({ updated_at: new Date().toISOString(), cart_version: crypto.randomUUID() }).eq('id', cart.id);
     return GET(new NextRequest(new URL(`/api/business-cart?businessId=${encodeURIComponent(businessId)}`, request.url), {
       headers: { authorization: request.headers.get('authorization') || '' },
     }));
