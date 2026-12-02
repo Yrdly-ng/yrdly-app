@@ -1,0 +1,96 @@
+# Daily Challenges — operations and giveaway architecture
+
+This is the V1 operating guide for YRDLY staff. Daily Challenges are separate from Daily Prompts, while participant entries reuse ordinary YRDLY posts, moderation, comments and likes.
+
+## 1. Who operates it
+
+- **Challenge editor/admin:** creates drafts, selects the audience and dates, writes the prompt and rules, and publishes or pauses a challenge.
+- **Reward approver/admin:** reviews the proposed YRDLY-funded reward, per-winner value, winner count, total budget and terms, then approves it before publication. V1 uses the existing admin role; it does not yet enforce two-person approval.
+- **Giveaway operator:** after the challenge closes, draws winners, verifies the recipient and network, sends the reward through the chosen provider portal, and records the provider reference or failure reason.
+- **Participants:** discover challenges, submit one public entry per challenge, engage with entries and see public winner announcements. Phone numbers and delivery references are never shown in public challenge responses.
+
+## 2. Create and publish a challenge
+
+1. Open **Admin → Daily Challenges**.
+2. Create a draft with a clear title, prompt, category, format, geographic scope, start/end time (Nigeria time), and participation rules.
+3. Choose national, state, LGA or ward scope. Local challenges are matched to the participant's saved home area; the server and database both validate this.
+4. Review the draft. Publish it when the dates, wording and eligibility rules are correct. Scheduled challenges become active at their start time; expired challenges close.
+5. Pause an active challenge if a moderation, safety or operational issue needs investigation. Resume it only while its end time is still in the future.
+
+A challenge without a giveaway can be published directly. A giveaway is optional.
+
+## 3. Configure a YRDLY-funded giveaway
+
+For an airtime/data giveaway, configure all of these before publication:
+
+- Reward type: airtime or data.
+- Nigerian network: MTN, Airtel, Glo, 9mobile or any network.
+- Reward value per winner. For data, also specify bundle size and the estimated naira cost per winner.
+- Number of winners.
+- Total YRDLY budget.
+- Plain-language terms and eligibility rules.
+
+The total budget must cover the estimated cost for every configured winner. This is checked in the API and by a database constraint. Reward values and budgets are stored in kobo to avoid naira/decimal rounding errors.
+
+The reward begins as a draft. An admin must approve it. Publishing the challenge then locks the approved reward budget and publishes the challenge in the same database transaction. If the reward is not approved or cannot be locked, publication fails; a live giveaway cannot be published with an unapproved budget.
+
+Only YRDLY-funded rewards are supported. There is no sponsor account, sponsor placement or third-party funding path.
+
+## 4. How entries become eligible
+
+- An entry is an ordinary public **General** post linked to a daily_challenge_id.
+- Existing content moderation applies. Only approved public entries are counted and displayed.
+- One submission per user per challenge is enforced by a unique database index.
+- Local challenge scope is validated against the account's saved home state/LGA/ward, not just location text supplied by the client.
+- Giveaway eligibility additionally requires a phone-verified account in active good standing (not suspended or banned), and an entry created during the challenge window.
+- Daily Prompts continue using their own daily_prompt_id and existing scheduler. They are not converted into challenges.
+
+## 5. Select winners
+
+After the end time, an admin selects **Draw winners** from the challenge management screen.
+
+The database performs the draw as one atomic transaction:
+1. Locks the challenge and reward rows to prevent simultaneous draws.
+2. Counts the complete eligible population directly in Postgres (not a paginated API sample).
+3. Refuses the draw if there are no eligible entries or winners have already been selected.
+4. Locks an approved reward if it has not already been locked.
+5. Randomly selects up to the configured winner count from eligible entries.
+6. Writes winner rows with the selection method, selecting admin, selection batch, eligible-entry count, selected timestamp, and linked submission.
+
+The database's unique constraints prevent duplicate winners for the same challenge. The selection is not AI-judged. V1 uses a database-side random draw; it does not promise that every eligible entry wins if there are fewer entries than configured winners.
+
+## 6. Fulfil rewards manually in V1
+
+There is deliberately no automatic telecom API or payment transfer in this release.
+
+For each selected winner:
+1. Contact/verify the winner using YRDLY's existing authorised account-support process and confirm the verified phone/network is suitable for the reward.
+2. Send the airtime or data using YRDLY's chosen telecom/provider portal or business account.
+3. Mark the winner **Verified** before sending, then **Delivered** after successful fulfilment, and record the provider transaction/reference.
+4. If delivery fails or is cancelled, record a reason. Do not silently replace a winner; any replacement is a separately reviewed manual operation.
+
+The admin workflow tracks pending, verified, delivered, failed and cancelled states. The reward is marked fulfilled only after all selected winners have a delivered status. Public screens show winner announcements and broad delivery status only; they do not expose recipient phone numbers or provider references.
+
+## 7. Budget and operational controls
+
+- Decide the budget in naira before creating the giveaway; enter per-winner estimate, winner count and total budget in the admin form.
+- Do not promise a reward until the budget is approved and the challenge is published.
+- Reconcile provider receipts/references against the winner records and the approved budget.
+- Keep failed/cancelled delivery reasons and provider references for support and reconciliation.
+- Pause the challenge if eligibility, moderation, account security or fulfilment is disputed.
+- Use the analytics page to monitor views, unique participants, conversion, engagement, returning participation, reward spend and fulfilment.
+
+V1 does not automate cash refunds, replacement draws, telecom fulfilment or sponsor reporting. These require separate product and provider decisions.
+
+## 8. Technical architecture
+
+- **Web and mobile clients:** same challenge lifecycle and participation experience; both use the shared authenticated web API.
+- **Next.js API:** validates admin permissions, challenge windows, saved-home-area scope, entry format and event rate limits.
+- **Supabase/Postgres:** stores challenges, the link from posts, rewards, winners, events and streaks. Constraints, RLS and triggers enforce one-entry, scope, reward budget and challenge lifecycle invariants.
+- **Existing posts/moderation:** remains the source of truth for participant content and engagement.
+- **Analytics:** private server-written events; aggregate admin metrics only.
+- **Reward delivery:** manual provider operation recorded back into the winner ledger. No telecom provider credentials or automatic payout logic are stored in the app.
+
+## 9. Future upgrade path
+
+Once YRDLY chooses a telecom aggregator/provider and has tested the manual workflow, V2 can add a server-side fulfilment adapter with provider credentials stored as secrets, idempotency keys, callback/webhook verification, retry/reconciliation queues, delivery limits and an auditable finance ledger. That should be a separate approved change; it must not be simulated by marking rewards delivered without provider confirmation.
