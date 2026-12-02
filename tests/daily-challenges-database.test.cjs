@@ -179,8 +179,8 @@ test('reward fulfilment reconciliation is safe when winners complete at differen
  VALUES ($1,$2,'yrdly','airtime','any',10000,2,20000,'Two verified winners receive airtime','locked')`,[reward,challenge]);
  await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
  VALUES ($1,$2,'Winner one','entry one','General',$3),($4,$5,'Winner two','entry two','General',$3)`,[postOne,one,challenge,postTwo,two]);
- await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch,delivery_status)
- VALUES ($1,$2,$3,$4,'random_draw',2,$5,'delivered'),($1,$2,$6,$7,'random_draw',2,$5,'verified')`,[challenge,reward,one,postOne,id(78),two,postTwo]);
+ await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch,delivery_status,delivery_reference)
+ VALUES ($1,$2,$3,$4,'random_draw',2,$5,'delivered','QA-REF'),($1,$2,$6,$7,'random_draw',2,$5,'verified',NULL)`,[challenge,reward,one,postOne,id(78),two,postTwo]);
  const first=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
  assert.equal(first.rows[0].status,'locked');
  await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered' WHERE challenge_id=$1 AND user_id=$2",[challenge,two]);
