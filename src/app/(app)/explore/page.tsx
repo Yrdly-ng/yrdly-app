@@ -133,6 +133,28 @@ function ExploreContent() {
 
       {/* ── Top Filter Tabs (Mobile Parity) ── */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
+
+        {TABS.map(({ key, label }) => {
+          const isActive = activeTab === key;
+          return (
+            <button
+              key={key}
+              onClick={() => selectTab(key)}
+              className="whitespace-nowrap rounded-full px-5 py-2.5 text-[0.8125rem] font-semibold transition-all shrink-0 font-yrdly-body"
+              style={{
+                background: isActive ? GREEN : "var(--yrdly-glass-bg)",
+                color: isActive ? "#000" : "var(--yrdly-text-primary)",
+                border: isActive
+                  ? "none"
+                  : "1px solid var(--yrdly-glass-border)",
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
       {activeTab === "discover" && (
         <div
           role="tablist"
@@ -161,26 +183,6 @@ function ExploreContent() {
           })}
         </div>
       )}
-        {TABS.map(({ key, label }) => {
-          const isActive = activeTab === key;
-          return (
-            <button
-              key={key}
-              onClick={() => selectTab(key)}
-              className="whitespace-nowrap rounded-full px-5 py-2.5 text-[0.8125rem] font-semibold transition-all shrink-0 font-yrdly-body"
-              style={{
-                background: isActive ? GREEN : "var(--yrdly-glass-bg)",
-                color: isActive ? "#000" : "var(--yrdly-text-primary)",
-                border: isActive
-                  ? "none"
-                  : "1px solid var(--yrdly-glass-border)",
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
 
       {/* ── Main Tab Content ── */}
       <div>{tabContent}</div>
