@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
     const { data: existing } = await supabaseAdmin.from('daily_challenge_winners').select('id').eq('challenge_id',body.id).limit(1);
     if (existing?.length) return NextResponse.json({ error:'Winners have already been selected for this challenge' }, { status:409 });
     const { data: entries, error: entriesError } = await supabaseAdmin.from('posts')
-      .select('id,user_id').eq('daily_challenge_id',body.id).eq('moderation_status','approved');
+      .select('id,user_id').eq('daily_challenge_id',body.id).eq('moderation_status','approved').eq('visibility','public');
     if (entriesError) return NextResponse.json({ error:'Could not load eligible entries' }, { status:503 });
     const userIds = Array.from(new Set((entries ?? []).map(row=>row.user_id)));
     if (!userIds.length) return NextResponse.json({ error:'There are no eligible entries' }, { status:409 });
