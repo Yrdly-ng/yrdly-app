@@ -33,3 +33,16 @@ test('web community member queries default to active memberships and expose bann
   assert.match(directory, /discoverSort/);
   assert.match(directory, /Newest/);
 });
+
+const people = fs.readFileSync(path.join(root, 'src/components/communities/PeopleDirectory.tsx'), 'utf8');
+
+test('web people discovery uses the shared privacy-safe server RPC', () => {
+  assert.match(people, /supabase\.rpc\("search_discoverable_people"/);
+  assert.match(people, /p_search: searchTerm/);
+  assert.match(people, /p_filter: filter/);
+  assert.match(people, /p_limit: PAGE_SIZE/);
+  assert.match(people, /p_offset: nextPage \* PAGE_SIZE/);
+  assert.match(people, /type PeopleFilter = "all" \| "mutuals" \| "sellers"/);
+  assert.doesNotMatch(people, /\.from\("public_profiles"\)/);
+  assert.doesNotMatch(people, /profile\?\.blocked_users/);
+});

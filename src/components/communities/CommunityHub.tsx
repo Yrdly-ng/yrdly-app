@@ -1,9 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Users, Store, UsersRound } from "lucide-react";
-import { CommunityScreen } from "@/components/communities/CommunityScreen";
 import { PeopleDirectory } from "@/components/communities/PeopleDirectory";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +21,8 @@ const SECTIONS: { key: Section; label: string; icon: typeof Users }[] = [
 ];
 
 export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get("section");
   const [section, setSection] = useState<Section>(
@@ -33,6 +34,17 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
       setSection(requestedSection);
     }
   }, [requestedSection]);
+
+  const selectSection = (nextSection: Section) => {
+    setSection(nextSection);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("section", nextSection);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const businessBackTarget = showHeader
+    ? "/community?section=businesses"
+    : "/explore?tab=discover&mode=communities&section=businesses";
 
   return (
     <div className="w-full space-y-5 pb-24 font-yrdly-body text-foreground">
@@ -53,7 +65,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
               key={key}
               type="button"
               aria-pressed={active}
-              onClick={() => setSection(key)}
+              onClick={() => selectSection(key)}
               className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:text-sm ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
             >
               <Icon size={17} aria-hidden="true" /> {label}
@@ -62,16 +74,8 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
         })}
       </nav>
       <section aria-label={`${section} directory`}>
-        {section === "people" && (
-          <div className="space-y-5">
-            <PeopleDirectory />
-            <div className="space-y-2">
-              <h2 className="font-yrdly-display text-lg font-semibold">People nearby</h2>
-              <CommunityScreen showCommunitiesMode={false} />
-            </div>
-          </div>
-        )}
-        {section === "businesses" && <BusinessesScreen backTarget="/explore?tab=discover" />}
+        {section === "people" && <PeopleDirectory />}
+        {section === "businesses" && <BusinessesScreen backTarget={businessBackTarget} />}
         {section === "groups" && (
           <Suspense fallback={<div className="space-y-3"><Skeleton className="h-24 w-full rounded-2xl" /><Skeleton className="h-24 w-full rounded-2xl" /></div>}>
             <CommunityDirectory embedded communityType="interest" />

@@ -28,37 +28,63 @@ test("the unified Community destination exposes People, Businesses, and Groups",
     "<BusinessesScreen",
     "<CommunityDirectory embedded communityType=\"interest\" />",
     'aria-label="Community sections"',
+    'usePathname, useRouter, useSearchParams',
+    'params.set("section", nextSection)',
+    'router.replace',
   ]) {
     assert.ok(hub.includes(expected), `Community hub should include ${expected}`);
   }
 });
 
-test("people search uses public profile fields, excludes the current user and blocked accounts", () => {
+test("people search uses the shared privacy-safe server RPC and supports the same filters as mobile", () => {
   const people = read("src/components/communities/PeopleDirectory.tsx");
   for (const expected of [
     'aria-label="Search people"',
-    '.from("public_profiles")',
-    '.select("id, name, avatar_url, location")',
-    '.neq("id", user.id)',
-    '.ilike("name"',
-    '.limit(30)',
-    'profile?.blocked_users',
+    'supabase.rpc("search_discoverable_people"',
+    'p_search: searchTerm',
+    'p_filter: filter',
+    'p_limit: PAGE_SIZE',
+    'p_offset: nextPage * PAGE_SIZE',
+    'type PeopleFilter = "all" | "mutuals" | "sellers"',
     'router.push(`/profile/${person.id}`)',
   ]) {
     assert.ok(people.includes(expected), `People search should include ${expected}`);
   }
+  assert.doesNotMatch(people, /\.from\("public_profiles"\)/);
 });
 
-test("People nearby remains available without duplicating the old Communities selector", () => {
+test("Nearby people remain in the Nearby outer mode and are not duplicated in Communities", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
-  const screen = read("src/components/communities/CommunityScreen.tsx");
-  assert.match(hub, /<CommunityScreen showCommunitiesMode=\{false\} \/>/);
-  assert.match(screen, /showCommunitiesMode = true/);
-  assert.match(screen, /\{showCommunitiesMode && \(/);
+  const explore = read("src/app/(app)/explore/page.tsx");
+  assert.doesNotMatch(hub, /CommunityScreen/);
+  assert.match(explore, /<CommunityScreen mode=\{discoverMode\} showCommunitiesMode=\{false\} showModeToggle=\{false\} \/>/);
 });
 
 test("the standalone Community route reuses the same hub as Explore", () => {
   const page = read("src/app/(app)/community/page.tsx");
   assert.match(page, /import \{ CommunityHub \}/);
   assert.match(page, /<CommunityHub \/>/);
+});
+
+test("business category navigation preserves the active Communities destination", () => {
+  const hub = read("src/components/communities/CommunityHub.tsx");
+  assert.match(hub, /const businessBackTarget = showHeader[\s\S]*?\/community\?section=businesses/);
+  assert.match(hub, /\/explore\?tab=discover&mode=communities&section=businesses/);
+  assert.match(hub, /<BusinessesScreen backTarget=\{businessBackTarget\} \/>/);
+});
+
+test("privacy-safe people search migration excludes undiscoverable and blocked accounts", () => {
+  const migration = read("supabase/migrations/20261201162550_community_people_search_v1.sql");
+  assert.match(migration, /u\.discoverable is true/);
+  assert.match(migration, /u\.is_banned/);
+  assert.match(migration, /u\.is_suspended/);
+  assert.match(migration, /public\.user_blocks/);
+  assert.match(migration, /grant execute on function public\.search_discoverable_people/);
+});
+
+test("production owner-successor guard migration is tracked at its applied version", () => {
+  const migration = read("supabase/migrations/20261202041814_community_owner_successor_account_guard.sql");
+  assert.match(migration, /guard_community_owner_successor/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION/i);
+  assert.match(migration, /GRANT UPDATE \(approval_status, reviewed_by, reviewed_at, rejection_reason\)/i);
 });
