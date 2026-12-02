@@ -21,6 +21,8 @@ A challenge without a giveaway can be published directly. A giveaway is optional
 
 ## 3. Configure a YRDLY-funded giveaway
 
+Before approving any giveaway, an administrator must configure the YRDLY monthly giveaway cap in the admin dashboard. The cap is tracked in naira and applies to the month in which a challenge starts, using Africa/Lagos time. Reward budgets are reserved when the reward is approved; the system rejects approvals that would exceed the monthly cap. The cap cannot be reduced below already committed rewards.
+
 For a giveaway, configure all of these before publication:
 
 - Reward type: airtime, data or cash.
