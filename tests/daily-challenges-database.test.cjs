@@ -167,7 +167,7 @@ test('winner draw uses all eligible entries beyond the API row cap and commits o
  assert.equal(reconciled.rows[0].status,'fulfilled');
  const contactPerms=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_contact_access_logs','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_contact_access_logs','select') AS authenticated_read,has_table_privilege('service_role','public.daily_challenge_reward_contact_access_logs','insert') AS service_insert");
  assert.deepEqual(contactPerms.rows,[{anon_read:false,authenticated_read:false,service_insert:true}]);
- await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/An approved YRDLY-funded reward is required/);
+ await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/Winners have already been selected/);
  await db.close();
 });
 
