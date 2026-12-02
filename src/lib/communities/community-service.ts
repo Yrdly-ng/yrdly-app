@@ -28,6 +28,7 @@ export interface Community {
   member_count: number;
   post_daily_limit: number;
   created_at: string;
+  last_activity_at?: string | null;
   approval_status?: "pending" | "approved" | "rejected";
   reviewed_by?: string | null;
   reviewed_at?: string | null;
@@ -157,6 +158,7 @@ export class CommunityService {
       lga?: string;
       query?: string;
       page?: number;
+      sort?: "popular" | "active" | "newest";
     } = {},
   ): Promise<Community[]> {
     const PAGE = 30;
@@ -167,22 +169,25 @@ export class CommunityService {
       .neq("privacy", "invite");
 
     if (opts.query?.trim()) {
-      // Searching across all communities nationwide
+      // Searching across all communities nationwide, constrained by type when supplied
       q = q.ilike("name", `%${opts.query.trim()}%`);
-    } else {
+    }
+    if (opts.type) {
+      q = q.eq("type", opts.type);
+    } else if (!opts.query?.trim() && opts.state) {
       // Default view: filter by nearby state OR interest groups
-      if (opts.type) {
-        q = q.eq("type", opts.type);
-      } else if (opts.state) {
-        q = q.or(`state.eq."${opts.state}",type.eq.interest`);
-      }
-      if (opts.lga && !opts.query) {
-        q = q.eq("lga", opts.lga);
-      }
+      q = q.or(`state.eq."${opts.state}",type.eq.interest`);
+    }
+    if (opts.lga && !opts.query?.trim()) {
+      q = q.eq("lga", opts.lga);
     }
 
-    const { data, error } = await q
-      .order("member_count", { ascending: false })
+    const ordered = opts.sort === "newest"
+      ? q.order("created_at", { ascending: false }).order("member_count", { ascending: false })
+      : opts.sort === "active"
+        ? q.order("last_activity_at", { ascending: false, nullsFirst: false }).order("member_count", { ascending: false })
+        : q.order("member_count", { ascending: false }).order("created_at", { ascending: false });
+    const { data, error } = await ordered
       .range((opts.page ?? 0) * PAGE, (opts.page ?? 0) * PAGE + PAGE - 1);
 
     if (error) throw error;
@@ -721,7 +726,7 @@ export class CommunityService {
   static async listInvitations(userId: string) {
     const result = await supabase
       .from("community_invites")
-      .select("*,community:communities(id,name,description,avatar_url)")
+      .select("*,community:communities(id,name,description,avatar_url,type)")
       .eq("invited_user_id", userId)
       .eq("status", "pending")
       .gt("expires_at", new Date().toISOString())
@@ -729,13 +734,14 @@ export class CommunityService {
     if (result.error) throw result.error;
     return result.data || [];
   }
-  static async members(id: string, query = "", page = 0) {
+  static async members(id: string, query = "", page = 0, status: "active" | "banned" = "active") {
     const result = await supabase
       .from("community_memberships")
       .select(
         "*,user:public_profiles!community_memberships_user_id_fkey!inner(id,name,avatar_url,phone_verified)",
       )
       .eq("community_id", id)
+      .eq("status", status)
       .ilike("user.name", `%${query}%`)
       .order("joined_at")
       .range(page * 50, page * 50 + 49);

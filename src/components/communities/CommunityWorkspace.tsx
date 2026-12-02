@@ -491,7 +491,7 @@ export function CommunityWorkspace({
               )}
               <section className="space-y-3 rounded-3xl border border-border bg-card p-5 sm:p-6">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  {community.type === "interest"
+                  {community?.type === "interest"
                     ? "Shared interest"
                     : "Your neighbourhood"}{" "}
                   ·{" "}
@@ -770,7 +770,9 @@ export function CommunityWorkspace({
                 ))}
                 {!posts.length && (
                   <p className="py-8 text-center text-muted-foreground">
-                    No posts yet. Share something with your community.
+                    {community?.type === "interest"
+                      ? "This group is just getting started. Introduce yourself, share an idea or ask a question to get the conversation going."
+                      : "No posts yet. Share a useful local update, ask a question or recommend something nearby."}
                   </p>
                 )}
                 {hasMore &&
