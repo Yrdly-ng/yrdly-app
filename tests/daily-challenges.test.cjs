@@ -8,6 +8,7 @@ const publishMigration=fs.readFileSync('supabase/migrations/20261202011023_atomi
 const rewardBudgetMigration=fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8');
 const drawMigration=fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8');
 const readScopeMigration=fs.readFileSync('supabase/migrations/20261202013926_enforce_challenge_read_scope.sql','utf8');
+const hideScopeRpcMigration=fs.readFileSync('supabase/migrations/20261202014147_hide_challenge_read_scope_rpc.sql','utf8');
 const privateReadScopeMigration=fs.readFileSync('supabase/migrations/20261202014000_hide_challenge_read_scope_rpc.sql','utf8');
 const reconcileMigration=fs.readFileSync('supabase/migrations/20261202012717_reconcile_challenge_reward_fulfilment.sql','utf8');
 const contactAccessMigration=fs.readFileSync('supabase/migrations/20261202012927_audit_reward_recipient_contact_access.sql','utf8');
@@ -54,6 +55,9 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(readScopeMigration,/CREATE OR REPLACE FUNCTION public\.can_view_daily_challenge/);
  assert.match(readScopeMigration,/auth\.uid\(\)/);
  assert.match(readScopeMigration,/DROP POLICY IF EXISTS daily_challenges_public_read/);
+ assert.match(hideScopeRpcMigration,/yrdly_internal\.can_view_daily_challenge/);
+ assert.match(hideScopeRpcMigration,/REVOKE ALL ON FUNCTION public\.can_view_daily_challenge/);
+ assert.match(hideScopeRpcMigration,/DROP FUNCTION public\.can_view_daily_challenge/);
  assert.match(drawMigration,/u\.status = 'active'/);
  assert.match(drawMigration,/p\.visibility = 'public'/);
  assert.match(fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8'),/useLocationData/);
