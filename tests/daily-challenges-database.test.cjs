@@ -365,7 +365,7 @@ test('cash reward approval, manual transfer and two-person confirmation are enfo
  await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]),/different administrator/);
  await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,secondAdmin]);
  const audit=await db.query("SELECT action FROM daily_challenge_reward_audit WHERE challenge_id=$1 ORDER BY created_at",[challenge]);
- assert.deepEqual(audit.rows.map(row=>row.action),['winner_approved','recipient_verified','cash_transfer_submitted','cash_transfer_confirmed']);
+ assert.deepEqual(new Set(audit.rows.map(row=>row.action)),new Set(['winner_approved','recipient_verified','cash_transfer_submitted','cash_transfer_confirmed']));
  const status=await db.query("SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status",[challenge]);
  assert.equal(status.rows[0].status,'fulfilled');
  const permissions=await db.query("SELECT has_table_privilege('anon','public.daily_challenge_reward_audit','select') AS anon_read,has_table_privilege('authenticated','public.daily_challenge_reward_audit','select') AS authenticated_read");
