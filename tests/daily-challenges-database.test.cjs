@@ -13,7 +13,7 @@ async function fixture(){
  CREATE TABLE public.users(id uuid PRIMARY KEY,is_admin boolean DEFAULT false,phone_verified boolean DEFAULT false,
    home_state text,home_lga text,home_ward text,status text DEFAULT 'active',is_suspended boolean DEFAULT false,is_banned boolean DEFAULT false);
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
- category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
+ author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);`);
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8'));
