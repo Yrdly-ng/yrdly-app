@@ -11,12 +11,15 @@ SET search_path = ''
 AS $$
 BEGIN
   IF NEW.type = 'interest'
-     AND NEW.owner_id IS NOT NULL
      AND (
        NEW.owner_id IS DISTINCT FROM OLD.owner_id
        OR NEW.type IS DISTINCT FROM OLD.type
-     )
-     AND NOT EXISTS (
+     ) THEN
+    IF NEW.owner_id IS NULL THEN
+      RAISE EXCEPTION 'Interest communities must retain an active owner';
+    END IF;
+
+    IF NOT EXISTS (
        SELECT 1
        FROM public.community_memberships m
        JOIN public.users u ON u.id = m.user_id
@@ -28,7 +31,8 @@ BEGIN
          AND NOT coalesce(u.is_banned, false)
          AND NOT coalesce(u.delete_requested, false)
      ) THEN
-    RAISE EXCEPTION 'Choose an active member with an active account as community owner';
+      RAISE EXCEPTION 'Choose an active member with an active account as community owner';
+    END IF;
   END IF;
 
   RETURN NEW;
