@@ -26,7 +26,7 @@ test("the unified Community destination exposes People, Businesses, and Groups",
     'key: "groups", label: "Groups"',
     "<PeopleDirectory />",
     "<BusinessesScreen",
-    "<CommunityDirectory embedded />",
+    /<CommunityDirectory embedded communityType="interest" \/>/,
     'aria-label="Community sections"',
   ]) {
     assert.ok(hub.includes(expected), `Community hub should include ${expected}`);
