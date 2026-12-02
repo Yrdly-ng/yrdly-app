@@ -146,7 +146,7 @@ CREATE OR REPLACE FUNCTION public.audit_daily_challenge_reward_winner_transition
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   configured_reward_type text;
   actor uuid;
@@ -196,7 +196,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.audit_daily_challenge_reward_winner_transition() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS audit_daily_challenge_reward_winner_transition_trigger ON public.daily_challenge_winners;
 CREATE TRIGGER audit_daily_challenge_reward_winner_transition_trigger
@@ -207,11 +207,11 @@ CREATE OR REPLACE FUNCTION public.prevent_daily_challenge_reward_audit_mutation(
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public
-AS $
+AS $$
 BEGIN
   RAISE EXCEPTION 'Reward audit records are append-only' USING ERRCODE='42501';
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.prevent_daily_challenge_reward_audit_mutation() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS prevent_daily_challenge_reward_audit_mutation_trigger ON public.daily_challenge_reward_audit;
 CREATE TRIGGER prevent_daily_challenge_reward_audit_mutation_trigger
