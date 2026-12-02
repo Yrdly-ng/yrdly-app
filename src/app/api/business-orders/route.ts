@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     .from('businesses').select('id,owner_id,name').eq('id', businessId).maybeSingle();
   if (businessError || !business) return NextResponse.json({ error: 'Business not found' }, { status: 404 });
   if (business.owner_id !== user.id) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  const { data: orders, error: ordersError } = await supabaseAdmin
+  const { data: orders, error: ordersError } = await (supabaseAdmin as any)
     .from('business_orders')
     .select('id,buyer_id,seller_id,status,subtotal,total_amount,escrow_transaction_id,created_at,updated_at,business_order_items(id,product_title,product_image,quantity,unit_price,line_total)')
     .eq('business_id', businessId).eq('seller_id', user.id)
