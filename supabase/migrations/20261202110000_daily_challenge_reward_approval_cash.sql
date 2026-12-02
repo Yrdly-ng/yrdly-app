@@ -402,14 +402,14 @@ GRANT EXECUTE ON FUNCTION public.set_daily_challenge_monthly_budget(date,bigint,
 
 CREATE OR REPLACE FUNCTION public.get_daily_challenge_monthly_reward_budgets()
 RETURNS TABLE(period_start date,budget_kobo bigint,committed_budget_kobo bigint)
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT b.period_start,b.budget_kobo,
     COALESCE(sum(r.budget_kobo) FILTER (WHERE r.status IN ('approved','locked','fulfilled')),0)::bigint
   FROM public.daily_challenge_reward_monthly_budgets b
   LEFT JOIN public.daily_challenge_rewards r ON r.budget_period=b.period_start
   GROUP BY b.period_start,b.budget_kobo
   ORDER BY b.period_start DESC LIMIT 12;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.get_daily_challenge_monthly_reward_budgets() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_daily_challenge_monthly_reward_budgets() TO service_role;
 CREATE OR REPLACE FUNCTION public.approve_daily_challenge_reward(
