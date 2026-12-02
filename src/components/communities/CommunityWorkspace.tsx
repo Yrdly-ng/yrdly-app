@@ -491,7 +491,7 @@ export function CommunityWorkspace({
               )}
               <section className="space-y-3 rounded-3xl border border-border bg-card p-5 sm:p-6">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  {community.type === "interest"
+                  {community?.type === "interest"
                     ? "Shared interest"
                     : "Your neighbourhood"}{" "}
                   ·{" "}
