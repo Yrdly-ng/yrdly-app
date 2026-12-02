@@ -10,7 +10,7 @@ async function fixture(){
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $function$
    SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
  $function$;
- CREATE TABLE public.users(id uuid PRIMARY KEY,is_admin boolean DEFAULT false,phone_verified boolean DEFAULT false,
+ CREATE TABLE public.users(id uuid PRIMARY KEY,name text,is_admin boolean DEFAULT false,phone_verified boolean DEFAULT false,
    home_state text,home_lga text,home_ward text,status text DEFAULT 'active',is_suspended boolean DEFAULT false,is_banned boolean DEFAULT false);
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
  author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
