@@ -22,9 +22,21 @@ export async function GET(request: NextRequest) {
   if (error) return NextResponse.json({ error: 'Could not load challenge queue' }, { status: 503 });
   const ids = (data ?? []).map(item => item.id);
   const [{ data: rewards }, { data: winners }] = ids.length ? await Promise.all([
-    supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,status,terms').in('challenge_id',ids),
+    supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,budget_period,status,terms').in('challenge_id',ids),
     supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,reward_id,user_id,submission_post_id,selection_method,selected_at,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivery_channel,delivery_amount_kobo,cash_transfer_confirmed_by,cash_transfer_confirmed_at,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
+  const { data: monthlyBudgetRows } = await supabaseAdmin.from('daily_challenge_reward_monthly_budgets')
+    .select('period_start,budget_kobo').order('period_start',{ascending:false}).limit(12);
+  const committedByPeriod = new Map<string,number>();
+  for (const reward of rewards ?? []) {
+    if (['approved','locked','fulfilled'].includes(reward.status)) {
+      const period = String(reward.budget_period);
+      committedByPeriod.set(period,(committedByPeriod.get(period) ?? 0) + Number(reward.budget_kobo ?? 0));
+    }
+  }
+  const monthlyBudgets = (monthlyBudgetRows ?? []).map(row => ({
+    ...row, committed_budget_kobo: committedByPeriod.get(row.period_start) ?? 0,
+  }));
   const winnerPostIds = [...new Set((winners ?? []).map(w => w.submission_post_id).filter(Boolean))];
   const { data: winnerPosts } = winnerPostIds.length
     ? await supabaseAdmin.from('posts').select('id,author_name,author_image').in('id', winnerPostIds)
@@ -35,7 +47,7 @@ export async function GET(request: NextRequest) {
     entry_author_name: winnerPostsById.get(winner.submission_post_id)?.author_name ?? 'YRDLY Member',
     entry_author_image: winnerPostsById.get(winner.submission_post_id)?.author_image ?? null,
   }));
-  return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: enrichedWinners });
+  return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: enrichedWinners, monthlyBudgets });
 }
 export async function POST(request: NextRequest) {
   const auth = await adminUser(request);
@@ -65,6 +77,21 @@ export async function POST(request: NextRequest) {
     }).select('id,title,status').single();
     if (error) return NextResponse.json({ error: 'Could not create challenge draft' }, { status: 503 });
     return NextResponse.json({ challenge: data }, { status: 201 });
+  }
+
+  if (body.action === 'set_monthly_budget') {
+    if (typeof body.periodStart !== 'string' || !/^\\d{4}-\\d{2}-01$/.test(body.periodStart) ||
+        !Number.isInteger(body.budgetKobo) || body.budgetKobo < 10000)
+      return NextResponse.json({ error:'Choose a valid month and a budget of at least ₦100' }, { status:400 });
+    const { data, error } = await supabaseAdmin.rpc('set_daily_challenge_monthly_budget', {
+      p_period_start:body.periodStart,p_budget_kobo:body.budgetKobo,p_admin_id:auth.user.id,
+    });
+    if (error) {
+      const status = error.code === '42501' ? 403 : error.code === '23514' ? 409 : 503;
+      return NextResponse.json({ error:status===503?'Could not save monthly reward budget':error.message }, { status });
+    }
+    const budget = Array.isArray(data) ? data[0] : data;
+    return NextResponse.json({ monthlyBudget:budget });
   }
 
   if (!UUID.test(body.id ?? '')) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
@@ -141,12 +168,16 @@ export async function POST(request: NextRequest) {
     const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status').eq('id',body.id).maybeSingle();
     if (!challenge || !['draft','scheduled'].includes(challenge.status))
       return NextResponse.json({ error: 'Reward approval is only available before publication' }, { status: 409 });
-    const { data, error } = await supabaseAdmin.from('daily_challenge_rewards').update({
-      status:'approved',approved_by:auth.user.id,approved_at:new Date().toISOString(),
-    }).eq('challenge_id',body.id).eq('status','draft').select('id,status,budget_kobo,winner_count,value_kobo').maybeSingle();
-    if (error) return NextResponse.json({ error:'Could not approve reward' }, { status:503 });
-    if (!data) return NextResponse.json({ error:'No draft reward found' }, { status:404 });
-    return NextResponse.json({ reward:data });
+    const { data, error } = await supabaseAdmin.rpc('approve_daily_challenge_reward', {
+      p_challenge_id:body.id,p_admin_id:auth.user.id,
+    });
+    if (error) {
+      const status = error.code === '42501' ? 403 : error.code === '23514' ? 409 : 503;
+      return NextResponse.json({ error:status===503?'Could not approve reward':error.message }, { status });
+    }
+    const reward = Array.isArray(data) ? data[0] : data;
+    if (!reward) return NextResponse.json({ error:'No draft reward found' }, { status:404 });
+    return NextResponse.json({ reward });
   }
 
   if (body.action === 'draw_winners') {
