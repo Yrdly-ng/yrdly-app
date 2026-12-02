@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, UserPlus, Users, MapPin } from "lucide-react";
+import { Search, UserPlus, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,23 +10,22 @@ import { useAuth } from "@/hooks/use-supabase-auth";
 import { useFriendshipGlobal } from "@/hooks/use-friendship-global";
 import { supabase } from "@/lib/supabase/supabase";
 
+type PeopleFilter = "all" | "mutuals" | "sellers";
 type Person = {
   id: string;
   name: string | null;
   avatar_url: string | null;
-  location: unknown;
+  username: string | null;
+  phone_verified: boolean;
+  distance_band: string;
 };
+
+const PAGE_SIZE = 20;
 
 function PersonCard({ person }: { person: Person }) {
   const router = useRouter();
   const friendship = useFriendshipGlobal(person.id);
-  const location =
-    person.location && typeof person.location === "object"
-      ? [
-          (person.location as Record<string, unknown>).lga,
-          (person.location as Record<string, unknown>).state,
-        ].filter((value): value is string => typeof value === "string" && !!value)
-        : [];
+
   return (
     <GlassCard className="rounded-2xl" contentClassName="flex min-w-0 items-center gap-3 p-3.5">
       <button
@@ -48,11 +47,9 @@ function PersonCard({ person }: { person: Person }) {
         >
           {person.name || "YRDLY member"}
         </button>
-        {location.length > 0 && (
-          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-            <MapPin size={12} /> {location.join(", ")}
-          </p>
-        )}
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {person.username ? `@${person.username}` : person.distance_band || "On YRDLY"}
+        </p>
       </div>
       {friendship.status === "none" && (
         <button
@@ -85,59 +82,75 @@ function PersonCard({ person }: { person: Person }) {
 }
 
 export function PeopleDirectory() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<PeopleFilter>("all");
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
+  const searchTerm = query.trim().replace(/[^\p{L}\p{N}\s'@._-]/gu, " ").replace(/\s+/g, " ").trim();
+
+  const fetchPage = useCallback(async (nextPage: number, append: boolean) => {
+    if (searchTerm.length < 2 || !user?.id) return;
+    const request = ++requestId.current;
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const { data, error: searchError } = await supabase.rpc("search_discoverable_people", {
+        p_search: searchTerm,
+        p_filter: filter,
+        p_limit: PAGE_SIZE,
+        p_offset: nextPage * PAGE_SIZE,
+      });
+      if (request !== requestId.current) return;
+      if (searchError) throw searchError;
+      const rows = (data || []) as Person[];
+      setPeople((current) => append ? [...current, ...rows] : rows);
+      setPage(nextPage);
+      setHasMore(rows.length === PAGE_SIZE);
+      setSearched(true);
+    } catch {
+      if (request === requestId.current) {
+        setError("We couldn't search for people right now. Please try again.");
+        if (!append) setPeople([]);
+      }
+    } finally {
+      if (request === requestId.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }, [filter, searchTerm, user?.id]);
 
   useEffect(() => {
-    const term = query.trim();
-    const searchTerm = term
-      .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+    requestId.current += 1;
     if (searchTerm.length < 2 || !user?.id) {
       setPeople([]);
       setLoading(false);
+      setLoadingMore(false);
       setSearched(false);
+      setHasMore(false);
       setError(null);
       return;
     }
-
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const { data, error: queryError } = await supabase
-          .from("public_profiles")
-          .select("id, name, avatar_url, location")
-          .neq("id", user.id)
-          .ilike("name", `%${searchTerm}%`)
-          .order("name", { ascending: true })
-          .limit(30);
-        if (queryError) throw queryError;
-        if (cancelled) return;
-        const blocked = Array.isArray(profile?.blocked_users) ? profile.blocked_users : [];
-        setPeople(((data || []) as Person[]).filter((person) => !blocked.includes(person.id)));
-        setSearched(true);
-      } catch {
-        if (!cancelled) {
-          setPeople([]);
-          setError("We couldn't search for people right now. Please try again.");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }, 250);
-
+    const timer = window.setTimeout(() => void fetchPage(0, false), 250);
     return () => {
-      cancelled = true;
       window.clearTimeout(timer);
+      requestId.current += 1;
     };
-  }, [query, user?.id, profile?.blocked_users]);
+  }, [fetchPage, searchTerm, user?.id]);
+
+  const filters: { key: PeopleFilter; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "mutuals", label: "Mutuals" },
+    { key: "sellers", label: "Sellers" },
+  ];
 
   return (
     <section className="space-y-4">
@@ -147,25 +160,45 @@ export function PeopleDirectory() {
           aria-label="Search people"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search people by name…"
+          placeholder="Search people by name or username…"
           autoComplete="off"
           className="h-12 w-full rounded-2xl border border-border bg-card pl-11 pr-4 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </div>
       {!user && <p className="text-sm text-muted-foreground">Sign in to discover people on YRDLY.</p>}
+      {user && (
+        <div aria-label="People filters" className="flex flex-wrap gap-2">
+          {filters.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={filter === item.key}
+              onClick={() => setFilter(item.key)}
+              className={`min-h-9 rounded-full px-4 text-xs font-semibold transition-colors ${filter === item.key ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:bg-muted"}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
       {query.trim().length < 2 && user && (
         <div className="rounded-2xl border border-dashed border-border px-5 py-7 text-center">
           <Users className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
           <p className="text-sm font-medium">Find people on YRDLY</p>
-          <p className="mt-1 text-xs text-muted-foreground">Enter at least two letters of a person&apos;s name to search.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Enter at least two letters of a name or username to search.</p>
         </div>
       )}
-      {loading && (
+      {(loading || loadingMore) && (
         <div className="grid gap-2 sm:grid-cols-2">
           {[1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-[76px] rounded-2xl" />)}
         </div>
       )}
-      {error && <p role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
+      {error && (
+        <div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">
+          <p>{error}</p>
+          <button type="button" onClick={() => void fetchPage(0, false)} className="mt-2 font-semibold underline">Try again</button>
+        </div>
+      )}
       {!loading && searched && !error && people.length === 0 && (
         <div className="rounded-2xl border border-dashed border-border px-5 py-8 text-center">
           <p className="text-sm font-medium">No people found</p>
@@ -173,9 +206,23 @@ export function PeopleDirectory() {
         </div>
       )}
       {!loading && people.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {people.map((person) => <PersonCard key={person.id} person={person} />)}
-        </div>
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {people.map((person) => <PersonCard key={person.id} person={person} />)}
+          </div>
+          {hasMore && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => void fetchPage(page + 1, true)}
+                disabled={loadingMore}
+                className="min-h-10 rounded-full border border-border px-5 text-sm font-semibold disabled:opacity-50"
+              >
+                {loadingMore ? "Loading…" : "Load more"}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
