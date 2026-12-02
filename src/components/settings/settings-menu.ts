@@ -8,6 +8,7 @@ import {
   Lock,
   MapPin,
   Shield,
+  ShieldCheck,
   Moon,
   Bell,
   UserPlus,
@@ -172,6 +173,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     title: "Admin Tools",
     adminOnly: true,
     items: [
+      {
+        key: "admin-centre",
+        label: "Admin Centre",
+        sub: "Manage daily questions, challenges, giveaways and prizes",
+        href: "/admin",
+        icon: ShieldCheck,
+      },
       {
         key: "disputes",
         label: "Dispute Resolution",
