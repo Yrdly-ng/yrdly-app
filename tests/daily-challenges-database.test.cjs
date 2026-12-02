@@ -12,6 +12,9 @@ async function fixture(){
  $function$;
  CREATE TABLE public.users(id uuid PRIMARY KEY,name text,is_admin boolean DEFAULT false,phone_verified boolean DEFAULT false,
    home_state text,home_lga text,home_ward text,status text DEFAULT 'active',is_suspended boolean DEFAULT false,is_banned boolean DEFAULT false);
+ CREATE FUNCTION public.audit_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $function$ SELECT false $function$;
+ CREATE FUNCTION public.is_account_publicly_visible(p_user_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $function$ SELECT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_user_id AND NOT coalesce(u.is_suspended,false) AND NOT coalesce(u.is_banned,false) AND coalesce(u.status,'') NOT IN ('suspended','banned')) $function$;
+ CREATE TABLE public.followers(follower_id uuid,following_id uuid);
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
  author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);
@@ -286,5 +289,34 @@ test('RLS applies local challenge scope to linked public posts but not ordinary 
  const anonNational=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id=$1',[nationalChallenge]);
  assert.equal(anonNational.rows[0].count,1);
  await db.query('RESET ROLE');
+ await db.close();
+});
+
+test('challenge post RLS preserves account visibility and local challenge boundaries',async()=>{
+ const db=await fixture();const local=id(91),foreign=id(92),banned=id(93),localChallenge=id(94),nationalChallenge=id(95);
+ await db.query(`INSERT INTO users(id,name,home_state,home_lga,home_ward,status,is_suspended,is_banned) VALUES
+ ($1,'Lagos resident','Lagos','Ikeja','Ward 1','active',false,false),
+ ($2,'Ogun resident','Ogun','Abeokuta','Ward 2','active',false,false),
+ ($3,'Banned resident','Lagos','Ikeja','Ward 1','banned',false,true)`,[local,foreign,banned]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,ward,starts_at,ends_at,status) VALUES
+ ($1,'Lagos posts','Local challenge posts','general','discussion','state','Lagos',NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active'),
+ ($2,'National posts','National challenge posts','general','discussion','national',NULL,NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active')`,[localChallenge,nationalChallenge]);
+ await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,state,lga,ward,daily_challenge_id,moderation_status) VALUES
+ ($1,'Lagos resident','local challenge entry','General','public','Lagos','Ikeja','Ward 1',$4,'approved'),
+ ($2,'Ogun resident','national challenge entry','General','public','Ogun','Abeokuta','Ward 2',$5,'approved'),
+ ($3,'Banned resident','banned national entry','General','public','Lagos','Ikeja','Ward 1',$5,'approved'),
+ ($1,'Lagos resident','ordinary public post','General','public','Lagos','Ikeja','Ward 1',NULL,'approved')`,[local,foreign,banned,localChallenge,nationalChallenge]);
+ await db.exec('SET ROLE authenticated');
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[local]);
+ const localPosts=await db.query('SELECT text FROM posts ORDER BY text');
+ assert.deepEqual(localPosts.rows.map(row=>row.text),['local challenge entry','national challenge entry','ordinary public post']);
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[foreign]);
+ const foreignPosts=await db.query('SELECT text FROM posts ORDER BY text');
+ assert.deepEqual(foreignPosts.rows.map(row=>row.text),['national challenge entry','ordinary public post']);
+ await db.exec('RESET ROLE');
+ await db.exec('SET ROLE anon');
+ await db.query("SELECT set_config('request.jwt.claim.sub','',false)");
+ const anonPosts=await db.query('SELECT text FROM posts ORDER BY text');
+ assert.deepEqual(anonPosts.rows.map(row=>row.text),['national challenge entry','ordinary public post']);
  await db.close();
 });
