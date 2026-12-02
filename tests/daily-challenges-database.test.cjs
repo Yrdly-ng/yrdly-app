@@ -19,6 +19,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));\n await db.exec(fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202011300_reconcile_challenge_reward_fulfilment.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -156,5 +157,26 @@ test('winner draw uses all eligible entries beyond the API row cap and commits o
  const states=await db.query('SELECT c.status AS challenge_status,r.status AS reward_status FROM daily_challenges c JOIN daily_challenge_rewards r ON r.challenge_id=c.id WHERE c.id=$1',[challenge]);
  assert.deepEqual(states.rows,[{challenge_status:'closed',reward_status:'locked'}]);
  await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/Winners have already been selected/);
+ await db.close();
+});
+
+test('reward fulfilment reconciliation is safe when winners complete at different times',async()=>{
+ const db=await fixture();const admin=id(71),one=id(72),two=id(73),challenge=id(74),reward=id(75),postOne=id(76),postTwo=id(77);
+ await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,false,true),($3,false,true)',[admin,one,two]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'QA fulfilment reconciliation','Share your neighbourhood story','general','discussion','national',now()-interval '1 day',now(),'closed')`,[challenge]);
+ await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,$2,'yrdly','airtime','any',10000,2,20000,'Two verified winners receive airtime','locked')`,[reward,challenge]);
+ await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
+ VALUES ($1,$2,'Winner one','entry one','General',$3),($4,$5,'Winner two','entry two','General',$3)`,[postOne,one,challenge,postTwo,two]);
+ await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch,delivery_status)
+ VALUES ($1,$2,$3,$4,'random_draw',2,$5,'delivered'),($1,$2,$6,$7,'random_draw',2,$5,'verified')`,[challenge,reward,one,postOne,id(78),two,postTwo]);
+ const first=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
+ assert.equal(first.rows[0].status,'locked');
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered' WHERE challenge_id=$1 AND user_id=$2",[challenge,two]);
+ const final=await db.query('SELECT public.reconcile_daily_challenge_reward_fulfilment($1) AS status',[challenge]);
+ assert.equal(final.rows[0].status,'fulfilled');
+ const rewardState=await db.query('SELECT status FROM daily_challenge_rewards WHERE id=$1',[reward]);
+ assert.equal(rewardState.rows[0].status,'fulfilled');
  await db.close();
 });
