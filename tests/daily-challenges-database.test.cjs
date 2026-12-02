@@ -30,6 +30,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202013926_enforce_challenge_read_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202014147_hide_challenge_read_scope_rpc.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202014405_enforce_challenge_post_read_scope.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202014500_fix_challenge_post_read_scope.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -316,5 +317,26 @@ test('challenge post RLS preserves account visibility and local challenge bounda
  await db.query("SELECT set_config('request.jwt.claim.sub','',false)");
  const anonPosts=await db.query('SELECT text FROM posts ORDER BY text');
  assert.deepEqual(anonPosts.rows.map(row=>row.text),['national challenge entry','ordinary public post']);
+ await db.close();
+});
+
+test('post RLS hides local challenge entries outside the saved home area without hiding national posts',async()=>{
+ const db=await fixture();const author=id(111),local=id(112),outsider=id(113),localChallenge=id(114),nationalChallenge=id(115);
+ await db.query("INSERT INTO users(id,home_state,home_lga,home_ward) VALUES ($1,'Lagos','Ikeja','Ward 1'),($2,'Lagos','Ikeja','Ward 1'),($3,'Ogun','Abeokuta','Ward 2')",[author,local,outsider]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,starts_at,ends_at,status)
+ VALUES ($1,'Lagos local post','A local challenge','general','discussion','lga','Lagos','Ikeja',now()-interval '1 hour',now()+interval '1 hour','active'),
+        ($2,'National post','A national challenge','general','discussion','national',NULL,NULL,now()-interval '1 hour',now()+interval '1 hour','active')`,[localChallenge,nationalChallenge]);
+ await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id)
+ VALUES ($1,'Author','local entry','General','public','approved',$2),
+        ($1,'Author','national entry','General','public','approved',$3),
+        ($1,'Author','ordinary public post','General','public','approved',NULL)`,[author,localChallenge,nationalChallenge]);
+ await db.query('SET ROLE authenticated');
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[local]);
+ const localPosts=await db.query('SELECT text FROM posts ORDER BY text');
+ assert.deepEqual(localPosts.rows.map(row=>row.text),['local entry','national entry','ordinary public post']);
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[outsider]);
+ const outsiderPosts=await db.query('SELECT text FROM posts ORDER BY text');
+ assert.deepEqual(outsiderPosts.rows.map(row=>row.text),['national entry','ordinary public post']);
+ await db.query('RESET ROLE');
  await db.close();
 });
