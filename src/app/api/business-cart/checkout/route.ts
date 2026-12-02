@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     const { suspended } = await isUserSuspendedOrBanned(user.id);
     if (suspended) return NextResponse.json({ error: 'Your account cannot perform transactions.' }, { status: 403 });
 
-    const { data: reservation, error: reservationError } = await supabaseAdmin.rpc('create_business_order_reservation', {
+    const { data: reservation, error: reservationError } = await (supabaseAdmin as any).rpc('create_business_order_reservation', {
       p_cart_id: cartId,
       p_buyer_id: user.id,
       p_delivery_details: body?.deliveryDetails && typeof body.deliveryDetails === 'object' ? body.deliveryDetails : { option: 'face_to_face' },
