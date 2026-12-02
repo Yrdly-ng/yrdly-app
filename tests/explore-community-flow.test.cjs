@@ -63,3 +63,10 @@ test("the standalone Community route reuses the same hub as Explore", () => {
   assert.match(page, /import \{ CommunityHub \}/);
   assert.match(page, /<CommunityHub \/>/);
 });
+
+test("business category navigation preserves the active Communities destination", () => {
+  const hub = read("src/components/communities/CommunityHub.tsx");
+  assert.match(hub, /const businessBackTarget = showHeader[\s\S]*?\/community\?section=businesses/);
+  assert.match(hub, /\/explore\?tab=discover&mode=communities/);
+  assert.match(hub, /<BusinessesScreen backTarget=\{businessBackTarget\} \/>/);
+});
