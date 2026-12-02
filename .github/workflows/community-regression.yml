@@ -1,0 +1,56 @@
+name: Community regression
+on:
+  pull_request:
+    paths:
+      - 'src/components/communities/**'
+      - 'src/lib/communities/**'
+      - 'tests/community-*.test.cjs'
+      - 'supabase/migrations/*community*.sql'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/community-regression.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/components/communities/**'
+      - 'src/lib/communities/**'
+      - 'tests/community-*.test.cjs'
+      - 'supabase/migrations/*community*.sql'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/community-regression.yml'
+permissions:
+  contents: read
+jobs:
+  community:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Community regression tests
+        run: pnpm test:community
+      - name: TypeScript check
+        run: pnpm typecheck
+      - name: ESLint
+        run: pnpm lint
+      - name: Production build with isolated placeholders
+        run: pnpm build
+        env:
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+          NEXT_PUBLIC_TELEMETRY_DISABLED: 'true'
+          NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co'
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: 'placeholder-local-only'
+          SUPABASE_SERVICE_ROLE_KEY: 'placeholder-local-only'

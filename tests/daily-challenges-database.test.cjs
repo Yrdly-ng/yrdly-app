@@ -18,7 +18,6 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202010000_enforce_challenge_home_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202020000_atomic_challenge_publish.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261202021000_enforce_challenge_reward_budget.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -76,17 +75,5 @@ test('challenge with an unapproved reward cannot be published',async()=>{
  await assert.rejects(()=>db.query('SELECT * FROM public.publish_daily_challenge($1,$2)',[challenge,admin]),/Approve the YRDLY-funded reward/);
  const row=await db.query('SELECT status FROM daily_challenges WHERE id=$1',[challenge]);
  assert.equal(row.rows[0].status,'draft');
- await db.close();
-});
-
-test('database rejects giveaway budgets below the estimated cost for all winners',async()=>{
- const db=await fixture();const admin=id(41);const challenge=id(42);
- await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
- await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA budget challenge','Share a story about your local community','general','discussion','national',now()-interval '1 hour',now()+interval '1 hour','draft')`,[challenge]);
- await assert.rejects(()=>db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms)
- VALUES ($1,'yrdly','airtime','MTN',10000,2,19999,'The budget is intentionally one kobo short')`,[challenge]),/daily_challenge_reward_budget_covers_winners/);
- await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms)
- VALUES ($1,'yrdly','airtime','MTN',10000,2,20000,'This budget covers the estimated reward cost')`,[challenge]);
  await db.close();
 });

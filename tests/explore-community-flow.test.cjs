@@ -4,17 +4,21 @@ const fs = require("node:fs");
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
-test("Explore Discover uses the unified community discovery hub", () => {
+test("Explore Discover preserves Nearby, Communities and My circle as the outer modes", () => {
   const explore = read("src/app/(app)/explore/page.tsx");
-  assert.match(explore, /import \{ CommunityHub \} from "@\/components\/communities\/CommunityHub"/);
-  assert.match(explore, /default:\s*return <CommunityHub showHeader=\{false\} \/>/);
-  assert.match(explore, /label: "Discover"/);
-  assert.match(explore, /label: "Marketplace"/);
-  assert.match(explore, /label: "Events"/);
-  assert.match(explore, /label: "Business"/);
+  assert.match(explore, /key: "nearby", label: "Nearby"/);
+  assert.match(explore, /key: "communities", label: "Communities"/);
+  assert.match(explore, /key: "circle", label: "My circle"/);
+  assert.match(explore, /role="tablist"/);
+  assert.match(explore, /aria-label="Discover modes"/);
+  assert.match(explore, /selectDiscoverMode/);
+  assert.ok(explore.includes('discoverMode === "communities"'));
+  assert.ok(explore.includes('<CommunityHub showHeader={false} />'));
+  assert.ok(explore.includes('<CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />'));
+  assert.ok(explore.includes('params.set("mode", mode)'));
 });
 
-test("the unified hub exposes People, Businesses, and Groups as distinct sections", () => {
+test("the unified Community destination exposes People, Businesses, and Groups", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
   for (const expected of [
     'key: "people", label: "People"',
@@ -22,7 +26,7 @@ test("the unified hub exposes People, Businesses, and Groups as distinct section
     'key: "groups", label: "Groups"',
     "<PeopleDirectory />",
     "<BusinessesScreen",
-    "<CommunityDirectory embedded />",
+    /<CommunityDirectory embedded communityType="interest" \/>/,
     'aria-label="Community sections"',
   ]) {
     assert.ok(hub.includes(expected), `Community hub should include ${expected}`);

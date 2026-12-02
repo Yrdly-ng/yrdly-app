@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   CommunityService,
   Community,
+  CommunityType,
 } from "@/lib/communities/community-service";
 import { supabase } from "@/lib/supabase/supabase";
 import { useAuth } from "@/hooks/use-supabase-auth";
@@ -21,10 +22,12 @@ import {
 export function CommunityDirectory({
   embedded = false,
   visible = true,
-}: { embedded?: boolean; visible?: boolean } = {}) {
+  communityType,
+}: { embedded?: boolean; visible?: boolean; communityType?: CommunityType } = {}) {
   const router = useRouter();
   const { user, profile } = useAuth();
   const [tab, setTab] = useState<"mine" | "discover">("mine");
+  const [discoverSort, setDiscoverSort] = useState<"popular" | "active" | "newest">("popular");
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [mine, setMine] = useState<Community[]>([]);
@@ -59,8 +62,10 @@ export function CommunityDirectory({
         await Promise.all([
           CommunityService.listMyCommunities(),
           CommunityService.discoverCommunities({
+            type: communityType,
             state: profile?.home_state || undefined,
             query: debounced,
+            sort: discoverSort,
           }),
           CommunityService.listInvitations(user.id),
           CommunityService.listMyCommunitySubmissions(user.id),
@@ -80,7 +85,7 @@ export function CommunityDirectory({
     } finally {
       if (started === request.current) setLoading(false);
     }
-  }, [user?.id, profile?.home_state, debounced, visible]);
+  }, [user?.id, profile?.home_state, debounced, visible, discoverSort, communityType]);
   useEffect(() => {
     setMine([]);
     setInvitations([]);
@@ -164,9 +169,11 @@ export function CommunityDirectory({
     const started = request.current;
     try {
       const next = await CommunityService.discoverCommunities({
+        type: communityType,
         state: profile?.home_state || undefined,
         query: debounced,
         page: page.current + 1,
+        sort: discoverSort,
       });
       if (started !== request.current) return;
       setDiscovered((current) =>
@@ -184,14 +191,22 @@ export function CommunityDirectory({
       setLoadingMore(false);
     }
   };
+  const visibleInvitations = invitations.filter(
+    (invite) => !communityType || invite.community?.type === communityType,
+  );
+  const visibleSubmissions = submissions.filter(
+    (submission) => !communityType || submission.type === communityType,
+  );
   const list =
     tab === "mine"
       ? mine.filter((item) =>
+          (!communityType || item.type === communityType) &&
           item.name.toLowerCase().includes(query.trim().toLowerCase()),
         )
       : discovered;
   const Container = embedded ? "section" : "main";
   const Heading = embedded ? "h2" : "h1";
+  const directoryTitle = communityType === "interest" ? "Groups" : "Communities";
   const awaiting = pendingNames.includes(
     name.trim().replace(/\s+/g, " ").toLowerCase(),
   );
@@ -210,10 +225,10 @@ export function CommunityDirectory({
             Your people, your place
           </p>
           <Heading className="font-yrdly-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Communities
+            {directoryTitle}
           </Heading>
           <p className="mt-1 text-sm text-muted-foreground">
-            Find your circle. Keep up with your neighbourhood.
+            {communityType === "interest" ? "Find people who share what you are into." : "Find your circle. Keep up with your neighbourhood."}
           </p>
         </div>
         {profile?.phone_verified ? (
@@ -221,7 +236,7 @@ export function CommunityDirectory({
             className={communityPrimaryButton}
             onClick={() => setCreating(true)}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" /> Create
+            <Plus className="h-4 w-4" aria-hidden="true" /> Create {communityType === "interest" ? "group" : "community"}
           </button>
         ) : (
           <a className={communityButton} href="/verify-phone">
@@ -245,7 +260,7 @@ export function CommunityDirectory({
           </button>
         </div>
       )}
-      {invitations.map((invite) => (
+      {visibleInvitations.map((invite) => (
         <section
           key={invite.id}
           className="space-y-3 rounded-xl border border-primary/30 p-4"
@@ -277,13 +292,13 @@ export function CommunityDirectory({
           </div>
         </section>
       ))}
-      {!!submissions.length && (
+      {!!visibleSubmissions.length && (
         <details className="rounded-xl border border-border p-4">
           <summary className="cursor-pointer text-sm font-semibold">
-            Your submissions ({submissions.length})
+            Your submissions ({visibleSubmissions.length})
           </summary>
           <div className="mt-3 space-y-3">
-            {submissions.map((item) => (
+            {visibleSubmissions.map((item) => (
               <div
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-2"
@@ -332,7 +347,7 @@ export function CommunityDirectory({
             className={communityField + " pl-12"}
             aria-label="Search communities"
             placeholder={
-              tab === "mine" ? "Search your communities" : "Find a community"
+              tab === "mine" ? `Search your ${communityType === "interest" ? "groups" : "communities"}` : `Find ${communityType === "interest" ? "a group" : "a community"}`
             }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -364,6 +379,21 @@ export function CommunityDirectory({
               </button>
             ))}
           </nav>
+          {tab === "discover" && !query.trim() && (
+            <div role="group" aria-label="Sort communities" className="flex items-center gap-1 rounded-xl border border-border p-1">
+              {(["popular", "active", "newest"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={discoverSort === value}
+                  onClick={() => setDiscoverSort(value)}
+                  className={"min-h-9 rounded-lg px-3 text-xs font-semibold transition-colors " + (discoverSort === value ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {value === "popular" ? "Popular" : value === "active" ? "Active" : "Newest"}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             className={communityButton}
             onClick={() => void load()}
@@ -379,8 +409,8 @@ export function CommunityDirectory({
           {query
             ? "Search results"
             : tab === "mine"
-              ? "Your communities"
-              : "Find your people"}
+              ? `Your ${communityType === "interest" ? "groups" : "communities"}`
+              : communityType === "interest" ? "Find groups" : "Find your people"}
         </h2>
         {!loading && (
           <span className="text-xs text-muted-foreground">
@@ -396,8 +426,8 @@ export function CommunityDirectory({
             {query
               ? "No matching communities."
               : tab === "mine"
-                ? "You haven’t joined any communities yet."
-                : "No communities found."}
+                ? `You haven’t joined any ${communityType === "interest" ? "groups" : "communities"} yet.`
+                : `No ${communityType === "interest" ? "groups" : "communities"} found.`}
           </p>
           {tab === "mine" && (
             <button
@@ -441,6 +471,11 @@ export function CommunityDirectory({
                         : item.type === "lga"
                           ? "Your local area"
                           : "Shared interest"}
+                      {item.last_activity_at && Date.now() - new Date(item.last_activity_at).getTime() < 7 * 24 * 60 * 60 * 1000
+                        ? " · Active"
+                        : Date.now() - new Date(item.last_activity_at || item.created_at).getTime() >= 30 * 24 * 60 * 60 * 1000
+                          ? " · Quiet lately"
+                          : ""}
                     </p>
                     <h3 className="break-words font-yrdly-display text-xl font-semibold leading-tight">
                       {item.name}
@@ -492,7 +527,7 @@ export function CommunityDirectory({
         >
           <DialogContent className={communityDialog}>
             <DialogTitle className="font-yrdly-display text-2xl">
-              Create a community
+              Create a {communityType === "interest" ? "group" : "community"}
             </DialogTitle>
             <p className="text-sm text-muted-foreground">
               A YRDLY moderator reviews submissions before they go live.

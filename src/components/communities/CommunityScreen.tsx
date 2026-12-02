@@ -100,12 +100,14 @@ export function CommunityScreen({
   onModeChange,
   communitiesContent,
   showCommunitiesMode = true,
+  showModeToggle = true,
 }: {
   className?: string;
   mode?: PeopleMode;
   onModeChange?: (mode: PeopleMode) => void;
   communitiesContent?: ReactNode;
   showCommunitiesMode?: boolean;
+  showModeToggle?: boolean;
 }) {
   const { user: currentUser, profile, loading: authLoading, updateProfile } = useAuth();
   const router = useRouter();
@@ -429,6 +431,7 @@ export function CommunityScreen({
     >
       <div className="max-w-none w-full px-yrdly-md pt-6 space-y-6">
         {/* ── Sub-Tab Segmented Switcher (Nearby vs My Circle - Mobile Parity) ── */}
+        {showModeToggle && (
         <div className="flex rounded-full p-1 border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] backdrop-blur-md">
           <button
             onClick={() => setMode("nearby")}
@@ -464,6 +467,7 @@ export function CommunityScreen({
             {friends.length > 0 && <span>({friends.length})</span>}
           </button>
         </div>
+        )}
 
         {/* ── Sub-Filters Chips (When Nearby active) ── */}
         {activeMode === "nearby" && (
