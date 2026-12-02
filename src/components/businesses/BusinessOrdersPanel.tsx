@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 
 type Order = {
   id: string; status: string; subtotal: number; total_amount: number;
+  buyer_name?: string; delivery_details?: { option?: string };
   escrow_transaction_id: string | null; created_at: string;
   business_order_items: Array<{ id: string; product_title: string; quantity: number; line_total: number }>;
 };
@@ -69,6 +70,7 @@ export function BusinessOrdersPanel({ businessId }: { businessId: string }) {
                 <div>
                   <p className="font-medium">Order #{order.id.slice(0, 8).toUpperCase()}</p>
                   <p className="text-xs text-muted-foreground">{new Date(order.created_at).toLocaleString()} · {order.status}</p>
+                  <p className="text-xs text-muted-foreground">Buyer: {order.buyer_name || "YRDLY buyer"} · {order.delivery_details?.option || "Handover to arrange"}</p>
                 </div>
                 <p className="font-semibold">₦{Number(order.total_amount).toLocaleString()}</p>
               </div>
