@@ -274,7 +274,7 @@ export async function POST(request: NextRequest) {
     const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update(update)
       .eq('id',body.winnerId).eq('delivery_status',current.delivery_status).eq('approval_status','approved')
       .select('id,challenge_id,delivery_status,delivery_reference,delivery_note,delivery_channel,delivery_amount_kobo,delivered_at').maybeSingle();
-    if (error) return NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
+    if (error) return error.code === '23505' ? NextResponse.json({ error:'This transaction reference has already been used' }, { status:409 }) : NextResponse.json({ error:'Could not update fulfilment status' }, { status:503 });
     if (!winner) return NextResponse.json({ error:'Reward fulfilment changed concurrently; refresh and retry' }, { status:409 });
     const { data: rewardStatus, error: reconcileError } = await supabaseAdmin.rpc('reconcile_daily_challenge_reward_fulfilment', {
       p_challenge_id: winner.challenge_id,
@@ -302,7 +302,7 @@ export async function POST(request: NextRequest) {
       delivery_updated_by:auth.user.id,delivery_updated_at:now,delivery_note:null,
     }).eq('id',body.winnerId).eq('delivery_status','verified').eq('approval_status','approved')
       .select('id,challenge_id,delivery_status,delivery_reference,delivery_amount_kobo,delivery_updated_by').maybeSingle();
-    if (error) return NextResponse.json({ error:'Could not record cash transfer' }, { status:503 });
+    if (error) return error.code === '23505' ? NextResponse.json({ error:'This bank transfer reference has already been used' }, { status:409 }) : NextResponse.json({ error:'Could not record cash transfer' }, { status:503 });
     if (!winner) return NextResponse.json({ error:'Cash transfer was already updated; refresh the queue' }, { status:409 });
     return NextResponse.json({ winner });
   }
