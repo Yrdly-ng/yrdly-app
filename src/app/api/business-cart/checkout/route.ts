@@ -38,9 +38,25 @@ export async function POST(request: NextRequest) {
     if (suspended) return NextResponse.json({ error: 'Your account cannot perform transactions.' }, { status: 403 });
 
     const { data: cart, error: cartError } = await (supabaseAdmin as any)
-      .from('business_carts').select('id,cart_version')
+      .from('business_carts').select('id,business_id,cart_version')
       .eq('id', cartId).eq('buyer_id', user.id).maybeSingle();
     if (cartError || !cart) return NextResponse.json({ error: 'Cart not found' }, { status: 404 });
+
+    const { data: activeOrder, error: activeOrderError } = await supabaseAdmin
+      .from('escrow_transactions')
+      .select('id,item_id,status,metadata')
+      .eq('buyer_id', user.id).eq('item_type', 'business_order')
+      .contains('metadata', { business_id: cart.business_id })
+      .in('status', ['pending', 'creating_escrow', 'reconciling'])
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (activeOrderError) throw activeOrderError;
+    if (activeOrder && activeOrder.metadata?.cart_version !== cart.cart_version) {
+      return NextResponse.json({
+        error: 'You already have an unpaid order from this business. Finish or resolve that order before checking out a new cart.',
+        transactionId: activeOrder.id,
+        orderId: activeOrder.item_id,
+      }, { status: 409 });
+    }
 
     const { data: existing, error: existingError } = await supabaseAdmin
       .from('escrow_transactions')
@@ -92,7 +108,7 @@ export async function POST(request: NextRequest) {
           }
         } else {
           const remote = await PaylukService.verifyEscrow(existing.payluk_tx_ref);
-          if (!paylukAmountsMatch(existing, remote)) {
+          if (!paylukAmountsMatch(existing as any, remote)) {
             await flagPayment('payluk', existing.payluk_escrow_id, existing.id, 'business_order_amount_mismatch');
             return NextResponse.json({ error: 'Payluk amount verification needs reconciliation. Do not pay again.' }, { status: 409 });
           }
