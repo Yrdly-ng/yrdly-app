@@ -372,3 +372,28 @@ test('cash reward approval, manual transfer and two-person confirmation are enfo
  assert.deepEqual(permissions.rows,[{anon_read:false,authenticated_read:false}]);
  await db.close();
 });
+
+test('monthly YRDLY reward cap reserves approved challenge budgets and prevents overspend',async()=>{
+ const db=await fixture();const admin=id(131),challengeOne=id(132),challengeTwo=id(133),rewardOne=id(134),rewardTwo=id(135);
+ await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'Monthly cap one','Share a local story for a cash reward','general','discussion','national',now()+interval '2 days',now()+interval '3 days','draft'),
+        ($2,'Monthly cap two','Share another local story for a cash reward','general','discussion','national',now()+interval '3 days',now()+interval '4 days','draft')`,[challengeOne,challengeTwo]);
+ await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,$2,'yrdly','cash',NULL,10000,1,15000,'One winner receives a cash reward','draft'),
+        ($3,$4,'yrdly','cash',NULL,10000,1,10000,'One winner receives a cash reward','draft')`,[rewardOne,challengeOne,rewardTwo,challengeTwo]);
+ const period=await db.query("SELECT date_trunc('month',now() AT TIME ZONE 'Africa/Lagos')::date AS period");
+ const month=period.rows[0].period;
+ const configured=await db.query('SELECT * FROM public.set_daily_challenge_monthly_budget($1,20000,$2)',[month,admin]);
+ assert.equal(Number(configured.rows[0].budget_kobo),20000);
+ const approved=await db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeOne,admin]);
+ assert.equal(approved.rows[0].status,'approved');
+ assert.equal(Number(approved.rows[0].committed_budget_kobo),15000);
+ await assert.rejects(()=>db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeTwo,admin]),/exceeds the remaining YRDLY monthly giveaway budget/);
+ await assert.rejects(()=>db.query('SELECT * FROM public.set_daily_challenge_monthly_budget($1,10000,$2)',[month,admin]),/cannot be lower than already committed rewards/);
+ await db.query('SELECT * FROM public.set_daily_challenge_monthly_budget($1,30000,$2)',[month,admin]);
+ const second=await db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeTwo,admin]);
+ assert.equal(second.rows[0].status,'approved');
+ assert.equal(Number(second.rows[0].committed_budget_kobo),25000);
+ await db.close();
+});
