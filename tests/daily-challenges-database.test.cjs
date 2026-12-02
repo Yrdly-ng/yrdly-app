@@ -402,6 +402,7 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  const month=period.rows[0].period;
  const configured=await db.query('SELECT * FROM public.set_daily_challenge_monthly_budget($1,20000,$2)',[month,admin]);
  assert.equal(Number(configured.rows[0].budget_kobo),20000);
+ await assert.rejects(()=>db.query("UPDATE daily_challenges SET starts_at=starts_at+interval '1 month' WHERE id=$1",[challengeOne]),/cannot move to another budget month/);
  const approved=await db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeOne,admin]);
  assert.equal(approved.rows[0].status,'approved');
  assert.equal(Number(approved.rows[0].committed_budget_kobo),15000);
@@ -411,5 +412,10 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  const second=await db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeTwo,admin]);
  assert.equal(second.rows[0].status,'approved');
  assert.equal(Number(second.rows[0].committed_budget_kobo),25000);
+ const budgetAudit=await db.query('SELECT previous_budget_kobo,new_budget_kobo FROM daily_challenge_reward_budget_audit WHERE period_start=$1 ORDER BY changed_at',[month]);
+ assert.equal(budgetAudit.rows.length,2);
+ assert.equal(Number(budgetAudit.rows[0].new_budget_kobo),20000);
+ assert.equal(Number(budgetAudit.rows[1].previous_budget_kobo),20000);
+ assert.equal(Number(budgetAudit.rows[1].new_budget_kobo),30000);
  await db.close();
 });
