@@ -230,7 +230,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error:'Cash transfers must be submitted for independent confirmation' }, { status:409 });
     if ((body.deliveryStatus==='verified' && current.delivery_status!=='pending') ||
         (body.deliveryStatus==='delivered' && current.delivery_status!=='verified') ||
-        (['failed','cancelled'].includes(body.deliveryStatus) && !['pending','verified'].includes(current.delivery_status)))
+        (['failed','cancelled'].includes(body.deliveryStatus) && !['pending','verified','awaiting_confirmation'].includes(current.delivery_status)))
       return NextResponse.json({ error:'Invalid reward fulfilment transition' }, { status:409 });
     const now = new Date().toISOString();
     const channel = reward.reward_type === 'airtime' ? 'manual_airtime' : reward.reward_type === 'data' ? 'manual_data' : null;
