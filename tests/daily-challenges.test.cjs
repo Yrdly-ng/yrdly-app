@@ -33,7 +33,7 @@ test('challenge submissions require an active window and enforce geographic scop
 test('only admins publish challenges and self-funded rewards',()=>{
  assert.match(adminApi,/data\?\.is_admin !== true/);
  assert.match(adminApi,/funding_source: 'yrdly'/);
- assert.match(adminApi,/Approve the YRDLY-funded reward before publishing/);
+ assert.match(publishMigration,/Approve the YRDLY-funded reward before publishing this giveaway/);
  assert.match(migration,/CHECK \(funding_source = 'yrdly'\)/);
 });
 test('giveaway draw uses secure randomness and verified phone accounts',()=>{
