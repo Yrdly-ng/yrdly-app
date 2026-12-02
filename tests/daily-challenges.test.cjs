@@ -122,7 +122,7 @@ test('local challenge reads are restricted by saved home area in database RLS',(
  assert.match(readScopeMigration,/WHEN auth\.uid\(\) IS NULL THEN false/);
  assert.match(readScopeMigration,/u\.home_state IS NOT DISTINCT FROM p_state/);
  assert.match(readScopeMigration,/daily_challenges_public_read/);
- assert.match(privateReadScopeMigration,/CREATE OR REPLACE FUNCTION yrdly_internal\.can_view_daily_challenge/);
+ assert.match(privateReadScopeMigration,/to_regprocedure\('public\.can_view_daily_challenge/);
  assert.match(privateReadScopeMigration,/GRANT EXECUTE ON FUNCTION yrdly_internal\.can_view_daily_challenge/);
  assert.match(privateReadScopeMigration,/DROP FUNCTION public\.can_view_daily_challenge/);
  assert.match(privateReadScopeMigration,/yrdly_internal\.can_view_daily_challenge\(scope,state,lga,ward\)/);
