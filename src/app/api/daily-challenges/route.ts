@@ -80,7 +80,7 @@ export async function GET(request: NextRequest) {
     }
     const leaderboard = Array.from(leaderboardMap.values()).sort((a,b)=>b.points-a.points).slice(0,10).map((person,index)=>({rank:index+1,name:person.name,avatar:person.avatar,points:person.points,submissions:person.submissions,likes:person.likes,comments:person.comments}));
     const { data: winnerRows } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('selected_at,delivery_status').eq('challenge_id',id).order('selected_at',{ascending:true});
+      .select('selected_at,delivery_status,approval_status').eq('challenge_id',id).eq('approval_status','approved').order('selected_at',{ascending:true});
     const winners = ['closed','archived'].includes(challenge.status)
       ? (winnerRows ?? []).map((winner,index)=>({
           name: 'Winner '+(index+1), avatar: null, selected_at: winner.selected_at,
