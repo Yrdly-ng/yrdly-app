@@ -18,7 +18,7 @@ export default function ChallengesPage(){
   let active=true;setLoading(true);setError('');
   Promise.all([load('/api/daily-challenges?sort='+sort),load('/api/daily-challenges?status=upcoming'),load('/api/daily-challenges?status=archive')])
    .then(([a,u,b])=>{if(active){setItems(a.challenges||[]);setUpcoming(u.challenges||[]);setArchive(b.challenges||[])}})
-   .catch(e=>{if(active)setError(e instanceof Error?e.message:'Could not load challenges. Check your connection and try again.')})
+   .catch(e=>{if(active)setError(e instanceof Error?e.message:'Could not load challenges.')})
    .finally(()=>{if(active)setLoading(false)});
   return()=>{active=false};
  },[sort,retry]);
