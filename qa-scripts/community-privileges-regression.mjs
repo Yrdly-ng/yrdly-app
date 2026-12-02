@@ -115,7 +115,11 @@ try {
   results.push({ name: 'community regression completed', passed: false, reason: error.message.replace(/https?:\/\/\S+/g, '[URL]') });
   console.error('Community regression failed; credential details withheld.');
 } finally {
-  for (const [table, column, id] of [['community_invites', 'id', invitationId], ['community_join_requests', 'id', requestId], ['community_memberships', 'community_id', communityId], ['communities', 'id', communityId]]) {
+  for (const [followerId, followingId] of [[seed.users.buyer, seed.users.non_admin], [seed.users.non_admin, seed.users.buyer]]) {
+    const result = await admin.from('followers').delete().eq('follower_id', followerId).eq('following_id', followingId);
+    if (result.error) results.push({ name: 'cleanup QA mutual-friend fixture', passed: false, reason: result.error.code });
+  }
+  for (const [table, column, id] of [['community_invites', 'community_id', communityId], ['community_join_requests', 'id', requestId], ['community_memberships', 'community_id', communityId], ['communities', 'id', communityId]]) {
     const result = await admin.from(table).delete().eq(column, id);
     if (result.error) results.push({ name: `cleanup ${table}`, passed: false, reason: result.error.code });
   }
