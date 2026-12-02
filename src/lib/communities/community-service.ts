@@ -726,7 +726,7 @@ export class CommunityService {
   static async listInvitations(userId: string) {
     const result = await supabase
       .from("community_invites")
-      .select("*,community:communities(id,name,description,avatar_url)")
+      .select("*,community:communities(id,name,description,avatar_url,type)")
       .eq("invited_user_id", userId)
       .eq("status", "pending")
       .gt("expires_at", new Date().toISOString())
