@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
       .select('status').eq('challenge_id',body.id).maybeSingle();
     if (existingRewardError) return NextResponse.json({ error:'Could not verify existing reward configuration' }, { status:503 });
     if (existingReward && existingReward.status !== 'draft')
-      return NextResponse.json({ error:'An approved or committed reward cannot be edited. Cancel it and create a separately reviewed challenge instead.' }, { status:409 });
+      return NextResponse.json({ error:'An approved or committed reward cannot be edited. Create a new challenge for a revised giveaway.' }, { status:409 });
     const unitCost = body.valueKobo;
     if (unitCost * body.winnerCount > body.budgetKobo)
       return NextResponse.json({ error: 'Reward total exceeds the approved budget' }, { status: 400 });
