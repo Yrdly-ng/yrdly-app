@@ -42,7 +42,7 @@ Keep `daily_prompts`, its one-question-per-Nigeria-date rule, existing APIs, sch
 - Complete loading, empty, error, retry, offline, expired and moderation-pending states; responsive 320px/tablet/desktop; accessibility.
 - Additive migrations; server-side admin authorization, challenge window/scope validation, eligibility checks, rate limits, idempotency, duplicate prevention, existing post moderation/reporting rules and reward audit fields.
 - Typecheck, lint, unit/API/database tests, production web build, native tests/build, and Playwright/device QA pass.
-- Staging rehearsal: at least 3 challenges across formats plus one test giveaway with no real reward transfer.
+- Isolated QA rehearsal: at least 3 challenges across formats plus one test giveaway with no real reward transfer. Use the dedicated QA branch; do not reset, rebase or apply challenge migrations to the legacy persistent Staging branch.
 - Production release gate: owner approval of content, funding budget, eligibility and notification scope; web and mobile release candidates ship together.
 
 ## Success measurement
@@ -51,10 +51,10 @@ Track unique eligible viewers, unique participants, viewer-to-participant conver
 Initial 30-day targets (re-baseline after week one): 10% viewer-to-participant conversion; 5+ submissions per national challenge; 2+ comments per discussion submission; 20% 7-day participant return; 95% of verified rewards fulfilled within 48 hours; zero budget overruns; zero unresolved P0/P1 security defects.
 
 ## Release gates
-1. Staging migration applied and verified.
+1. Additive migration applied and verified on the isolated QA branch; no production or legacy Staging migration changes.
 2. Admin workflow and content reviewed without production publication.
 3. Shared web/native acceptance suite passes.
-4. Test giveaway rehearsed with test accounts; no real transfer.
+4. Test giveaway rehearsed with disposable QA accounts; no real transfer.
 5. YRDLY explicitly approves production budget, content, eligibility and notification scope.
 6. Web and mobile deployed together; errors and participation monitored for 72 hours.
 
