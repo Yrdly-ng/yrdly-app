@@ -18,7 +18,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));\n await db.exec(fs.readFileSync('supabase/migrations/20261202012000_database_winner_draw.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -88,5 +88,52 @@ test('database rejects giveaway budgets below the estimated cost for all winners
  VALUES ($1,'yrdly','airtime','MTN',10000,2,19999,'The budget is intentionally one kobo short')`,[challenge]),/daily_challenge_reward_budget_covers_winners/);
  await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms)
  VALUES ($1,'yrdly','airtime','MTN',10000,2,20000,'This budget covers the estimated reward cost')`,[challenge]);
+ await db.close();
+});
+
+test('database winner draw atomically selects only verified good-standing entries',async()=>{
+ const db=await fixture();const admin=id(51),one=id(52),two=id(53),unverified=id(54),suspended=id(55),banned=id(56);const challenge=id(57);
+ await db.query(`INSERT INTO users(id,is_admin,phone_verified,status,is_suspended,is_banned) VALUES
+ ($1,true,false,'active',false,false),($2,false,true,'active',false,false),($3,false,true,'active',false,false),
+ ($4,false,false,'active',false,false),($5,false,true,'active',true,false),($6,false,true,'active',false,true)`,
+ [admin,one,two,unverified,suspended,banned]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'QA winner draw','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()-interval '1 hour','active')`,[challenge]);
+ await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,'yrdly','airtime','any',10000,2,20000,'Two eligible verified users can receive airtime','approved')`,[challenge]);
+ await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,created_at)
+ VALUES ($1,'Eligible one','entry one','General','public','approved',$6,now()-interval '2 hours'),
+ ($2,'Eligible two','entry two','General','public','approved',$6,now()-interval '2 hours'),
+ ($3,'Unverified','entry three','General','public','approved',$6,now()-interval '2 hours'),
+ ($4,'Suspended','entry four','General','public','approved',$6,now()-interval '2 hours'),
+ ($5,'Banned','entry five','General','public','approved',$6,now()-interval '2 hours')`,
+ [one,two,unverified,suspended,banned,challenge]);
+ const result=await db.query('SELECT public.draw_daily_challenge_winners($1,$2) AS result',[challenge,admin]);
+ assert.equal(result.rows[0].result.eligible_entry_count,2);
+ assert.equal(result.rows[0].result.winners.length,2);
+ assert.deepEqual(new Set(result.rows[0].result.winners.map(w=>w.user_id)),new Set([one,two]));
+ const statuses=await db.query('SELECT status FROM daily_challenges WHERE id=$1',[challenge]);
+ assert.equal(statuses.rows[0].status,'closed');
+ const reward=await db.query('SELECT status FROM daily_challenge_rewards WHERE challenge_id=$1',[challenge]);
+ assert.equal(reward.rows[0].status,'locked');
+ await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/already been selected/);
+ await db.close();
+});
+
+test('database winner draw refuses to select when no eligible entries exist',async()=>{
+ const db=await fixture();const admin=id(61),unverified=id(62),challenge=id(63);
+ await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
+ await db.query('INSERT INTO users(id,phone_verified) VALUES ($1,false)',[unverified]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'QA no eligible entries','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()-interval '1 hour','active')`,[challenge]);
+ await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,'yrdly','airtime','any',10000,1,10000,'One verified user can receive airtime','approved')`,[challenge]);
+ await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,created_at)
+ VALUES ($1,'Unverified','entry','General','public','approved',$2,now()-interval '2 hours')`,[unverified,challenge]);
+ await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/No entries meet the verified-account eligibility requirement/);
+ const challengeState=await db.query('SELECT status FROM daily_challenges WHERE id=$1',[challenge]);
+ const rewardState=await db.query('SELECT status FROM daily_challenge_rewards WHERE challenge_id=$1',[challenge]);
+ assert.equal(challengeState.rows[0].status,'active');
+ assert.equal(rewardState.rows[0].status,'approved');
  await db.close();
 });
