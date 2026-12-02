@@ -278,6 +278,43 @@ ALTER TABLE public.daily_challenge_reward_monthly_budgets ENABLE ROW LEVEL SECUR
 REVOKE ALL ON public.daily_challenge_reward_monthly_budgets FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.daily_challenge_reward_monthly_budgets TO service_role;
 
+CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_budget_audit (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  period_start date NOT NULL,
+  previous_budget_kobo bigint,
+  new_budget_kobo bigint NOT NULL,
+  actor_id uuid REFERENCES public.users(id) ON DELETE RESTRICT,
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.daily_challenge_reward_budget_audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.daily_challenge_reward_budget_audit FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.daily_challenge_reward_budget_audit TO service_role;
+
+CREATE OR REPLACE FUNCTION public.audit_daily_challenge_monthly_budget_change()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  INSERT INTO public.daily_challenge_reward_budget_audit(period_start,previous_budget_kobo,new_budget_kobo,actor_id)
+  VALUES (NEW.period_start,CASE WHEN TG_OP='UPDATE' THEN OLD.budget_kobo ELSE NULL END,NEW.budget_kobo,NEW.updated_by);
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.audit_daily_challenge_monthly_budget_change() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS audit_daily_challenge_monthly_budget_change_trigger ON public.daily_challenge_reward_monthly_budgets;
+CREATE TRIGGER audit_daily_challenge_monthly_budget_change_trigger
+  AFTER INSERT OR UPDATE ON public.daily_challenge_reward_monthly_budgets
+  FOR EACH ROW EXECUTE FUNCTION public.audit_daily_challenge_monthly_budget_change();
+
+CREATE OR REPLACE FUNCTION public.prevent_daily_challenge_reward_budget_audit_mutation()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  RAISE EXCEPTION 'Monthly reward budget audit records are append-only' USING ERRCODE='42501';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.prevent_daily_challenge_reward_budget_audit_mutation() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS prevent_daily_challenge_reward_budget_audit_mutation_trigger ON public.daily_challenge_reward_budget_audit;
+CREATE TRIGGER prevent_daily_challenge_reward_budget_audit_mutation_trigger
+  BEFORE UPDATE OR DELETE ON public.daily_challenge_reward_budget_audit
+  FOR EACH ROW EXECUTE FUNCTION public.prevent_daily_challenge_reward_budget_audit_mutation();
 CREATE OR REPLACE FUNCTION public.set_daily_challenge_monthly_budget(
   p_period_start date, p_budget_kobo bigint, p_admin_id uuid
 ) RETURNS TABLE(period_start date, budget_kobo bigint, committed_budget_kobo bigint)
