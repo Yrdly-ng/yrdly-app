@@ -151,6 +151,7 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(rewardOperationsMigration,/approve_daily_challenge_reward/);
  assert.match(rewardOperationsMigration,/set_daily_challenge_monthly_budget/);
  assert.match(adminApi,/set_daily_challenge_monthly_budget/);
+ assert.match(adminApi,/get_daily_challenge_monthly_reward_budgets/);
  assert.match(adminApi,/approve_daily_challenge_reward/);
  assert.match(admin,/Monthly YRDLY giveaway budget/);
  assert.match(rewardOperationsMigration,/REVOKE ALL ON public\.daily_challenge_reward_audit FROM PUBLIC, anon, authenticated/);
