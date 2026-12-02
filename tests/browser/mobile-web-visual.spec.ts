@@ -833,3 +833,30 @@ test("authenticated map route renders Google Maps when the QA key is configured"
   mkdirSync(OUTPUT, { recursive: true });
   await page.screenshot({ path: `${OUTPUT}/authenticated-map-google-maps.png` });
 });
+
+
+test("authenticated Explore Communities exposes People, Businesses and Groups", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginQaBuyer(page);
+  await page.goto("/explore?tab=discover&mode=communities");
+  const modes = page.getByRole("tablist", { name: "Discover modes" });
+  await expect(modes.getByRole("tab", { name: "Communities", exact: true })).toHaveAttribute("aria-selected", "true");
+  const sections = page.getByRole("navigation", { name: "Community sections" });
+  await expect(sections).toBeVisible();
+  const people = sections.getByRole("button", { name: "People", exact: true });
+  await people.click();
+  await expect(people).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
+  const businesses = sections.getByRole("button", { name: "Businesses", exact: true });
+  await businesses.click();
+  await expect(businesses).toHaveAttribute("aria-pressed", "true");
+  const groups = sections.getByRole("button", { name: "Groups", exact: true });
+  await groups.click();
+  await expect(groups).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Find groups", { exact: true })).toBeVisible({ timeout: 30000 });
+  await modes.getByRole("tab", { name: "Nearby", exact: true }).click();
+  await expect(sections).toHaveCount(0);
+  await modes.getByRole("tab", { name: "My circle", exact: true }).click();
+  await expect(sections).toHaveCount(0);
+});
