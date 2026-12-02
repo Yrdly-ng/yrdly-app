@@ -9,6 +9,7 @@ const management = fs.readFileSync(path.join(root, 'src/components/communities/C
 const hub = fs.readFileSync(path.join(root, 'src/components/communities/CommunityHub.tsx'), 'utf8');
 const directory = fs.readFileSync(path.join(root, 'src/components/communities/CommunityDirectory.tsx'), 'utf8');
 const workspace = fs.readFileSync(path.join(root, 'src/components/communities/CommunityWorkspace.tsx'), 'utf8');
+const membershipAdapter = fs.readFileSync(path.join(root, 'supabase/migrations/20261202072000_fix_community_legacy_trigger_authenticator_context.sql'), 'utf8');
 
 test('web community member queries default to active memberships and expose banned members separately', () => {
   assert.match(service, /members\(id: string, query = "", page = 0, status: "active" \| "banned" = "active"\)/);
@@ -45,4 +46,12 @@ test('web people discovery uses the shared privacy-safe server RPC', () => {
   assert.match(people, /type PeopleFilter = "all" \| "mutuals" \| "sellers"/);
   assert.doesNotMatch(people, /\.from\("public_profiles"\)/);
   assert.doesNotMatch(people, /profile\?\.blocked_users/);
+});
+
+
+test('legacy membership adapter bypasses privileged RPC writes and routes PostgREST requests safely', () => {
+  assert.match(membershipAdapter, /LANGUAGE plpgsql\\s+SECURITY INVOKER/i);
+  assert.match(membershipAdapter, /current_user NOT IN \\( 'authenticated', 'authenticator' \\)/i);
+  assert.match(membershipAdapter, /auth.role\\(\\) IS DISTINCT FROM 'authenticated'/i);
+  assert.doesNotMatch(membershipAdapter, /pg_trigger_depth/);
 });
