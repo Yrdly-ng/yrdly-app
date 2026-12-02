@@ -25,6 +25,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202013725_fix_daily_challenge_winner_draw_duplicate_guard.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202012717_reconcile_challenge_reward_fulfilment.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202012927_audit_reward_recipient_contact_access.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202013926_enforce_challenge_read_scope.sql','utf8'));
