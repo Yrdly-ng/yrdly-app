@@ -70,3 +70,19 @@ test("business category navigation preserves the active Communities destination"
   assert.match(hub, /\/explore\?tab=discover&mode=communities/);
   assert.match(hub, /<BusinessesScreen backTarget=\{businessBackTarget\} \/>/);
 });
+
+test("privacy-safe people search migration excludes undiscoverable and blocked accounts", () => {
+  const migration = read("supabase/migrations/20261201162550_community_people_search_v1.sql");
+  assert.match(migration, /u\.discoverable is true/);
+  assert.match(migration, /u\.is_banned/);
+  assert.match(migration, /u\.is_suspended/);
+  assert.match(migration, /public\.user_blocks/);
+  assert.match(migration, /grant execute on function public\.search_discoverable_people/);
+});
+
+test("production owner-successor guard migration is tracked at its applied version", () => {
+  const migration = read("supabase/migrations/20261202041814_community_owner_successor_account_guard.sql");
+  assert.match(migration, /guard_community_owner_successor/);
+  assert.match(migration, /revoke all privileges on function/);
+  assert.match(migration, /grant update \(approval_status, reviewed_by, reviewed_at, rejection_reason\)/);
+});
