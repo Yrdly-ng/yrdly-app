@@ -66,8 +66,8 @@ export async function GET(request: NextRequest) {
     const businessOrderIds = transactions.filter((tx) => tx.item_type === 'business_order').map((tx) => tx.item_id);
     const [{ data: businessOrders }, { data: businessOrderLines }] = businessOrderIds.length > 0
       ? await Promise.all([
-          supabaseAdmin.from('business_orders').select('id,business_id').in('id', businessOrderIds),
-          supabaseAdmin.from('business_order_items').select('id,order_id,product_title,product_image,quantity,unit_price,line_total').in('order_id', businessOrderIds).order('created_at', { ascending: true }),
+          (supabaseAdmin as any).from('business_orders').select('id,business_id').in('id', businessOrderIds),
+          (supabaseAdmin as any).from('business_order_items').select('id,order_id,product_title,product_image,quantity,unit_price,line_total').in('order_id', businessOrderIds).order('created_at', { ascending: true }),
         ])
       : [{ data: [] }, { data: [] }];
     const businessIds = Array.from(new Set((businessOrders || []).map((order) => order.business_id)));
