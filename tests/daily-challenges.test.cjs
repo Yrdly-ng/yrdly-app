@@ -56,6 +56,8 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(drawMigration,/eligible_count/);
  assert.match(adminApi,/delivery_reference/);
  assert.match(adminApi,/reconcile_daily_challenge_reward_fulfilment/);
+ assert.match(adminApi,/\['active','scheduled','paused'\]/);
+ assert.match(fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8'),/\['active','scheduled','paused'\]\.includes\(c\.status\)/);
  assert.match(reconcileMigration,/FOR UPDATE/);
  assert.match(reconcileMigration,/outstanding_winners = 0/);
  assert.match(adminApi,/get_recipient_contact/);
