@@ -384,7 +384,7 @@ export function CommunityDirectory({
           )}
           <button
             className={communityButton}
-            onClick={() => void load()
+            onClick={() => void load()}
             aria-label="Refresh communities"
           >
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
