@@ -34,6 +34,9 @@ test('only admins publish challenges and self-funded rewards',()=>{
 test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(adminApi,/randomInt/);
  assert.match(adminApi,/phone_verified === true/);
+ assert.match(adminApi,/user\.status === 'active'/);
+ assert.match(adminApi,/user\.is_suspended !== true/);
+ assert.match(adminApi,/user\.is_banned !== true/);
  assert.match(adminApi,/eq\('visibility','public'\)/);
  assert.match(fs.readFileSync('src/app/(app)/admin/daily-challenges/page.tsx','utf8'),/useLocationData/);
  assert.match(adminApi,/selection_batch/);
