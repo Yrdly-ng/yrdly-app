@@ -148,6 +148,26 @@ export async function POST(request: NextRequest) {
     if (!data) return NextResponse.json({ error: 'Winner selection returned no result' }, { status: 503 });
     return NextResponse.json(data);
   }
+  if (body.action === 'get_recipient_contact') {
+    if (!UUID.test(body.winnerId ?? '')) return NextResponse.json({ error:'Invalid winner' }, { status:400 });
+    const { data: winner, error: winnerError } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,user_id,delivery_status').eq('id',body.winnerId).maybeSingle();
+    if (winnerError) return NextResponse.json({ error:'Could not verify winner' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
+    if (!['pending','verified'].includes(winner.delivery_status))
+      return NextResponse.json({ error:'Recipient details are unavailable for this fulfilment state' }, { status:409 });
+    const { data: recipient, error: recipientError } = await supabaseAdmin.from('users')
+      .select('id,name,phone,phone_verified,status,is_suspended,is_banned').eq('id',winner.user_id).maybeSingle();
+    if (recipientError) return NextResponse.json({ error:'Could not verify recipient account' }, { status:503 });
+    if (!recipient || recipient.phone_verified !== true || !recipient.phone ||
+        recipient.status !== 'active' || recipient.is_suspended === true || recipient.is_banned === true)
+      return NextResponse.json({ error:'Recipient no longer meets verified-account requirements' }, { status:409 });
+    const { error: auditError } = await supabaseAdmin.from('daily_challenge_reward_contact_access_logs').insert({
+      winner_id:winner.id,admin_id:auth.user.id,purpose:'reward_fulfilment',
+    });
+    if (auditError) return NextResponse.json({ error:'Recipient access could not be audited; details were not revealed' }, { status:503 });
+    return NextResponse.json({ recipient:{name:recipient.name,phone:recipient.phone,phone_verified:true} });
+  }
   if (body.action === 'reconcile_reward') {
     if (!UUID.test(body.id ?? '')) return NextResponse.json({ error:'Invalid challenge' }, { status:400 });
     const { data, error } = await supabaseAdmin.rpc('reconcile_daily_challenge_reward_fulfilment', {
