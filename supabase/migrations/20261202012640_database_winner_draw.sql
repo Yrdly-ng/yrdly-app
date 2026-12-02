@@ -32,19 +32,19 @@ BEGIN
     RAISE EXCEPTION 'The challenge must have ended before selecting winners' USING ERRCODE='23514';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM public.daily_challenge_winners
+     WHERE challenge_id = p_challenge_id
+  ) THEN
+    RAISE EXCEPTION 'Winners have already been selected for this challenge' USING ERRCODE='23514';
+  END IF;
+
   SELECT * INTO reward_row
     FROM public.daily_challenge_rewards
    WHERE challenge_id = p_challenge_id
    FOR UPDATE;
   IF NOT FOUND OR reward_row.status NOT IN ('approved','locked') THEN
     RAISE EXCEPTION 'An approved YRDLY-funded reward is required' USING ERRCODE='23514';
-  END IF;
-
-  IF EXISTS (
-    SELECT 1 FROM public.daily_challenge_winners
-     WHERE challenge_id = p_challenge_id
-  ) THEN
-    RAISE EXCEPTION 'Winners have already been selected for this challenge' USING ERRCODE='23514';
   END IF;
 
   SELECT count(*)::integer INTO eligible_count
