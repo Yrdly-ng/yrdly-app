@@ -833,3 +833,34 @@ test("authenticated map route renders Google Maps when the QA key is configured"
   mkdirSync(OUTPUT, { recursive: true });
   await page.screenshot({ path: `${OUTPUT}/authenticated-map-google-maps.png` });
 });
+
+test("Explore Communities keeps People, Businesses and Groups inside one destination", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginQaBuyer(page);
+  await page.goto("/explore", { waitUntil: "domcontentloaded" });
+
+  const modes = page.getByRole("tablist", { name: "Discover modes" });
+  await expect(modes.getByRole("tab", { name: "Nearby" })).toBeVisible();
+  await expect(modes.getByRole("tab", { name: "My circle" })).toBeVisible();
+  await modes.getByRole("tab", { name: "Communities" }).tap();
+
+  const sections = page.getByRole("navigation", { name: "Community sections" });
+  await expect(sections).toBeVisible();
+  await expect(sections.getByRole("button", { name: "People" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
+
+  await sections.getByRole("button", { name: "Businesses" }).tap();
+  await expect(page.getByRole("heading", { name: /Your local directory/ })).toBeVisible();
+
+  await sections.getByRole("button", { name: "Groups" }).tap();
+  await expect(page.getByRole("heading", { name: "Groups" })).toBeVisible();
+  await expect(page.getByText("Find people who share what you are into.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create group" }).or(page.getByRole("link", { name: "Verify to create" }))).toBeVisible();
+
+  await sections.getByRole("button", { name: "People" }).tap();
+  await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
+  await expect(modes.getByRole("tab", { name: "Communities" })).toHaveAttribute("aria-selected", "true");
+  mkdirSync(OUTPUT, { recursive: true });
+  await page.screenshot({ path: `${OUTPUT}/explore-community-hub-mobile.png`, fullPage: true });
+});
