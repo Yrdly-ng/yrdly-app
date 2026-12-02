@@ -64,12 +64,12 @@ try {
     assert.equal(membership.role, 'member');
     assert.equal(membership.status, 'active');
   });
-  await check('members leave through the guarded community action', async () => {
-    ok(await actors.non_admin.rpc('community_action', {
-      p_community_id: communityId,
-      p_action: 'leave',
-      p_data: {},
-    }));
+  await check('members leave through the guarded legacy membership trigger', async () => {
+    // Exercise the compatibility table-write path. The BEFORE DELETE trigger
+    // must route this request through the private guarded action and persist
+    // status=left without requiring the internal RPC to be exposed via PostgREST.
+    ok(await actors.non_admin.from('community_memberships').delete()
+      .eq('community_id', communityId).eq('user_id', seed.users.non_admin));
     const membership = ok(await admin.from('community_memberships').select('status')
       .eq('community_id', communityId).eq('user_id', seed.users.non_admin).single());
     assert.equal(membership.status, 'left');
