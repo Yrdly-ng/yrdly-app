@@ -843,22 +843,22 @@ test("Explore Communities keeps People, Businesses and Groups inside one destina
   const modes = page.getByRole("tablist", { name: "Discover modes" });
   await expect(modes.getByRole("tab", { name: "Nearby" })).toBeVisible();
   await expect(modes.getByRole("tab", { name: "My circle" })).toBeVisible();
-  await modes.getByRole("tab", { name: "Communities" }).tap();
+  await modes.getByRole("tab", { name: "Communities" }).click();
 
   const sections = page.getByRole("navigation", { name: "Community sections" });
   await expect(sections).toBeVisible();
   await expect(sections.getByRole("button", { name: "People" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
 
-  await sections.getByRole("button", { name: "Businesses" }).tap();
+  await sections.getByRole("button", { name: "Businesses" }).click();
   await expect(page.getByRole("heading", { name: /Your local directory/ })).toBeVisible();
 
-  await sections.getByRole("button", { name: "Groups" }).tap();
+  await sections.getByRole("button", { name: "Groups" }).click();
   await expect(page.getByRole("heading", { name: "Groups" })).toBeVisible();
   await expect(page.getByText("Find people who share what you are into.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Create group" }).or(page.getByRole("link", { name: "Verify to create" }))).toBeVisible();
 
-  await sections.getByRole("button", { name: "People" }).tap();
+  await sections.getByRole("button", { name: "People" }).click();
   await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
   await expect(modes.getByRole("tab", { name: "Communities" })).toHaveAttribute("aria-selected", "true");
   mkdirSync(OUTPUT, { recursive: true });
