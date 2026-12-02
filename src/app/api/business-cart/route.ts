@@ -8,13 +8,13 @@ export async function GET(request: NextRequest) {
   const businessId = request.nextUrl.searchParams.get('businessId');
   if (!businessId) return NextResponse.json({ error: 'businessId is required' }, { status: 400 });
 
-  const { data: cart, error: cartError } = await supabaseAdmin
+  const { data: cart, error: cartError } = await (supabaseAdmin as any)
     .from('business_carts').select('id,business_id,buyer_id,updated_at')
     .eq('buyer_id', user.id).eq('business_id', businessId).maybeSingle();
   if (cartError) return NextResponse.json({ error: 'Could not load cart' }, { status: 500 });
   if (!cart) return NextResponse.json({ cart: null, items: [] });
 
-  const { data: items, error: itemsError } = await supabaseAdmin
+  const { data: items, error: itemsError } = await (supabaseAdmin as any)
     .from('business_cart_items')
     .select('id,quantity,catalog_item_id,catalog_items(id,business_id,title,description,price,images,in_stock,quantity,inventory_count,moderation_status)')
     .eq('cart_id', cart.id).order('created_at', { ascending: true });
@@ -52,12 +52,12 @@ export async function POST(request: NextRequest) {
       .select('id').single();
     if (cartError || !cart) throw cartError || new Error('Could not create cart');
 
-    const { data: existing } = await supabaseAdmin.from('business_cart_items')
+    const { data: existing } = await (supabaseAdmin as any).from('business_cart_items')
       .select('id,quantity').eq('cart_id', cart.id).eq('catalog_item_id', itemId).maybeSingle();
 
     if (action === 'remove') {
       if (existing) {
-        const { error: deleteError } = await supabaseAdmin.from('business_cart_items').delete().eq('id', existing.id);
+        const { error: deleteError } = await (supabaseAdmin as any).from('business_cart_items').delete().eq('id', existing.id);
         if (deleteError) throw deleteError;
       }
     } else {
@@ -66,13 +66,13 @@ export async function POST(request: NextRequest) {
       if (!Number.isInteger(nextQuantity) || nextQuantity < 1 || nextQuantity > 99 || nextQuantity > stock || !product.in_stock) {
         return NextResponse.json({ error: 'Requested quantity is not available' }, { status: 409 });
       }
-      const { error: saveError } = await supabaseAdmin.from('business_cart_items').upsert(
+      const { error: saveError } = await (supabaseAdmin as any).from('business_cart_items').upsert(
         { cart_id: cart.id, catalog_item_id: itemId, quantity: nextQuantity },
         { onConflict: 'cart_id,catalog_item_id' }
       );
       if (saveError) throw saveError;
     }
-    await supabaseAdmin.from('business_carts').update({ updated_at: new Date().toISOString() }).eq('id', cart.id);
+    await (supabaseAdmin as any).from('business_carts').update({ updated_at: new Date().toISOString() }).eq('id', cart.id);
     return GET(new NextRequest(new URL(`/api/business-cart?businessId=${encodeURIComponent(businessId)}`, request.url), {
       headers: { authorization: request.headers.get('authorization') || '' },
     }));
