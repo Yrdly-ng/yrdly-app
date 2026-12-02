@@ -50,8 +50,8 @@ test('web people discovery uses the shared privacy-safe server RPC', () => {
 
 
 test('legacy membership adapter bypasses privileged RPC writes and routes PostgREST requests safely', () => {
-  assert.match(membershipAdapter, /LANGUAGE plpgsql\s+SECURITY INVOKER/i);
-  assert.match(membershipAdapter, /current_user NOT IN \('authenticated', 'authenticator'\)/i);
-  assert.match(membershipAdapter, /auth\.role\(\) IS DISTINCT FROM 'authenticated'/i);
-  assert.doesNotMatch(membershipAdapter, /pg_trigger_depth/);
+  assert.ok(membershipAdapter.includes('LANGUAGE plpgsql\nSECURITY INVOKER'));
+  assert.ok(membershipAdapter.includes("current_user NOT IN ('authenticated', 'authenticator')"));
+  assert.ok(membershipAdapter.includes("auth.role() IS DISTINCT FROM 'authenticated'"));
+  assert.ok(!membershipAdapter.includes('pg_trigger_depth'));
 });
