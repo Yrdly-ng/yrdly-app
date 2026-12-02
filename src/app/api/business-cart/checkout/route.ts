@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     const { data: reservation, error: reservationError } = await (supabaseAdmin as any).rpc('create_business_order_reservation', {
       p_cart_id: cartId,
       p_buyer_id: user.id,
-      p_delivery_details: body?.deliveryDetails && typeof body.deliveryDetails === 'object' ? body.deliveryDetails : { option: 'face_to_face' },
+      p_delivery_details: { option: 'face_to_face' },
       p_commission_rate: MARKETPLACE_CONSTANTS.COMMISSION_RATE,
     });
     if (reservationError || !reservation) {
