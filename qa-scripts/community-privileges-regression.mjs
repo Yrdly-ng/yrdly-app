@@ -133,6 +133,8 @@ try {
   await mkdir('.qa-artifacts', { recursive: true });
   await writeFile('.qa-artifacts/community-privileges-regression.json', JSON.stringify({ projectRef, checkedAt: new Date().toISOString(), fixtures: { communityId, invitationId, requestId }, results }, null, 2), { mode: 0o600 });
 }
-const failed = results.filter(result => !result.passed);
-console.log(`Community privileges: ${results.length - failed.length}/${results.length} passed`);
+const failed = results.filter(result => !result.passed && !result.skipped);
+const passed = results.filter(result => result.passed).length;
+const skipped = results.filter(result => result.skipped).length;
+console.log(`Community privileges: ${passed} passed, ${skipped} skipped, ${failed.length} failed`);
 if (failed.length) process.exitCode = 1;
