@@ -1,0 +1,16 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const service = fs.readFileSync(path.join(root, 'src/lib/communities/community-service.ts'), 'utf8');
+const management = fs.readFileSync(path.join(root, 'src/components/communities/CommunityManagement.tsx'), 'utf8');
+
+test('web community member queries default to active memberships and expose banned members separately', () => {
+  assert.match(service, /members\(id: string, query = "", page = 0, status: "active" \| "banned" = "active"\)/);
+  assert.match(service, /\.eq\("status", status\)/);
+  assert.match(management, /tab === "banned".*CommunityService\.members\(community\.id, query, 0, "banned"\)/s);
+  assert.match(management, /title: "Banned members"/);
+  assert.match(management, /\["members", "banned"\]\.includes\(tab\)/);
+});
