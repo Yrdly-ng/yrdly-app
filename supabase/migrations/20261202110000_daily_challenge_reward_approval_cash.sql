@@ -156,6 +156,32 @@ CREATE TRIGGER guard_daily_challenge_reward_winner_transition_trigger
   FOR EACH ROW EXECUTE FUNCTION public.guard_daily_challenge_reward_winner_transition();
 
 
+CREATE OR REPLACE FUNCTION public.guard_approved_daily_challenge_reward_immutability()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF OLD.status <> 'draft' AND (
+    NEW.status = 'draft' OR
+    NEW.challenge_id IS DISTINCT FROM OLD.challenge_id OR
+    NEW.funding_source IS DISTINCT FROM OLD.funding_source OR
+    NEW.reward_type IS DISTINCT FROM OLD.reward_type OR
+    NEW.network IS DISTINCT FROM OLD.network OR
+    NEW.data_size_mb IS DISTINCT FROM OLD.data_size_mb OR
+    NEW.value_kobo IS DISTINCT FROM OLD.value_kobo OR
+    NEW.winner_count IS DISTINCT FROM OLD.winner_count OR
+    NEW.budget_kobo IS DISTINCT FROM OLD.budget_kobo OR
+    NEW.terms IS DISTINCT FROM OLD.terms OR
+    NEW.budget_period IS DISTINCT FROM OLD.budget_period
+  ) THEN
+    RAISE EXCEPTION 'An approved or committed reward cannot be edited or reset to draft' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.guard_approved_daily_challenge_reward_immutability() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS guard_approved_daily_challenge_reward_immutability_trigger ON public.daily_challenge_rewards;
+CREATE TRIGGER guard_approved_daily_challenge_reward_immutability_trigger
+  BEFORE UPDATE ON public.daily_challenge_rewards
+  FOR EACH ROW EXECUTE FUNCTION public.guard_approved_daily_challenge_reward_immutability();
 CREATE OR REPLACE FUNCTION public.audit_daily_challenge_reward_approval()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
