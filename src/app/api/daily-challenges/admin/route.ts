@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomInt, randomUUID } from 'node:crypto';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 
@@ -138,40 +137,16 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'draw_winners') {
-    const { data: challenge } = await supabaseAdmin.from('daily_challenges').select('id,status,ends_at').eq('id',body.id).maybeSingle();
-    if (!challenge || Date.parse(challenge.ends_at) > Date.now() || !['active','closed'].includes(challenge.status))
-      return NextResponse.json({ error:'The challenge must have ended before selecting winners' }, { status:409 });
-    if (challenge.status === 'active') {
-      await supabaseAdmin.from('daily_challenges').update({status:'closed',updated_at:new Date().toISOString()}).eq('id',body.id).eq('status','active');
+    const { data, error } = await supabaseAdmin.rpc('draw_daily_challenge_winners', {
+      p_challenge_id: body.id,
+      p_admin_id: auth.user.id,
+    });
+    if (error) {
+      const status = error.code === '42501' ? 403 : error.code === '23514' ? 409 : 503;
+      return NextResponse.json({ error: status === 503 ? 'Winner selection could not be completed' : error.message }, { status });
     }
-    const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
-      .select('id,winner_count,budget_kobo,value_kobo,status').eq('challenge_id',body.id).maybeSingle();
-    if (!reward || !['approved','locked'].includes(reward.status))
-      return NextResponse.json({ error:'An approved YRDLY-funded reward is required' }, { status:409 });
-    const { data: existing } = await supabaseAdmin.from('daily_challenge_winners').select('id').eq('challenge_id',body.id).limit(1);
-    if (existing?.length) return NextResponse.json({ error:'Winners have already been selected for this challenge' }, { status:409 });
-    const { data: entries, error: entriesError } = await supabaseAdmin.from('posts')
-      .select('id,user_id').eq('daily_challenge_id',body.id).eq('moderation_status','approved').eq('visibility','public');
-    if (entriesError) return NextResponse.json({ error:'Could not load eligible entries' }, { status:503 });
-    const userIds = Array.from(new Set((entries ?? []).map(row=>row.user_id)));
-    if (!userIds.length) return NextResponse.json({ error:'There are no eligible entries' }, { status:409 });
-    const { data: verifiedUsers, error: usersError } = await supabaseAdmin.from('users')
-      .select('id,phone_verified,is_suspended,is_banned,status').in('id',userIds);
-    if (usersError) return NextResponse.json({ error:'Could not verify eligible accounts' }, { status:503 });
-    const eligible = new Set((verifiedUsers ?? []).filter(user=>user.phone_verified === true && user.status === 'active' && user.is_suspended !== true && user.is_banned !== true).map(user=>user.id));
-    const eligibleEntries = (entries ?? []).filter(row=>eligible.has(row.user_id));
-    if (!eligibleEntries.length) return NextResponse.json({ error:'No entries meet the verified-account eligibility requirement' }, { status:409 });
-    for (let i=eligibleEntries.length-1;i>0;i--) {
-      const j=randomInt(i+1);[eligibleEntries[i],eligibleEntries[j]]=[eligibleEntries[j],eligibleEntries[i]];
-    }
-    const chosen=eligibleEntries.slice(0,Math.min(reward.winner_count,eligibleEntries.length));
-    const batch=randomUUID();
-    const rows=chosen.map(row=>({challenge_id:body.id,reward_id:reward.id,user_id:row.user_id,submission_post_id:row.id,
-      selection_method:'random_draw',selection_batch:batch,eligible_entry_count:eligibleEntries.length,selected_by:auth.user!.id}));
-    const { data: saved, error: saveError } = await supabaseAdmin.from('daily_challenge_winners')
-      .insert(rows).select('id,user_id,submission_post_id,delivery_status,selected_at');
-    if (saveError) return NextResponse.json({ error:'Winner selection could not be committed. Check whether another admin already selected winners.' }, { status:409 });
-    return NextResponse.json({ selection_batch:batch,eligible_entry_count:eligibleEntries.length,winners:saved });
+    if (!data) return NextResponse.json({ error: 'Winner selection returned no result' }, { status: 503 });
+    return NextResponse.json(data);
   }
   if (body.action === 'update_delivery') {
     if (!UUID.test(body.winnerId ?? '') || !['verified','delivered','failed','cancelled'].includes(body.deliveryStatus) ||
