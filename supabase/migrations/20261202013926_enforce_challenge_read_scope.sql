@@ -1,7 +1,6 @@
--- Enforce geographic challenge visibility at the database boundary too.
--- The public API applies the same scope check, but direct REST reads must not expose
--- state/LGA/ward challenges to accounts outside their saved home area.
-CREATE OR REPLACE FUNCTION public.can_view_daily_challenge(
+-- Enforce geographic challenge visibility at the database boundary.
+-- Keep the predicate in a non-exposed schema so clients cannot probe arbitrary home areas.
+CREATE OR REPLACE FUNCTION yrdly_internal.can_view_daily_challenge(
   p_scope text,
   p_state text,
   p_lga text,
@@ -27,13 +26,16 @@ AS $scope$
   END;
 $scope$;
 
-REVOKE ALL ON FUNCTION public.can_view_daily_challenge(text,text,text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.can_view_daily_challenge(text,text,text,text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION yrdly_internal.can_view_daily_challenge(text,text,text,text)
+  FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA yrdly_internal TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION yrdly_internal.can_view_daily_challenge(text,text,text,text)
+  TO anon, authenticated;
 
 DROP POLICY IF EXISTS daily_challenges_public_read ON public.daily_challenges;
 CREATE POLICY daily_challenges_public_read ON public.daily_challenges
   FOR SELECT TO anon, authenticated
   USING (
     status IN ('active','closed','archived')
-    AND public.can_view_daily_challenge(scope,state,lga,ward)
+    AND yrdly_internal.can_view_daily_challenge(scope,state,lga,ward)
   );
