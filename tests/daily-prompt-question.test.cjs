@@ -16,11 +16,16 @@ async function readQuestion({ id = ID, status = 'approved', date = '2026-11-16',
   const query = { select(value) { calls.push(['select', value]); return this; }, eq(key, value) { calls.push([key, value]); return this; }, async maybeSingle() { return { data: { id: ID, status, prompt_date: date, question: 'What is your favourite restaurant in your area?', category: 'food' }, error }; } };
   const route = compile('src/app/api/daily-prompts/route.ts', name => {
     if (name === 'next/server') return { NextResponse: { json: (body, options = {}) => ({ body, status: options.status || 200 }) } };
+    if (name.endsWith('supabase-server')) return { getAuthenticatedUser: async () => ({ data: { user: null }, error: null }) };
     if (name.endsWith('supabase-admin')) return { supabaseAdmin: { from: () => query } };
     if (name.endsWith('daily-prompt-clock')) return { ...clock, lagosPromptClock: () => clock.lagosPromptClock(now), isVisiblePrompt: prompt => clock.isVisiblePrompt(prompt, now) };
     throw new Error(name);
   });
-  return { result: await route.GET({ nextUrl: new URL('https://qa.example/api/daily-prompts' + (id === null ? '' : '?promptId=' + encodeURIComponent(id))) }), calls };
+  const request = {
+    nextUrl: new URL('https://qa.example/api/daily-prompts' + (id === null ? '' : '?promptId=' + encodeURIComponent(id))),
+    headers: { get: () => null },
+  };
+  return { result: await route.GET(request), calls };
 }
 test('historical approved question keeps its original context and selects by ID', async () => {
   const { result, calls } = await readQuestion();
