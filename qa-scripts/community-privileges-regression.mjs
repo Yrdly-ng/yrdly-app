@@ -64,10 +64,12 @@ try {
     assert.equal(membership.role, 'member');
     assert.equal(membership.status, 'active');
   });
-  await check('legacy membership DELETE is routed through guarded leave', async () => {
-    const leave = await actors.non_admin.from('community_memberships').delete()
-      .eq('community_id', communityId).eq('user_id', seed.users.non_admin);
-    assert.equal(leave.error, null);
+  await check('members leave through the guarded community action', async () => {
+    ok(await actors.non_admin.rpc('community_action', {
+      p_community_id: communityId,
+      p_action: 'leave',
+      p_data: {},
+    }));
     const membership = ok(await admin.from('community_memberships').select('status')
       .eq('community_id', communityId).eq('user_id', seed.users.non_admin).single());
     assert.equal(membership.status, 'left');
