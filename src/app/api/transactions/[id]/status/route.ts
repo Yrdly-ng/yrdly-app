@@ -36,7 +36,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         escrow.paymentToken === initial.payluk_tx_ref &&
         String(escrow.status).toUpperCase() === 'ONGOING' &&
         String(escrow.state).toUpperCase() === 'OPENED' &&
-        paylukAmountsMatch({ ...initial, amount: initial.total_amount ?? initial.amount }, escrow);
+        paylukAmountsMatch(initial, escrow);
       if (!funded) {
         return NextResponse.json({ error: 'Payluk has not confirmed this payment as funded yet. No shipping status was changed.' }, { status: 409 });
       }
