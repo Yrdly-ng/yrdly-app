@@ -128,6 +128,7 @@ BEGIN
       'payluk_fee_mode', 'native_commission_v1',
       'inventory_reserved', true,
       'business_order_id', v_order_id,
+      'business_id', v_business.id,
       'cart_id', v_cart.id,
       'cart_version', v_cart.cart_version
     )
