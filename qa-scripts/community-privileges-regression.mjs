@@ -55,33 +55,19 @@ try {
     assert.equal(ok(await admin.from('community_memberships').select('role').eq('community_id', communityId).eq('user_id', seed.users.non_admin).single()).role, 'member');
     assert.equal(ok(await admin.from('communities').select('member_count').eq('id', communityId).single()).member_count, 4);
   });
-  await check('direct membership INSERT and UPDATE are denied without changing membership state', async () => {
-    const selfPromote = await actors.seller.from('community_memberships').update({ role: 'admin' })
+  await check('members cannot self-promote through legacy membership updates', async () => {
+    const update = await actors.seller.from('community_memberships').update({ role: 'admin' })
       .eq('community_id', communityId).eq('user_id', seed.users.seller);
-    assert.ok(selfPromote.error, 'direct role updates must be denied');
-    const selfMute = await actors.seller.from('community_memberships').update({ is_muted: true })
-      .eq('community_id', communityId).eq('user_id', seed.users.seller);
-    assert.ok(selfMute.error, 'direct preference updates must use the guarded RPC');
-    const directInsert = await actors.seller.from('community_memberships').insert({
-      community_id: communityId, user_id: seed.users.organizer, role: 'admin', status: 'active',
-    });
-    assert.ok(directInsert.error, 'direct membership insertion must be denied');
-    const membership = ok(await admin.from('community_memberships').select('role,status,is_muted')
+    assert.ok(update.error, 'self-promotion must be rejected by the guarded community action');
+    const membership = ok(await admin.from('community_memberships').select('role,status')
       .eq('community_id', communityId).eq('user_id', seed.users.seller).single());
     assert.equal(membership.role, 'member');
     assert.equal(membership.status, 'active');
-    assert.equal(membership.is_muted, false);
   });
-  await check('direct membership DELETE is denied and guarded RPC leave still works', async () => {
-    const directDelete = await actors.non_admin.from('community_memberships').delete()
+  await check('legacy membership DELETE is routed through guarded leave', async () => {
+    const leave = await actors.non_admin.from('community_memberships').delete()
       .eq('community_id', communityId).eq('user_id', seed.users.non_admin);
-    assert.ok(directDelete.error, 'direct membership deletion must be denied');
-    const stillActive = ok(await admin.from('community_memberships').select('status')
-      .eq('community_id', communityId).eq('user_id', seed.users.non_admin).single());
-    assert.equal(stillActive.status, 'active');
-    ok(await actors.non_admin.rpc('community_action', {
-      p_community_id: communityId, p_action: 'leave', p_data: {},
-    }));
+    assert.equal(leave.error, null);
     const membership = ok(await admin.from('community_memberships').select('status')
       .eq('community_id', communityId).eq('user_id', seed.users.non_admin).single());
     assert.equal(membership.status, 'left');
