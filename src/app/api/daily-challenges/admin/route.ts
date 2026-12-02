@@ -25,7 +25,17 @@ export async function GET(request: NextRequest) {
     supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,status,terms').in('challenge_id',ids),
     supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,user_id,submission_post_id,selection_method,selected_at,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
-  return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: winners ?? [] });
+  const winnerPostIds = [...new Set((winners ?? []).map(w => w.submission_post_id).filter(Boolean))];
+  const { data: winnerPosts } = winnerPostIds.length
+    ? await supabaseAdmin.from('posts').select('id,author_name,author_image').in('id', winnerPostIds)
+    : { data: [] };
+  const winnerPostsById = new Map((winnerPosts ?? []).map(post => [post.id, post]));
+  const enrichedWinners = (winners ?? []).map(winner => ({
+    ...winner,
+    entry_author_name: winnerPostsById.get(winner.submission_post_id)?.author_name ?? 'YRDLY Member',
+    entry_author_image: winnerPostsById.get(winner.submission_post_id)?.author_image ?? null,
+  }));
+  return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: enrichedWinners });
 }
 export async function POST(request: NextRequest) {
   const auth = await adminUser(request);
