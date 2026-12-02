@@ -453,3 +453,23 @@ test('manual airtime and data fulfilment require approval, channel and provider 
  assert.equal(actions.rows.length,2);
  await db.close();
 });
+
+test('a manual bank transfer reference cannot be reused for another winner',async()=>{
+ const db=await fixture();
+ const admin=id(141),userOne=id(142),userTwo=id(143),challengeOne=id(144),challengeTwo=id(145),rewardOne=id(146),rewardTwo=id(147),postOne=id(148),postTwo=id(149);
+ await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,false,true),($3,false,true)',[admin,userOne,userTwo]);
+ await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
+ VALUES ($1,'Reference QA one','Test','general','discussion','national',now()-interval '1 day',now()+interval '1 day','closed'),
+        ($2,'Reference QA two','Test','general','discussion','national',now()-interval '1 day',now()+interval '1 day','closed')`,[challengeOne,challengeTwo]);
+ await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
+ VALUES ($1,$2,'yrdly','cash',NULL,10000,1,10000,'Cash QA','locked'),
+        ($3,$4,'yrdly','cash',NULL,10000,1,10000,'Cash QA','locked')`,[rewardOne,challengeOne,rewardTwo,challengeTwo]);
+ await db.query(`INSERT INTO posts(id,user_id,author_name,text,category) VALUES ($1,$2,'Winner One','QA','General'),($3,$4,'Winner Two','QA','General')`,[postOne,userOne,postTwo,userTwo]);
+ await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch)
+ VALUES ($1,$2,$3,$4,'random_draw',1,$5),($6,$7,$8,$9,'random_draw',1,$10)`,[challengeOne,rewardOne,userOne,postOne,id(150),challengeTwo,rewardTwo,userTwo,postTwo,id(151)]);
+ await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now() WHERE challenge_id IN ($1,$3)",[challengeOne,admin,challengeTwo]);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='verified',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id IN ($1,$3)",[challengeOne,admin,challengeTwo]);
+ await db.query("UPDATE daily_challenge_winners SET delivery_status='awaiting_confirmation',delivery_channel='bank_transfer',delivery_amount_kobo=10000,delivery_reference='DUPLICATE-QA-REF',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challengeOne,admin]);
+ await assert.rejects(()=>db.query("UPDATE daily_challenge_winners SET delivery_status='awaiting_confirmation',delivery_channel='bank_transfer',delivery_amount_kobo=10000,delivery_reference='DUPLICATE-QA-REF',delivery_updated_by=$2,delivery_updated_at=now() WHERE challenge_id=$1",[challengeTwo,admin]),/duplicate key|unique constraint/i);
+ await db.close();
+});
