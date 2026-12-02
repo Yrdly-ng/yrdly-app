@@ -327,6 +327,79 @@ $$;
 REVOKE ALL ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) TO service_role;
 
+DO $
+DECLARE
+  existing_check text;
+  existing_expression text;
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO existing_check
+    FROM pg_constraint
+    WHERE conrelid='public.notifications'::regclass AND conname='notifications_type_check';
+  IF existing_check IS NULL THEN
+    RAISE EXCEPTION 'The notifications type allowlist constraint was not found';
+  ELSIF position('daily_challenge_reward' IN existing_check) = 0 THEN
+    existing_expression := substring(existing_check FROM 8 FOR char_length(existing_check)-8);
+    ALTER TABLE public.notifications DROP CONSTRAINT notifications_type_check;
+    EXECUTE format('ALTER TABLE public.notifications ADD CONSTRAINT notifications_type_check CHECK ((%s) OR type = %L)',
+      existing_expression,'daily_challenge_reward');
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.notify_daily_challenge_reward_winner_transition()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  configured_reward_type text;
+  notification_title text;
+  notification_message text;
+  notification_status text;
+BEGIN
+  SELECT reward_type INTO configured_reward_type
+    FROM public.daily_challenge_rewards WHERE id=NEW.reward_id;
+  IF OLD.approval_status IS DISTINCT FROM NEW.approval_status THEN
+    notification_status := NEW.approval_status;
+    IF NEW.approval_status = 'approved' THEN
+      notification_title := 'You won a YRDLY Daily Challenge';
+      notification_message := 'You have been selected as a winner. YRDLY is preparing your reward.';
+    ELSIF NEW.approval_status = 'rejected' THEN
+      notification_title := 'Daily Challenge reward update';
+      notification_message := 'We could not approve this reward. Please contact YRDLY support if you need help.';
+    END IF;
+    IF notification_title IS NOT NULL THEN
+      INSERT INTO public.notifications(user_id,type,title,message,related_id,related_type,data)
+      VALUES (NEW.user_id,'daily_challenge_reward',notification_title,notification_message,
+        NEW.challenge_id,'daily_challenge',jsonb_build_object('challengeId',NEW.challenge_id,
+        'winnerId',NEW.id,'rewardType',configured_reward_type,'status',notification_status,
+        'url','/challenges/'||NEW.challenge_id::text));
+    END IF;
+  END IF;
+  notification_title := NULL;
+  notification_message := NULL;
+  IF OLD.delivery_status IS DISTINCT FROM NEW.delivery_status THEN
+    IF NEW.delivery_status = 'delivered' THEN
+      notification_title := 'Your YRDLY reward has been fulfilled';
+      notification_message := 'Your reward has been sent. Check the phone number or bank account you confirmed with YRDLY.';
+    ELSIF NEW.delivery_status = 'failed' THEN
+      notification_title := 'Your YRDLY reward needs attention';
+      notification_message := 'We are reviewing a problem with delivering your reward. Our team will follow up.';
+    END IF;
+    IF notification_title IS NOT NULL THEN
+      INSERT INTO public.notifications(user_id,type,title,message,related_id,related_type,data)
+      VALUES (NEW.user_id,'daily_challenge_reward',notification_title,notification_message,
+        NEW.challenge_id,'daily_challenge',jsonb_build_object('challengeId',NEW.challenge_id,
+        'winnerId',NEW.id,'rewardType',configured_reward_type,'status',NEW.delivery_status,
+        'url','/challenges/'||NEW.challenge_id::text));
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.notify_daily_challenge_reward_winner_transition() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS notify_daily_challenge_reward_winner_transition_trigger ON public.daily_challenge_winners;
+CREATE TRIGGER notify_daily_challenge_reward_winner_transition_trigger
+  AFTER UPDATE ON public.daily_challenge_winners
+  FOR EACH ROW EXECUTE FUNCTION public.notify_daily_challenge_reward_winner_transition();
+
 COMMENT ON TABLE public.daily_challenge_reward_audit IS
   'Private immutable-style audit trail for per-winner approval and manual reward fulfilment actions.';
 COMMENT ON COLUMN public.daily_challenge_winners.approval_status IS
