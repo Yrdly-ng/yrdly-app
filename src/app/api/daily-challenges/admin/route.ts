@@ -25,18 +25,8 @@ export async function GET(request: NextRequest) {
     supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,budget_period,status,terms').in('challenge_id',ids),
     supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,reward_id,user_id,submission_post_id,selection_method,selected_at,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivery_channel,delivery_amount_kobo,cash_transfer_confirmed_by,cash_transfer_confirmed_at,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
-  const { data: monthlyBudgetRows } = await supabaseAdmin.from('daily_challenge_reward_monthly_budgets')
-    .select('period_start,budget_kobo').order('period_start',{ascending:false}).limit(12);
-  const committedByPeriod = new Map<string,number>();
-  for (const reward of rewards ?? []) {
-    if (['approved','locked','fulfilled'].includes(reward.status)) {
-      const period = String(reward.budget_period);
-      committedByPeriod.set(period,(committedByPeriod.get(period) ?? 0) + Number(reward.budget_kobo ?? 0));
-    }
-  }
-  const monthlyBudgets = (monthlyBudgetRows ?? []).map(row => ({
-    ...row, committed_budget_kobo: committedByPeriod.get(row.period_start) ?? 0,
-  }));
+  const { data: monthlyBudgets, error: budgetError } = await supabaseAdmin.rpc('get_daily_challenge_monthly_reward_budgets');
+  if (budgetError) return NextResponse.json({ error:'Could not load monthly reward budget commitments' }, { status:503 });
   const winnerPostIds = [...new Set((winners ?? []).map(w => w.submission_post_id).filter(Boolean))];
   const { data: winnerPosts } = winnerPostIds.length
     ? await supabaseAdmin.from('posts').select('id,author_name,author_image').in('id', winnerPostIds)
