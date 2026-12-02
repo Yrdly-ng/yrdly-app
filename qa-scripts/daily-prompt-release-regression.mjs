@@ -30,15 +30,18 @@ try {
   const reader=createClient(env.SUPABASE_URL,env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
   const auth=ok(await reader.auth.signInWithPassword({email:env.QA_BUYER_EMAIL,password:env.QA_BUYER_PASSWORD}));
   const headers={'Content-Type':'application/json',Authorization:`Bearer ${auth.session.access_token}`};
-  const current=await fetch(`${origin}/api/daily-prompts`);
+  const current=await fetch(`${origin}/api/daily-prompts`,{headers});
   assert.equal(current.status, 200);
-  const currentQuestion = (await current.json()).prompt;
+  const currentBody = await current.json();
+  const currentQuestion = currentBody.prompt;
   if (isOpen) {
     assert.equal(currentQuestion?.id, prompt.id, 'QA feature must expose the real approved question');
+    assert.equal(currentBody.hasAnswered, false, 'A new viewer must start in the unanswered state');
   } else {
     assert.equal(currentQuestion, null, 'Today’s question is hidden before 7 a.m. Lagos time');
+    assert.equal(currentBody.hasAnswered, false);
   }
-  const quoted=await fetch(`${origin}/api/daily-prompts?promptId=${prompt.id}`);
+  const quoted=await fetch(`${origin}/api/daily-prompts?promptId=${prompt.id}`,{headers});
   assert.equal(quoted.status,200);assert.equal((await quoted.json()).prompt?.id,prompt.id,'Post quote must resolve its stored question ID');
   const malformed=await fetch(`${origin}/api/daily-prompts?promptId=not-a-question`);assert.equal(malformed.status,400);
   const post={id:ids[0],category:'General',visibility:'public',daily_prompt_id:prompt.id,text:'YRDLY-QA response persistence regression.',state:'Abuja',lga:'Wrong client location'};
@@ -47,6 +50,9 @@ try {
   const saved=await fetch(`${origin}/api/posts`,{method:'POST',headers,body:JSON.stringify({post})});
   if (isOpen) {
     assert.equal(saved.status,200,'Real QA response API must persist the answer');
+    const answeredStatus = await fetch(`${origin}/api/daily-prompts`,{headers});
+    assert.equal(answeredStatus.status,200);
+    assert.equal((await answeredStatus.json()).hasAnswered,true,'The prompt card must collapse after the viewer answers');
     const row=ok(await admin.from('posts').select('id,user_id,daily_prompt_id,state,lga,visibility').eq('id',ids[0]).single());
     assert.equal(row.user_id,buyer);assert.equal(row.daily_prompt_id,prompt.id);assert.equal(row.state,'Lagos');assert.equal(row.lga,'Ikeja');assert.equal(row.visibility,'public');
     const retry=await fetch(`${origin}/api/posts`,{method:'POST',headers,body:JSON.stringify({post})});assert.equal(retry.status,200);
