@@ -30,7 +30,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202013926_enforce_challenge_read_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202014147_hide_challenge_read_scope_rpc.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202014405_enforce_challenge_post_read_scope.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261202014500_fix_challenge_post_read_scope.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202014607_fix_challenge_post_read_scope.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
