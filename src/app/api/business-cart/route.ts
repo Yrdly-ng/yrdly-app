@@ -35,25 +35,28 @@ export async function POST(request: NextRequest) {
     const { data: business, error: businessError } = await supabaseAdmin
       .from('businesses').select('id,owner_id,is_active,moderation_status,is_flagged')
       .eq('id', businessId).maybeSingle();
-    if (businessError || !business || !business.is_active || business.moderation_status !== 'approved' || business.is_flagged) {
+    if (businessError || !business) return NextResponse.json({ error: 'Business unavailable' }, { status: 404 });
+    if (action !== 'remove' && (!business.is_active || business.moderation_status !== 'approved' || business.is_flagged)) {
       return NextResponse.json({ error: 'Business unavailable' }, { status: 404 });
     }
-    if (business.owner_id === user.id) return NextResponse.json({ error: 'You cannot add products from your own business' }, { status: 403 });
-
-    const { data: product, error: productError } = await supabaseAdmin
-      .from('catalog_items').select('id,business_id,in_stock,quantity,inventory_count,moderation_status')
-      .eq('id', itemId).eq('business_id', businessId).maybeSingle();
-    if (productError || !product || product.moderation_status !== 'approved') {
-      return NextResponse.json({ error: 'Product unavailable' }, { status: 404 });
+    if (action !== 'remove' && business.owner_id === user.id) {
+      return NextResponse.json({ error: 'You cannot add products from your own business' }, { status: 403 });
     }
 
-    const { data: cart, error: cartError } = await supabaseAdmin
-      .from('business_carts').upsert({ buyer_id: user.id, business_id: businessId }, { onConflict: 'buyer_id,business_id' })
-      .select('id').single();
-    if (cartError || !cart) throw cartError || new Error('Could not create cart');
+    const { data: cart, error: cartError } = action === 'remove'
+      ? await (supabaseAdmin as any).from('business_carts').select('id')
+          .eq('buyer_id', user.id).eq('business_id', businessId).maybeSingle()
+      : await (supabaseAdmin as any).from('business_carts')
+          .upsert({ buyer_id: user.id, business_id: businessId }, { onConflict: 'buyer_id,business_id' })
+          .select('id').single();
+    if (cartError) throw cartError;
+    if (!cart) return GET(new NextRequest(new URL(`/api/business-cart?businessId=${encodeURIComponent(businessId)}`, request.url), {
+      headers: { authorization: request.headers.get('authorization') || '' },
+    }));
 
-    const { data: existing } = await (supabaseAdmin as any).from('business_cart_items')
+    const { data: existing, error: existingError } = await (supabaseAdmin as any).from('business_cart_items')
       .select('id,quantity').eq('cart_id', cart.id).eq('catalog_item_id', itemId).maybeSingle();
+    if (existingError) throw existingError;
 
     if (action === 'remove') {
       if (existing) {
@@ -61,9 +64,17 @@ export async function POST(request: NextRequest) {
         if (deleteError) throw deleteError;
       }
     } else {
+      const { data: product, error: productError } = await supabaseAdmin
+        .from('catalog_items').select('id,business_id,in_stock,quantity,inventory_count,moderation_status')
+        .eq('id', itemId).eq('business_id', businessId).maybeSingle();
+      if (productError || !product || product.moderation_status !== 'approved') {
+        return NextResponse.json({ error: 'Product unavailable' }, { status: 404 });
+      }
       const nextQuantity = action === 'add' ? Number(existing?.quantity || 0) + quantity : quantity;
       const stock = Number(product.quantity ?? product.inventory_count ?? (product.in_stock ? 1 : 0));
-      if (!Number.isInteger(nextQuantity) || nextQuantity < 1 || nextQuantity > 99 || nextQuantity > stock || !product.in_stock) {
+      const increasing = nextQuantity > Number(existing?.quantity || 0);
+      if (!Number.isInteger(nextQuantity) || nextQuantity < 1 || nextQuantity > 99 ||
+          (increasing && (nextQuantity > stock || !product.in_stock))) {
         return NextResponse.json({ error: 'Requested quantity is not available' }, { status: 409 });
       }
       const { error: saveError } = await (supabaseAdmin as any).from('business_cart_items').upsert(
