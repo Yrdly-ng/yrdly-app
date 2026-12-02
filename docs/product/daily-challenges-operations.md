@@ -69,7 +69,7 @@ For each selected winner:
 3. Mark the winner **Verified** before sending, then **Delivered** after successful fulfilment, and record the provider transaction/reference.
 4. If delivery fails or is cancelled, record a reason. Do not silently replace a winner; any replacement is a separately reviewed manual operation.
 
-The admin workflow tracks pending, verified, delivered, failed and cancelled states. The reward is marked fulfilled only after all selected winners have a delivered status. Public screens show winner announcements and broad delivery status only; they do not expose recipient phone numbers or provider references.
+The admin workflow tracks pending, verified, delivered, failed and cancelled states. For a pending/verified winner, an authorised admin can explicitly reveal the account's verified phone number when preparing fulfilment; each reveal is written to a private access-audit table. The reward is marked fulfilled only after all selected winners have a delivered status. Public screens show winner announcements and broad delivery status only; they do not expose recipient phone numbers or provider references.
 
 ## 7. Budget and operational controls
 
