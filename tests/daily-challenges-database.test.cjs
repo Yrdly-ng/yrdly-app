@@ -21,6 +21,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202012717_reconcile_challenge_reward_fulfilment.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202012718_audit_reward_recipient_contact_access.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
@@ -179,5 +180,17 @@ test('reward fulfilment reconciliation is safe when winners complete at differen
  assert.equal(final.rows[0].status,'fulfilled');
  const rewardState=await db.query('SELECT status FROM daily_challenge_rewards WHERE id=$1',[reward]);
  assert.equal(rewardState.rows[0].status,'fulfilled');
+ await db.close();
+});
+
+test('recipient contact audit is private to service-role operations',async()=>{
+ const db=await fixture();
+ const result=await db.query(`SELECT c.relrowsecurity AS rls,
+   has_table_privilege('authenticated','public.daily_challenge_reward_contact_access_logs','SELECT') AS authenticated_can_read,
+   has_table_privilege('service_role','public.daily_challenge_reward_contact_access_logs','INSERT') AS service_can_insert
+   FROM pg_class c WHERE c.oid='public.daily_challenge_reward_contact_access_logs'::regclass`);
+ assert.equal(result.rows[0].rls,true);
+ assert.equal(result.rows[0].authenticated_can_read,false);
+ assert.equal(result.rows[0].service_can_insert,true);
  await db.close();
 });
