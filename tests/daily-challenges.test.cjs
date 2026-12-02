@@ -127,3 +127,12 @@ test('local challenge reads are restricted by saved home area in database RLS',(
  assert.match(privateReadScopeMigration,/DROP FUNCTION public\.can_view_daily_challenge/);
  assert.match(privateReadScopeMigration,/yrdly_internal\.can_view_daily_challenge\(scope,state,lga,ward\)/);
 });
+
+test('challenge post RLS preserves existing account visibility and friendship rules',()=>{
+ const postReadMigration=fs.readFileSync('supabase/migrations/20261202014500_fix_challenge_post_read_scope.sql','utf8');
+ assert.match(postReadMigration,/TO anon, authenticated/);
+ assert.match(postReadMigration,/is_account_publicly_visible\(user_id\)/);
+ assert.match(postReadMigration,/moderation_status = 'approved'/);
+ assert.match(postReadMigration,/yrdly_internal\.can_view_daily_challenge/);
+ assert.match(postReadMigration,/audit_is_admin/);
+});
