@@ -101,7 +101,7 @@ test('database winner draw atomically selects only verified good-standing entrie
  ($4,false,false,'active',false,false),($5,false,true,'active',true,false),($6,false,true,'active',false,true)`,
  [admin,one,two,unverified,suspended,banned]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA winner draw','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()+interval '1 hour','active')`,[challenge]);
+ VALUES ($1,'QA winner draw','Share your neighbourhood story for a chance to win','general','discussion','national','2000-01-01'::timestamptz,'2999-01-01'::timestamptz,'active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,'yrdly','airtime','any',10000,2,20000,'Two eligible verified users can receive airtime','approved')`,[challenge]);
  await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,created_at)
@@ -130,7 +130,7 @@ test('database winner draw refuses to select when no eligible entries exist',asy
  await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
  await db.query('INSERT INTO users(id,phone_verified) VALUES ($1,false)',[unverified]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA no eligible entries','Share your neighbourhood story for a chance to win','general','discussion','national',now()-interval '3 hours',now()+interval '1 hour','active')`,[challenge]);
+ VALUES ($1,'QA no eligible entries','Share your neighbourhood story for a chance to win','general','discussion','national','2000-01-01'::timestamptz,'2999-01-01'::timestamptz,'active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,'yrdly','airtime','any',10000,1,10000,'One verified user can receive airtime','approved')`,[challenge]);
  await db.query(`INSERT INTO posts(user_id,author_name,text,category,visibility,moderation_status,daily_challenge_id,created_at)
@@ -148,7 +148,7 @@ test('database winner draw refuses to select when no eligible entries exist',asy
 test('winner draw uses all eligible entries beyond the API row cap and commits once',async()=>{
  const db=await fixture();const admin=id(51);const challenge=id(52);
  await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
- await db.query("INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status) VALUES ($1,'QA national giveaway','Share a useful story with the community','general','discussion','national',now()-interval '2 days',now()+interval '1 hour','active')",[challenge]);
+ await db.query("INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status) VALUES ($1,'QA national giveaway','Share a useful story with the community','general','discussion','national','2000-01-01'::timestamptz,'2999-01-01'::timestamptz,'active')",[challenge]);
  await db.query("WITH created AS (INSERT INTO users(id,phone_verified,status,is_suspended,is_banned) SELECT gen_random_uuid(),true,'active',false,false FROM generate_series(1,1005) RETURNING id) INSERT INTO posts(user_id,category,visibility,moderation_status,daily_challenge_id,created_at) SELECT id,'General','public','approved',$1,now()-interval '10 minutes' FROM created",[challenge]);
  const unverified=id(53),suspended=id(54),banned=id(55);
  await db.query("INSERT INTO users(id,phone_verified,status,is_suspended,is_banned) VALUES ($1,false,'active',false,false),($2,true,'active',true,false),($3,true,'active',false,true)",[unverified,suspended,banned]);
@@ -175,7 +175,7 @@ test('reward fulfilment reconciliation is safe when winners complete at differen
  const db=await fixture();const admin=id(71),one=id(72),two=id(73),challenge=id(74),reward=id(75),postOne=id(76),postTwo=id(77);
  await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,false,true),($3,false,true)',[admin,one,two]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA fulfilment reconciliation','Share your neighbourhood story','general','discussion','national',now()-interval '1 day',now()+interval '1 hour','active')`,[challenge]);
+ VALUES ($1,'QA fulfilment reconciliation','Share your neighbourhood story','general','discussion','national','2000-01-01'::timestamptz,'2999-01-01'::timestamptz,'active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','airtime','any',10000,2,20000,'Two verified winners receive airtime','locked')`,[reward,challenge]);
  await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
