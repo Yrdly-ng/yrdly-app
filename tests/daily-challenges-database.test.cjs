@@ -264,9 +264,9 @@ test('database RLS restricts local challenge reads to saved home area',async()=>
 
 test('RLS applies local challenge scope to linked public posts but not ordinary posts',async()=>{
  const db=await fixture();const localUser=id(111);const outsider=id(112);const localChallenge=id(113);const nationalChallenge=id(114);
- await db.query("INSERT INTO users(id,name,home_state,home_lga,home_ward) VALUES ($1,'Lagos resident','Lagos','Ikeja','Ward 1'),($2,'Ogun resident','Ogun','Abeokuta','Ward 2')",[localUser,outsider]);
+ await db.query("INSERT INTO users(id,home_state,home_lga,home_ward) VALUES ($1,'Lagos','Ikeja','Ward 1'),($2,'Ogun','Abeokuta','Ward 2')",[localUser,outsider]);
  await db.query("INSERT INTO daily_challenges(id,title,prompt,category,format,scope,state,lga,starts_at,ends_at,status) VALUES ($1,'Lagos LGA challenge','Share a useful local story','general','discussion','lga','Lagos','Ikeja',now()-interval '1 hour',now()+interval '1 hour','active'),($2,'National challenge','Share a story from anywhere in Nigeria','general','discussion','national',null,null,now()-interval '1 hour',now()+interval '1 hour','active')",[localChallenge,nationalChallenge]);
- await db.query("INSERT INTO posts(user_id,category,visibility,moderation_status,daily_challenge_id) VALUES ($1,'General','public','approved',$2),($1,'General','public','approved',$3),($1,'General','public','approved',null)",[localUser,localChallenge,nationalChallenge]);
+ await db.query("INSERT INTO posts(user_id,category,visibility,moderation_status,daily_challenge_id,state,lga,ward) VALUES ($1,'General','public','approved',$2,'Lagos','Ikeja','Ward 1'),($1,'General','public','approved',$3,NULL,NULL,NULL),($1,'General','public','approved',null,NULL,NULL,NULL)",[localUser,localChallenge,nationalChallenge]);
  await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[outsider]);
  await db.query('SET ROLE authenticated');
  const hidden=await db.query('SELECT count(*)::int AS count FROM posts WHERE daily_challenge_id=$1',[localChallenge]);
