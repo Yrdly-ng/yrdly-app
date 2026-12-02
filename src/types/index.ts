@@ -93,6 +93,7 @@ export interface Post {
   text: string;
   description?: string;
   daily_prompt_id?: string | null;
+  daily_challenge_id?: string | null;
   image_url?: string;
   image_urls?: string[];
   video_url?: string | null;

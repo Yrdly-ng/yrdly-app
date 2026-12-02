@@ -31,6 +31,7 @@ import { supabase } from "@/lib/supabase/supabase";
 import { clientFeedState } from "@/lib/activity/client-feed-state";
 import { ParticipatingBusinessesShowcase } from "@/components/campaigns/ParticipatingBusinessesShowcase";
 import DailyPromptCard from "@/components/daily-prompts/DailyPromptCard";
+import DailyChallengesCard from '@/components/daily-challenges/DailyChallengesCard';
 
 const GREEN = "#82DB7E";
 
@@ -513,6 +514,7 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
         </div>
 
         <DailyPromptCard />
+        <DailyChallengesCard />
 
         {/* Onboarding Dialogs */}
         <EventCreatorOnboarding

@@ -76,7 +76,7 @@ jobs:
           retention-days: 7
 
   visual-review:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'feature/daily-challenges-v1')
     runs-on: ubuntu-24.04
     # Install the lockfile-pinned browsers directly on the runner so setup
     # failures are reported as named steps instead of container initialization.

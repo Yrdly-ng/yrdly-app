@@ -15,7 +15,8 @@ async function save(request: NextRequest, editing: boolean) {
   if (!input || (input.text != null && (typeof input.text !== 'string' || input.text.length > 10000)) ||
       (input.title != null && (typeof input.title !== 'string' || input.title.length > 200)) ||
       (input.price != null && !isMoneyAmount(input.price)) ||
-      (input.image_urls != null && (!Array.isArray(input.image_urls) || input.image_urls.length > 10 || input.image_urls.some((url: unknown) => typeof url !== 'string')))) {
+      (input.image_urls != null && (!Array.isArray(input.image_urls) || input.image_urls.length > 10 || input.image_urls.some((url: unknown) => typeof url !== 'string'))) ||
+      (input.video_urls != null && (!Array.isArray(input.video_urls) || input.video_urls.length > 3 || input.video_urls.some((url: unknown) => typeof url !== 'string')))) {
     return NextResponse.json({ error: 'Invalid post details' }, { status: 400 });
   }
   const clientPostId = !editing ? input.id : undefined;
@@ -32,11 +33,16 @@ async function save(request: NextRequest, editing: boolean) {
       if (existing.user_id !== user.id) return NextResponse.json({ error: 'Post identifier unavailable' }, { status: 409 });
       if (input.daily_prompt_id != null && existing.daily_prompt_id !== input.daily_prompt_id)
         return NextResponse.json({ error: 'The saved post belongs to a different question' }, { status: 409 });
+      if (input.daily_challenge_id != null && existing.daily_challenge_id !== input.daily_challenge_id)
+        return NextResponse.json({ error: 'The saved post belongs to a different challenge' }, { status: 409 });
       return NextResponse.json({ data: existing, error: null });
     }
   }
   // Untrusted clients cannot link a post to an unpublished or expired question.
   let promptId: string | null = null;
+  let challengeId: string | null = null;
+  if (input.daily_prompt_id != null && input.daily_challenge_id != null)
+    return NextResponse.json({ error: 'A post can answer only one prompt or challenge' }, { status: 400 });
   if (input.daily_prompt_id !== undefined && input.daily_prompt_id !== null) {
     if (editing || typeof input.daily_prompt_id !== 'string' ||
         !UUID_PATTERN.test(input.daily_prompt_id) || !DAILY_PROMPTS_ENABLED() ||
@@ -51,6 +57,29 @@ async function save(request: NextRequest, editing: boolean) {
     if (lookupError) return NextResponse.json({ error: 'Could not verify question' }, { status: 503 });
     if (!approved) return NextResponse.json({ error: 'Today’s question has expired' }, { status: 409 });
     promptId = approved.id;
+  }
+  if (input.daily_challenge_id !== undefined && input.daily_challenge_id !== null) {
+    if (editing || typeof input.daily_challenge_id !== 'string' || !UUID_PATTERN.test(input.daily_challenge_id) ||
+        input.category !== 'General' || input.visibility !== 'public') {
+      return NextResponse.json({ error: 'Invalid challenge response' }, { status: 400 });
+    }
+    const { data: challenge, error: challengeError } = await supabaseAdmin.from('daily_challenges')
+      .select('id,scope,state,lga,ward,starts_at,ends_at,status,format').eq('id', input.daily_challenge_id).eq('status','active').maybeSingle();
+    if (challengeError) return NextResponse.json({ error: 'Could not verify challenge' }, { status: 503 });
+    if (!challenge || Date.parse(challenge.starts_at) > Date.now() || Date.parse(challenge.ends_at) <= Date.now())
+      return NextResponse.json({ error: 'This challenge is not accepting submissions' }, { status: 409 });
+    if (challenge.format === 'photo' && !((Array.isArray(input.image_urls) && input.image_urls.length > 0) || (typeof input.image_url === 'string' && input.image_url.trim())))
+      return NextResponse.json({ error: 'This challenge requires a photo entry' }, { status: 400 });
+    if (challenge.format === 'video' && !((Array.isArray(input.video_urls) && input.video_urls.length > 0) || (typeof input.video_url === 'string' && input.video_url.trim())))
+      return NextResponse.json({ error: 'This challenge requires a video entry' }, { status: 400 });
+    const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id', user.id).single();
+    if (challenge.scope !== 'national' && home?.home_state !== challenge.state)
+      return NextResponse.json({ error: 'This challenge is limited to another state' }, { status: 403 });
+    if (['lga','ward'].includes(challenge.scope) && home?.home_lga !== challenge.lga)
+      return NextResponse.json({ error: 'This challenge is limited to another local government area' }, { status: 403 });
+    if (challenge.scope === 'ward' && home?.home_ward !== challenge.ward)
+      return NextResponse.json({ error: 'This challenge is limited to another ward' }, { status: 403 });
+    challengeId = challenge.id;
   }
   let category = input.category;
   let price = input.price;
@@ -82,6 +111,7 @@ async function save(request: NextRequest, editing: boolean) {
       lga: promptId ? profile.home_lga : (input.lga ?? profile.home_lga),
       ward: promptId ? profile.home_ward : (input.ward ?? profile.home_ward),
       ...(promptId ? { daily_prompt_id: promptId } : {}),
+      ...(challengeId ? { daily_challenge_id: challengeId } : {}),
     } : { is_edited: true }) };
   const query = editing ? supabaseAdmin.from('posts').update(payload).eq('id', body.id).eq('user_id', user.id)
     : supabaseAdmin.from('posts').insert(clientPostId ? { ...payload, id: clientPostId } : payload);
