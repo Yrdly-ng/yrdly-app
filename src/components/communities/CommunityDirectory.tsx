@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   CommunityService,
   Community,
+  CommunityType,
 } from "@/lib/communities/community-service";
 import { supabase } from "@/lib/supabase/supabase";
 import { useAuth } from "@/hooks/use-supabase-auth";
@@ -21,7 +22,8 @@ import {
 export function CommunityDirectory({
   embedded = false,
   visible = true,
-}: { embedded?: boolean; visible?: boolean } = {}) {
+  communityType,
+}: { embedded?: boolean; visible?: boolean; communityType?: CommunityType } = {}) {
   const router = useRouter();
   const { user, profile } = useAuth();
   const [tab, setTab] = useState<"mine" | "discover">("mine");
@@ -60,6 +62,7 @@ export function CommunityDirectory({
         await Promise.all([
           CommunityService.listMyCommunities(),
           CommunityService.discoverCommunities({
+            type: communityType,
             state: profile?.home_state || undefined,
             query: debounced,
             sort: discoverSort,
@@ -82,7 +85,7 @@ export function CommunityDirectory({
     } finally {
       if (started === request.current) setLoading(false);
     }
-  }, [user?.id, profile?.home_state, debounced, visible, discoverSort]);
+  }, [user?.id, profile?.home_state, debounced, visible, discoverSort, communityType]);
   useEffect(() => {
     setMine([]);
     setInvitations([]);
@@ -166,6 +169,7 @@ export function CommunityDirectory({
     const started = request.current;
     try {
       const next = await CommunityService.discoverCommunities({
+        type: communityType,
         state: profile?.home_state || undefined,
         query: debounced,
         page: page.current + 1,
@@ -190,11 +194,13 @@ export function CommunityDirectory({
   const list =
     tab === "mine"
       ? mine.filter((item) =>
+          (!communityType || item.type === communityType) &&
           item.name.toLowerCase().includes(query.trim().toLowerCase()),
         )
       : discovered;
   const Container = embedded ? "section" : "main";
   const Heading = embedded ? "h2" : "h1";
+  const directoryTitle = communityType === "interest" ? "Groups" : "Communities";
   const awaiting = pendingNames.includes(
     name.trim().replace(/\s+/g, " ").toLowerCase(),
   );
@@ -213,10 +219,10 @@ export function CommunityDirectory({
             Your people, your place
           </p>
           <Heading className="font-yrdly-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Communities
+            {directoryTitle}
           </Heading>
           <p className="mt-1 text-sm text-muted-foreground">
-            Find your circle. Keep up with your neighbourhood.
+            {communityType === "interest" ? "Find people who share what you are into." : "Find your circle. Keep up with your neighbourhood."}
           </p>
         </div>
         {profile?.phone_verified ? (
@@ -224,7 +230,7 @@ export function CommunityDirectory({
             className={communityPrimaryButton}
             onClick={() => setCreating(true)}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" /> Create
+            <Plus className="h-4 w-4" aria-hidden="true" /> Create {communityType === "interest" ? "group" : "community"}
           </button>
         ) : (
           <a className={communityButton} href="/verify-phone">
@@ -515,7 +521,7 @@ export function CommunityDirectory({
         >
           <DialogContent className={communityDialog}>
             <DialogTitle className="font-yrdly-display text-2xl">
-              Create a community
+              Create a {communityType === "interest" ? "group" : "community"}
             </DialogTitle>
             <p className="text-sm text-muted-foreground">
               A YRDLY moderator reviews submissions before they go live.
