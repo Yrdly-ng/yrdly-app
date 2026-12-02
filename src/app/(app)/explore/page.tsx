@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CommunityHub } from "@/components/communities/CommunityHub";
+import { CommunityScreen, type PeopleMode } from "@/components/communities/CommunityScreen";
 import { MarketplaceScreen } from "@/components/marketplace/MarketplaceScreen";
 import { EventsScreen } from "@/components/events/EventsScreen";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
@@ -40,6 +41,8 @@ function ExploreContent() {
     tabParam && TABS.some((t) => t.key === tabParam) ? tabParam : "discover";
 
   const [activeAlerts, setActiveAlerts] = useState(0);
+  const requestedMode = searchParams.get("mode");
+  const discoverMode: PeopleMode = requestedMode === "communities" || requestedMode === "circle" ? requestedMode : "nearby";
 
   useEffect(() => {
     let cancelled = false;
@@ -80,9 +83,13 @@ function ExploreContent() {
           </Suspense>
         );
       default:
-        return <CommunityHub showHeader={false} />;
+        return discoverMode === "communities" ? (
+          <CommunityHub showHeader={false} />
+        ) : (
+          <CommunityScreen mode={discoverMode} showCommunitiesMode={false} />
+        );
     }
-  }, [activeTab]);
+  }, [activeTab, discoverMode]);
 
   return (
     <div
