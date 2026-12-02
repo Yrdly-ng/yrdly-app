@@ -127,7 +127,8 @@ test('booking details clearly show staged payments are not yet available at mobi
     await page.getByPlaceholder('Password', { exact: true }).fill(env.QA_BUYER_PASSWORD);
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page).not.toHaveURL(/\/login/, { timeout: 30000 });
-    await expect(page.getByRole('button', { name: 'Open profile', exact: true })).toBeVisible({ timeout: 30000 });
+    // The default Playwright viewport is desktop, where profile access is in the sidebar.
+    await expect(page.locator('button[aria-label="Profile menu"]')).toBeVisible({ timeout: 30000 });
     for (const width of [375,768,1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/bookings/${bookingId}`);
