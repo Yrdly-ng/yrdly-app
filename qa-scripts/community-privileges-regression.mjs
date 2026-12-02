@@ -78,44 +78,16 @@ try {
     assert.equal(membership.role, 'member');
     assert.equal(membership.status, 'active');
   });
-  {
-    const name = 'members leave through the guarded community action or legacy trigger';
-    const action = await actors.non_admin.rpc('community_action', {
+  await check('members leave through the guarded community action', async () => {
+    ok(await actors.non_admin.rpc('community_action', {
       p_community_id: communityId,
       p_action: 'leave',
       p_data: {},
-    });
-    if (!action.error) {
-      const membership = ok(await admin.from('community_memberships').select('status')
-        .eq('community_id', communityId).eq('user_id', seed.users.non_admin).maybeSingle());
-      assert.equal(membership?.status, 'left');
-      results.push({ name, passed: true });
-      console.log(`PASS ${name}`);
-    } else if (action.error.code === 'PGRST202') {
-      // Older isolated QA projects may not yet expose the current lifecycle RPC.
-      // Try the legacy table-write adapter; if it physically deletes the row,
-      // record a visible skip rather than misreporting this as a security pass.
-      ok(await actors.non_admin.from('community_memberships').delete()
-        .eq('community_id', communityId).eq('user_id', seed.users.non_admin));
-      const membership = ok(await admin.from('community_memberships').select('status')
-        .eq('community_id', communityId).eq('user_id', seed.users.non_admin).maybeSingle());
-      if (membership?.status === 'left') {
-        results.push({ name, passed: true });
-        console.log(`PASS ${name} (legacy trigger)`);
-      } else if (!membership) {
-        results.push({
-          name,
-          skipped: true,
-          reason: 'The isolated QA project has not applied the community_action RPC and guarded legacy membership trigger. Production migration 20261202074451 is verified separately.',
-        });
-        console.warn(`SKIP ${name}: isolated QA community schema is behind production`);
-      } else {
-        throw new Error('Legacy leave did not persist the left membership status');
-      }
-    } else {
-      throw new Error(`Community leave failed (${action.error.code || 'unknown'}): ${String(action.error.message || '').slice(0, 200)}`);
-    }
-  }
+    }));
+    const membership = ok(await admin.from('community_memberships').select('status')
+      .eq('community_id', communityId).eq('user_id', seed.users.non_admin).maybeSingle());
+    assert.equal(membership?.status, 'left');
+  });
   await check('anonymous community approval and invitation mutations are denied', async () => {
     for (const [name, args] of [['accept_community_invite', { p_community_id: communityId }], ['approve_community_join_request', { p_community_id: communityId, p_user_id: seed.users.seller }], ['community_toggle_post_like', { p_post_id: randomUUID(), p_user_id: seed.users.seller, p_action: 'like' }]]) {
       assert.equal((await anonymous.rpc(name, args)).error?.code, '42501');
@@ -133,8 +105,6 @@ try {
   await mkdir('.qa-artifacts', { recursive: true });
   await writeFile('.qa-artifacts/community-privileges-regression.json', JSON.stringify({ projectRef, checkedAt: new Date().toISOString(), fixtures: { communityId, invitationId, requestId }, results }, null, 2), { mode: 0o600 });
 }
-const failed = results.filter(result => !result.passed && !result.skipped);
-const passed = results.filter(result => result.passed).length;
-const skipped = results.filter(result => result.skipped).length;
-console.log(`Community privileges: ${passed} passed, ${skipped} skipped, ${failed.length} failed`);
+const failed = results.filter(result => !result.passed);
+console.log(`Community privileges: ${results.length - failed.length}/${results.length} passed`);
 if (failed.length) process.exitCode = 1;
