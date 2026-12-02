@@ -86,7 +86,7 @@ function ExploreContent() {
         return discoverMode === "communities" ? (
           <CommunityHub showHeader={false} />
         ) : (
-          <CommunityScreen mode={discoverMode} showCommunitiesMode={false} />
+          <CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />
         );
     }
   }, [activeTab, discoverMode]);
