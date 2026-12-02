@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..');
 const service = fs.readFileSync(path.join(root, 'src/lib/communities/community-service.ts'), 'utf8');
 const management = fs.readFileSync(path.join(root, 'src/components/communities/CommunityManagement.tsx'), 'utf8');
 const hub = fs.readFileSync(path.join(root, 'src/components/communities/CommunityHub.tsx'), 'utf8');
+const directory = fs.readFileSync(path.join(root, 'src/components/communities/CommunityDirectory.tsx'), 'utf8');
 
 test('web community member queries default to active memberships and expose banned members separately', () => {
   assert.match(service, /members\(id: string, query = "", page = 0, status: "active" \| "banned" = "active"\)/);
@@ -19,7 +20,7 @@ test('web community member queries default to active memberships and expose bann
   assert.match(service, /last_activity_at/);
   assert.match(management, /value === "active"/);
   assert.match(hub, /CommunityDirectory embedded communityType="interest"/);
-  assert.match(management, /communityType/);
+  assert.match(directory, /communityType/);
   assert.match(management, /Quiet lately/);
   assert.match(management, /last_activity_at/);
   assert.match(management, /discoverSort/);
