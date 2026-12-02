@@ -435,7 +435,7 @@ test('manual airtime and data fulfilment require approval, channel and provider 
  await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
  await db.query("INSERT INTO users(id,phone_verified,status) VALUES ($1,true,'active')",[user]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA airtime','Test airtime fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed'),
+ VALUES ($1,'QA airtime delivery','Test manual airtime fulfilment for a challenge','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed'),
         ($2,'QA data reward','Test data fulfilment','general','discussion','national',now()-interval '2 days',now()-interval '1 day','closed')`,[airChallenge,dataChallenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','airtime','MTN',NULL,10000,1,10000,'Manual airtime fulfilment QA','locked'),
