@@ -47,6 +47,31 @@ CREATE TRIGGER guard_community_owner_successor
 
 REVOKE ALL ON FUNCTION private.guard_community_owner_successor() FROM PUBLIC, anon, authenticated;
 
+-- Approval used to assign owner_id before inserting the creator membership.
+-- Insert the active creator membership first so the owner guard can validate it.
+CREATE OR REPLACE FUNCTION public.fn_community_owner_on_approval()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+BEGIN
+  IF OLD.approval_status = 'pending'
+     AND NEW.approval_status = 'approved'
+     AND NEW.created_by IS NOT NULL THEN
+    INSERT INTO public.community_memberships(community_id, user_id, role, status, is_auto_joined)
+    VALUES (NEW.id, NEW.created_by, 'admin', 'active', false)
+    ON CONFLICT (community_id, user_id) DO NOTHING;
+
+    UPDATE public.communities
+    SET owner_id = CASE WHEN type = 'interest' THEN created_by END
+    WHERE id = NEW.id;
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
 -- Community configuration and ownership changes must use community_action().
 -- Staff moderation retains only the columns used by reviewCommunity().
 REVOKE UPDATE ON TABLE public.communities FROM PUBLIC, anon, authenticated;
