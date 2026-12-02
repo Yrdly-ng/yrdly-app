@@ -8,7 +8,7 @@ import { readQaEnv, readOutput, createAdminClient, QA_PREFIX } from './qa-common
 const { env, projectRef } = await readQaEnv();
 const seed = await readOutput(), admin = createAdminClient(env);
 const communityId = randomUUID(), requestId = randomUUID();
-const results = [], actors = [];
+const results = [], actors = {};
 const mutualFriendLinks = [
   { follower_id: seed.users.buyer, following_id: seed.users.non_admin },
   { follower_id: seed.users.non_admin, following_id: seed.users.buyer },
