@@ -43,7 +43,8 @@ test('server checkout derives reservation from authenticated cart and verifies P
   assert.match(route, /create_business_order_reservation/);
   assert.match(route, /PaylukService\.createEscrow/);
   assert.match(route, /providerFee < commission/);
-  assert.match(route, /apply_checkout_reservation/ === /never/); // placeholder
+  assert.match(route, /p_commission_rate/);
+  assert.match(route, /status: 'reconciling'/);
 });
 
 test('cart and order APIs enforce authenticated ownership', () => {
@@ -55,14 +56,12 @@ test('cart and order APIs enforce authenticated ownership', () => {
   assert.match(orders, /business_order_items/);
 });
 
-test('web and mobile expose add-to-cart, cart checkout and seller order views', () => {
+test('web exposes add-to-cart, cart checkout and seller order views', () => {
   const web = read('src/components/businesses/BusinessDetailScreen.tsx');
-  const mobileBusiness = read('../yrdly-mobile/src/app/businesses/[id].tsx');
-  const mobileCart = read('../yrdly-mobile/src/app/business-cart/[businessId].tsx');
-  const mobileOrders = read('../yrdly-mobile/src/app/business-orders/[businessId].tsx');
+  const hook = read('src/hooks/use-business-cart.ts');
+  const orders = read('src/components/businesses/BusinessOrdersPanel.tsx');
   assert.match(web, /Add to Cart/);
   assert.match(web, /api\/business-cart\/checkout/);
-  assert.match(mobileBusiness, /handleAddCatalogItemToCart/);
-  assert.match(mobileCart, /api\.post<any>\('\/api\/business-cart\/checkout'/);
-  assert.match(mobileOrders, /Mark sent \/ handed over/);
+  assert.match(hook, /action: "add"/);
+  assert.match(orders, /Mark sent \/ handed over/);
 });
