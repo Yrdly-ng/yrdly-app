@@ -9,7 +9,7 @@ const management = fs.readFileSync(path.join(root, 'src/components/communities/C
 const hub = fs.readFileSync(path.join(root, 'src/components/communities/CommunityHub.tsx'), 'utf8');
 const directory = fs.readFileSync(path.join(root, 'src/components/communities/CommunityDirectory.tsx'), 'utf8');
 const workspace = fs.readFileSync(path.join(root, 'src/components/communities/CommunityWorkspace.tsx'), 'utf8');
-const membershipAdapter = fs.readFileSync(path.join(root, 'supabase/migrations/20261202072000_fix_community_legacy_trigger_authenticator_context.sql'), 'utf8');
+const membershipAdapter = fs.readFileSync(path.join(root, 'supabase/migrations/20261202072936_fix_community_legacy_trigger_authenticator_context.sql'), 'utf8');
 
 test('web community member queries default to active memberships and expose banned members separately', () => {
   assert.match(service, /members\(id: string, query = "", page = 0, status: "active" \| "banned" = "active"\)/);
