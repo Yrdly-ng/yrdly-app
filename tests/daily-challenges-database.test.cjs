@@ -412,6 +412,8 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  const second=await db.query('SELECT * FROM public.approve_daily_challenge_reward($1,$2)',[challengeTwo,admin]);
  assert.equal(second.rows[0].status,'approved');
  assert.equal(Number(second.rows[0].committed_budget_kobo),25000);
+ const allBudgetPeriods=await db.query('SELECT * FROM public.get_daily_challenge_monthly_reward_budgets()');
+ assert.equal(Number(allBudgetPeriods.rows.find(row=>row.period_start===month).committed_budget_kobo),25000);
  const budgetAudit=await db.query('SELECT previous_budget_kobo,new_budget_kobo FROM daily_challenge_reward_budget_audit WHERE period_start=$1 ORDER BY new_budget_kobo',[month]);
  assert.equal(budgetAudit.rows.length,2);
  assert.equal(Number(budgetAudit.rows[0].new_budget_kobo),20000);
