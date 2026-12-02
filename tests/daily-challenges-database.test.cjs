@@ -352,11 +352,12 @@ test('cash reward approval, manual transfer and two-person confirmation are enfo
  const firstAdmin=id(121),secondAdmin=id(122),winnerUser=id(123),challenge=id(124),reward=id(125),post=id(126);
  await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,true,false),($3,false,true)',[firstAdmin,secondAdmin,winnerUser]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'Cash prize QA','Share a useful local story with YRDLY','general','discussion','national',now()-interval '1 hour',now()+interval '1 hour','closed')`,[challenge]);
+ VALUES ($1,'Cash prize QA','Share a useful local story with YRDLY','general','discussion','national',now()-interval '1 hour',now()+interval '1 hour','active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','cash',NULL,100000,1,100000,'One eligible winner receives a cash prize by bank transfer','locked')`,[reward,challenge]);
  await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
  VALUES ($1,$2,'Cash winner','eligible entry','General',$3)`,[post,winnerUser,challenge]);
+ await db.query("UPDATE daily_challenges SET status='closed' WHERE id=$1",[challenge]);
  await db.query(`INSERT INTO daily_challenge_winners(challenge_id,reward_id,user_id,submission_post_id,selection_method,eligible_entry_count,selection_batch)
  VALUES ($1,$2,$3,$4,'random_draw',1,$5)`,[challenge,reward,winnerUser,post,id(127)]);
  await db.query("UPDATE daily_challenge_winners SET approval_status='approved',approved_by=$2,approved_at=now() WHERE challenge_id=$1",[challenge,firstAdmin]);
