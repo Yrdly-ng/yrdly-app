@@ -218,6 +218,83 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.apply_escrow_refund(
+  p_transaction_id uuid,
+  p_provider_reference text,
+  p_refund_amount numeric
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  tx public.escrow_transactions%ROWTYPE;
+  line record;
+BEGIN
+  SELECT * INTO tx FROM public.escrow_transactions WHERE id = p_transaction_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unknown transaction'; END IF;
+  IF tx.status = 'cancelled' THEN RETURN false; END IF;
+  IF tx.status = 'completed' THEN
+    INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+    VALUES ('payluk',p_provider_reference,tx.id,'refund_after_completion') ON CONFLICT DO NOTHING;
+    RETURN false;
+  END IF;
+  IF p_refund_amount IS NULL OR p_refund_amount < 0 OR p_refund_amount > tx.amount THEN
+    RAISE EXCEPTION 'Invalid refund amount';
+  END IF;
+  IF p_refund_amount <> tx.amount THEN
+    INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+    VALUES('payluk',p_provider_reference,tx.id,'partial_refund_requires_resolution') ON CONFLICT DO NOTHING;
+    RETURN false;
+  END IF;
+
+  UPDATE public.escrow_transactions SET status = 'cancelled',
+    metadata = CASE WHEN item_type = 'business_order'
+      THEN coalesce(metadata,'{}'::jsonb) || '{"inventory_reserved":false}'::jsonb
+      ELSE metadata END,
+    updated_at = now()
+   WHERE id = tx.id;
+  UPDATE public.disputes SET refund_amount = p_refund_amount, status = 'resolved', resolution = 'refund',
+    resolved_at = now(), updated_at = now() WHERE transaction_id = tx.id;
+  IF NOT FOUND THEN
+    INSERT INTO public.disputes(transaction_id,opened_by,dispute_reason,status,resolution,refund_amount,resolved_at)
+    VALUES(tx.id,tx.buyer_id,'Provider refund','resolved','refund',p_refund_amount,now());
+  END IF;
+
+  IF tx.item_type = 'ticket' OR tx.metadata ? 'event_id' THEN
+    UPDATE public.tickets SET status = 'REFUNDED', refund_status = 'processed', updated_at = now()
+     WHERE payment_tx_ref = tx.id::text OR payment_provider_ref = p_provider_reference;
+  ELSIF tx.item_type = 'catalog_item' THEN
+    IF tx.metadata->>'inventory_reserved' = 'true' THEN
+      PERFORM public.release_catalog_stock(tx.item_id::uuid,1);
+    ELSE
+      INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+      VALUES('payluk',p_provider_reference,tx.id,'legacy_stock_refund') ON CONFLICT DO NOTHING;
+    END IF;
+  ELSIF tx.item_type = 'business_order' THEN
+    IF tx.metadata->>'inventory_reserved' = 'true' THEN
+      FOR line IN
+        SELECT catalog_item_id, quantity
+          FROM public.business_order_items
+         WHERE order_id = tx.item_id::uuid AND catalog_item_id IS NOT NULL
+      LOOP
+        PERFORM public.release_catalog_stock(line.catalog_item_id, line.quantity);
+      END LOOP;
+    ELSE
+      INSERT INTO public.payment_reconciliation_flags(provider,reference,transaction_id,reason)
+      VALUES('payluk',p_provider_reference,tx.id,'business_order_refund_inventory_state_unknown') ON CONFLICT DO NOTHING;
+    END IF;
+    UPDATE public.business_orders SET status = 'cancelled', updated_at = now()
+     WHERE id = tx.item_id::uuid;
+  ELSE
+    UPDATE public.posts SET is_sold = false,sold_to_user_id = NULL,sold_at = NULL,transaction_id = NULL
+     WHERE id::text = tx.item_id AND transaction_id = tx.id;
+  END IF;
+  RETURN true;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.abandon_checkout_reservation(p_transaction_id uuid)
 RETURNS void
 LANGUAGE plpgsql
