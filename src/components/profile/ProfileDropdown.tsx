@@ -9,7 +9,6 @@ import {
   LogOut,
   CalendarDays,
   Trophy,
-  MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
