@@ -70,7 +70,7 @@ export function BusinessOrdersPanel({ businessId }: { businessId: string }) {
                 <div>
                   <p className="font-medium">Order #{order.id.slice(0, 8).toUpperCase()}</p>
                   <p className="text-xs text-muted-foreground">{new Date(order.created_at).toLocaleString()} · {order.status}</p>
-                  <p className="text-xs text-muted-foreground">Buyer: {order.buyer_name || "YRDLY buyer"} · {order.delivery_details?.option || "Handover to arrange"}</p>
+                  <p className="text-xs text-muted-foreground">Buyer: {order.buyer_name || "YRDLY buyer"} · {order.delivery_details?.option === "face_to_face" ? "In-person handover" : "Handover to arrange"}</p>
                 </div>
                 <p className="font-semibold">₦{Number(order.total_amount).toLocaleString()}</p>
               </div>
