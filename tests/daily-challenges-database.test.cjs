@@ -18,7 +18,7 @@ async function fixture(){
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));\n await db.exec(fs.readFileSync('supabase/migrations/20261202012000_database_winner_draw.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202011233_enforce_challenge_reward_budget.sql','utf8'));\n await db.exec(fs.readFileSync('supabase/migrations/20261202012640_database_winner_draw.sql','utf8'));
  return db;
 }
 test('daily challenge migration applies and approved entries enforce scope, uniqueness and streaks',async()=>{
