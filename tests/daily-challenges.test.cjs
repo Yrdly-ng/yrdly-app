@@ -14,6 +14,7 @@ const privateReadScopeMigration=hideScopeRpcMigration;
 const reconcileMigration=fs.readFileSync('supabase/migrations/20261202012717_reconcile_challenge_reward_fulfilment.sql','utf8');
 const contactAccessMigration=fs.readFileSync('supabase/migrations/20261202012927_audit_reward_recipient_contact_access.sql','utf8');
 const rewardOperationsMigration=fs.readFileSync('supabase/migrations/20261202110000_daily_challenge_reward_approval_cash.sql','utf8');
+const referenceMigration=fs.readFileSync('supabase/migrations/20261202113000_daily_challenge_reward_reference_uniqueness.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
@@ -149,6 +150,7 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(rewardOperationsMigration,/daily_challenge_reward_audit/);
  assert.match(rewardOperationsMigration,/daily_challenge_reward_monthly_budgets/);
  assert.match(rewardOperationsMigration,/daily_challenge_winners_delivery_reference_unique/);
+ assert.match(referenceMigration,/daily_challenge_winners_delivery_reference_unique/);
  assert.match(adminApi,/transaction reference has already been used/);
  assert.match(rewardOperationsMigration,/approve_daily_challenge_reward/);
  assert.match(rewardOperationsMigration,/guard_approved_daily_challenge_reward_immutability/);
