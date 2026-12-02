@@ -5,7 +5,7 @@ This is the V1 operating guide for YRDLY staff. Daily Challenges are separate fr
 ## 1. Who operates it
 
 - **Challenge editor/admin:** creates drafts, selects the audience and dates, writes the prompt and rules, and publishes or pauses a challenge.
-- **Reward approver/admin:** reviews the proposed YRDLY-funded reward, per-winner value, winner count, total budget and terms, then approves it before publication. V1 uses the existing admin role; it does not yet enforce two-person approval.
+- **Reward approver/admin:** reviews the proposed YRDLY-funded reward, per-winner value, winner count, total budget and terms, then approves it before publication. After the draw, an administrator must separately approve or reject each selected winner. Cash transfer confirmation must be completed by a different administrator from the person who submitted the transfer reference.
 - **Giveaway operator:** after the challenge closes, draws winners, verifies the recipient and network, sends the reward through the chosen provider portal, and records the provider reference or failure reason.
 - **Participants:** discover challenges, submit one public entry per challenge, engage with entries and see public winner announcements. Phone numbers and delivery references are never shown in public challenge responses.
 
@@ -21,11 +21,11 @@ A challenge without a giveaway can be published directly. A giveaway is optional
 
 ## 3. Configure a YRDLY-funded giveaway
 
-For an airtime/data giveaway, configure all of these before publication:
+For a giveaway, configure all of these before publication:
 
-- Reward type: airtime or data.
-- Nigerian network: MTN, Airtel, Glo, 9mobile or any network.
-- Reward value per winner. For data, also specify bundle size and the estimated naira cost per winner.
+- Reward type: airtime, data or cash.
+- Nigerian network for airtime/data: MTN, Airtel, Glo, 9mobile or any network. Cash has no network.
+- Reward value per winner. For data, also specify bundle size and the estimated naira cost per winner. Cash value is the naira amount transferred to each winner.
 - Number of winners.
 - Total YRDLY budget.
 - Plain-language terms and eligibility rules.
@@ -59,17 +59,18 @@ The database performs the draw as one atomic transaction:
 
 The database's unique constraints prevent duplicate winners for the same challenge. The selection is not AI-judged. V1 uses a database-side random draw; it does not promise that every eligible entry wins if there are fewer entries than configured winners.
 
-## 6. Fulfil rewards manually in V1
+## 6. Fulfil rewards manually
 
-There is deliberately no automatic telecom API or payment transfer in this release.
+There is deliberately no automatic telecom API or payment transfer. YRDLY staff execute every reward manually, and the admin system records the decisions and evidence.
 
-For each selected winner:
-1. Contact/verify the winner using YRDLY's existing authorised account-support process and confirm the verified phone/network is suitable for the reward.
-2. Send the airtime or data using YRDLY's chosen telecom/provider portal or business account.
-3. Mark the winner **Verified** before sending, then **Delivered** after successful fulfilment, and record the provider transaction/reference.
-4. If delivery fails or is cancelled, record a reason. Do not silently replace a winner; any replacement is a separately reviewed manual operation.
+For every selected winner:
+1. An administrator reviews eligibility and explicitly approves or rejects the individual winner. A rejection requires a reason and remains in the audit history.
+2. Only an approved winner can proceed. An authorised admin may reveal the verified phone number for fulfilment; every reveal is written to the private contact-access audit table.
+3. For airtime/data, the operator confirms the number and network, sends the reward using YRDLY's chosen provider portal/business account, and records the provider transaction reference. The system records the reward value and delivery channel.
+4. For cash, the operator contacts the winner through YRDLY's approved support process and collects/validates bank details outside the ordinary app database. The operator makes the bank transfer and records its transaction reference in the admin screen. A different administrator must independently verify the successful transfer and confirm it in YRDLY. The database rejects self-confirmation.
+5. Failed or cancelled fulfilments require a reason. A reward is reconciled as fulfilled only when all selected winners have a delivered status.
 
-The admin workflow tracks pending, verified, delivered, failed and cancelled states. For a pending/verified winner, an authorised admin can explicitly reveal the account's verified phone number when preparing fulfilment; each reveal is written to a private access-audit table. The reward is marked fulfilled only after all selected winners have a delivered status. Public screens show winner announcements and broad delivery status only; they do not expose recipient phone numbers or provider references.
+Bank account numbers are intentionally not stored in the YRDLY challenge tables or returned by challenge APIs. Public screens show winner announcements only; they do not expose phone numbers, bank details, approval evidence or transaction references. Approval, rejection, recipient verification, fulfilment submission and cash confirmation are written to a private reward audit table.
 
 ## 7. Budget and operational controls
 
@@ -80,7 +81,7 @@ The admin workflow tracks pending, verified, delivered, failed and cancelled sta
 - Pause the challenge if eligibility, moderation, account security or fulfilment is disputed.
 - Use the analytics page to monitor views, unique participants, conversion, engagement, returning participation, reward spend and fulfilment.
 
-V1 does not automate cash refunds, replacement draws, telecom fulfilment or sponsor reporting. These require separate product and provider decisions.
+Cash rewards are supported as manually executed bank transfers with independent second-person confirmation. The product does not automate bank transfers, telecom fulfilment or sponsor reporting. Rejected winners are retained as audited exceptions; replacements must not be silently drawn.
 
 ## 8. Technical architecture
 
@@ -89,7 +90,7 @@ V1 does not automate cash refunds, replacement draws, telecom fulfilment or spon
 - **Supabase/Postgres:** stores challenges, the link from posts, rewards, winners, events and streaks. Constraints, RLS and triggers enforce one-entry, scope, reward budget and challenge lifecycle invariants.
 - **Existing posts/moderation:** remains the source of truth for participant content and engagement.
 - **Analytics:** private server-written events; aggregate admin metrics only.
-- **Reward delivery:** manual provider operation recorded back into the winner ledger. No telecom provider credentials or automatic payout logic are stored in the app.
+- **Reward delivery:** manual provider operation recorded back into the winner ledger. No telecom provider credentials, bank account numbers or automatic payout logic are stored in the app. Cash payment references require a second administrator's confirmation.
 
 ## 9. Future upgrade path
 
