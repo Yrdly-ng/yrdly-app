@@ -203,6 +203,21 @@ CREATE TRIGGER audit_daily_challenge_reward_winner_transition_trigger
   AFTER UPDATE ON public.daily_challenge_winners
   FOR EACH ROW EXECUTE FUNCTION public.audit_daily_challenge_reward_winner_transition();
 
+CREATE OR REPLACE FUNCTION public.prevent_daily_challenge_reward_audit_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $
+BEGIN
+  RAISE EXCEPTION 'Reward audit records are append-only' USING ERRCODE='42501';
+END;
+$;
+REVOKE ALL ON FUNCTION public.prevent_daily_challenge_reward_audit_mutation() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS prevent_daily_challenge_reward_audit_mutation_trigger ON public.daily_challenge_reward_audit;
+CREATE TRIGGER prevent_daily_challenge_reward_audit_mutation_trigger
+  BEFORE UPDATE OR DELETE ON public.daily_challenge_reward_audit
+  FOR EACH ROW EXECUTE FUNCTION public.prevent_daily_challenge_reward_audit_mutation();
+
 COMMENT ON TABLE public.daily_challenge_reward_audit IS
   'Private immutable-style audit trail for per-winner approval and manual reward fulfilment actions.';
 COMMENT ON COLUMN public.daily_challenge_winners.approval_status IS
