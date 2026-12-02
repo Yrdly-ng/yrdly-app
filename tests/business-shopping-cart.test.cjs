@@ -84,5 +84,7 @@ test('checkout resumes the same Payluk escrow instead of creating duplicate orde
   assert.match(route, /PaylukService\.verifyEscrow/);
   assert.match(route, /resumed: true/);
   assert.match(route, /alreadyPaid: true/);
+  assert.match(route, /activeOrder/);
+  assert.match(route, /unpaid order from this business/);
   assert.match(route, /expire_stale_checkout_reservations/);
 });
