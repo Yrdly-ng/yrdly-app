@@ -52,7 +52,7 @@ test('web and native feature entry points are present',()=>{
 test('challenge analytics is private, authenticated and reports success metrics',()=>{
  assert.match(migration,/daily_challenge_events/);
  assert.match(eventsApi,/getAuthenticatedUser/);
- assert.match(eventsApi,/Too many challenge events/);
+ assert.match(eventsApi,/Too many challenge events/);\n assert.match(eventsApi,/challenge.scope !== 'national'/);
  assert.match(analyticsApi,/profile\?\.is_admin!==true/);
  assert.match(analyticsApi,/conversion_rate/);
  assert.match(analyticsApi,/reward_fulfilment_rate/);
