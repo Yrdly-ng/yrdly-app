@@ -63,6 +63,14 @@ CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_audit (
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.daily_challenge_reward_audit
+  DROP CONSTRAINT IF EXISTS daily_challenge_reward_audit_action_check;
+ALTER TABLE public.daily_challenge_reward_audit
+  ADD CONSTRAINT daily_challenge_reward_audit_action_check CHECK (action IN (
+    'challenge_reward_approved','winner_approved','winner_rejected','recipient_verified',
+    'airtime_data_fulfilled','cash_transfer_submitted','cash_transfer_confirmed',
+    'fulfilment_failed','fulfilment_cancelled'
+  ));
 CREATE INDEX IF NOT EXISTS daily_challenge_reward_audit_challenge_idx
   ON public.daily_challenge_reward_audit(challenge_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS daily_challenge_reward_audit_winner_idx
