@@ -54,7 +54,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $owner$
 BEGIN
   IF OLD.approval_status = 'pending'
      AND NEW.approval_status = 'approved'
@@ -70,7 +70,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$owner$;
 
 -- Community configuration and ownership changes must use community_action().
 -- Staff moderation retains only the columns used by reviewCommunity().
