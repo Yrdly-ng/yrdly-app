@@ -11,7 +11,7 @@ async function fixture(){
    SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
  $function$;
  CREATE TABLE public.users(id uuid PRIMARY KEY,is_admin boolean DEFAULT false,phone_verified boolean DEFAULT false,
-   home_state text,home_lga text,home_ward text);
+   home_state text,home_lga text,home_ward text,status text DEFAULT 'active',is_suspended boolean DEFAULT false,is_banned boolean DEFAULT false);
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
  category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);`);
@@ -135,5 +135,26 @@ test('database winner draw refuses to select when no eligible entries exist',asy
  const rewardState=await db.query('SELECT status FROM daily_challenge_rewards WHERE challenge_id=$1',[challenge]);
  assert.equal(challengeState.rows[0].status,'active');
  assert.equal(rewardState.rows[0].status,'approved');
+ await db.close();
+});
+
+test('winner draw uses all eligible entries beyond the API row cap and commits once',async()=>{
+ const db=await fixture();const admin=id(51);const challenge=id(52);
+ await db.query('INSERT INTO users(id,is_admin) VALUES ($1,true)',[admin]);
+ await db.query("INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status) VALUES ($1,'QA national giveaway','Share a useful story with the community','general','discussion','national',now()-interval '2 days',now()+interval '1 hour','active')",[challenge]);
+ await db.query("WITH created AS (INSERT INTO users(id,phone_verified,status,is_suspended,is_banned) SELECT gen_random_uuid(),true,'active',false,false FROM generate_series(1,1005) RETURNING id) INSERT INTO posts(user_id,category,visibility,moderation_status,daily_challenge_id,created_at) SELECT id,'General','public','approved',$1,now()-interval '10 minutes' FROM created",[challenge]);
+ const unverified=id(53),suspended=id(54),banned=id(55);
+ await db.query("INSERT INTO users(id,phone_verified,status,is_suspended,is_banned) VALUES ($1,false,'active',false,false),($2,true,'active',true,false),($3,true,'active',false,true)",[unverified,suspended,banned]);
+ await db.query("INSERT INTO posts(user_id,category,visibility,moderation_status,daily_challenge_id,created_at) VALUES ($1,'General','public','approved',$4,now()-interval '10 minutes'),($2,'General','public','approved',$4,now()-interval '10 minutes'),($3,'General','public','approved',$4,now()-interval '10 minutes')",[unverified,suspended,banned,challenge]);
+ await db.query("INSERT INTO daily_challenge_rewards(challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status) VALUES ($1,'yrdly','airtime','MTN',10000,2,20000,'Two verified eligible users receive airtime','approved')",[challenge]);
+ await db.query("UPDATE daily_challenges SET ends_at=now()-interval '1 second' WHERE id=$1",[challenge]);
+ const result=await db.query('SELECT public.draw_daily_challenge_winners($1,$2) AS result',[challenge,admin]);
+ const payload=result.rows[0].result;
+ assert.equal(payload.eligible_entry_count,1005);
+ assert.equal(payload.winners.length,2);
+ assert.equal(new Set(payload.winners.map(w=>w.user_id)).size,2);
+ const states=await db.query('SELECT c.status AS challenge_status,r.status AS reward_status FROM daily_challenges c JOIN daily_challenge_rewards r ON r.challenge_id=c.id WHERE c.id=$1',[challenge]);
+ assert.deepEqual(states.rows,[{challenge_status:'closed',reward_status:'locked'}]);
+ await assert.rejects(()=>db.query('SELECT public.draw_daily_challenge_winners($1,$2)',[challenge,admin]),/Winners have already been selected/);
  await db.close();
 });
