@@ -68,6 +68,7 @@ interface TransactionDetails {
     image_url?: string;
     price: number;
     business_id?: string;
+    order_items?: Array<{ id: string; product_title: string; product_image?: string | null; quantity: number; unit_price: number; line_total: number }>;
   };
 }
 
@@ -366,6 +367,21 @@ export default function TransactionDetailsPage() {
               </p>
             </div>
           </div>
+
+          {tx.item?.order_items && tx.item.order_items.length > 0 && (
+            <div className="space-y-3 rounded-xl bg-muted/30 p-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Products in this order</h4>
+              {tx.item.order_items.map((line) => (
+                <div key={line.id} className="flex items-center justify-between gap-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground truncate">{line.product_title}</p>
+                    <p className="text-xs text-muted-foreground">{line.quantity} × {formatPrice(Number(line.unit_price))}</p>
+                  </div>
+                  <span className="shrink-0 font-semibold">{formatPrice(Number(line.line_total))}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="h-px bg-border/50" />
 
