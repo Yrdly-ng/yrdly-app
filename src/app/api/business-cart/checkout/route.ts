@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       .in('status', ['pending', 'creating_escrow', 'reconciling'])
       .order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (activeOrderError) throw activeOrderError;
-    if (activeOrder && activeOrder.metadata?.cart_version !== cart.cart_version) {
+    if (activeOrder && (activeOrder.metadata as any)?.cart_version !== cart.cart_version) {
       return NextResponse.json({
         error: 'You already have an unpaid order from this business. Finish or resolve that order before checking out a new cart.',
         transactionId: activeOrder.id,
