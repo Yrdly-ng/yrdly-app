@@ -11,8 +11,22 @@ const communityId = randomUUID(), invitationId = randomUUID(), requestId = rando
 const results = [], actors = {};
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anonymous = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
-const ok = result => { if (result.error) throw new Error(`QA database operation failed (${result.error.code || 'unknown'})`); return result.data; };
-const check = async (name, run) => { await run(); results.push({ name, passed: true }); console.log(`PASS ${name}`); };
+const ok = result => {
+  if (result.error) {
+    const message = String(result.error.message || 'database request failed').replace(/https?:\\/\\/\\S+/g, '[URL]').slice(0, 240);
+    throw new Error(`QA database operation failed (${result.error.code || 'unknown'}): ${message}`);
+  }
+  return result.data;
+};
+const check = async (name, run) => {
+  try {
+    await run();
+    results.push({ name, passed: true });
+    console.log(`PASS ${name}`);
+  } catch (error) {
+    throw new Error(`${name}: ${error.message}`);
+  }
+};
 const role = (client, userId) => client.rpc('is_community_mod_or_admin', { p_community_id: communityId, p_user_id: userId });
 
 try {
