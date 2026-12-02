@@ -164,7 +164,7 @@ test('reward fulfilment reconciliation is safe when winners complete at differen
  const db=await fixture();const admin=id(71),one=id(72),two=id(73),challenge=id(74),reward=id(75),postOne=id(76),postTwo=id(77);
  await db.query('INSERT INTO users(id,is_admin,phone_verified) VALUES ($1,true,false),($2,false,true),($3,false,true)',[admin,one,two]);
  await db.query(`INSERT INTO daily_challenges(id,title,prompt,category,format,scope,starts_at,ends_at,status)
- VALUES ($1,'QA fulfilment reconciliation','Share your neighbourhood story','general','discussion','national',now()-interval '1 day',now(),'closed')`,[challenge]);
+ VALUES ($1,'QA fulfilment reconciliation','Share your neighbourhood story','general','discussion','national',now()-interval '1 day',now(),'active')`,[challenge]);
  await db.query(`INSERT INTO daily_challenge_rewards(id,challenge_id,funding_source,reward_type,network,value_kobo,winner_count,budget_kobo,terms,status)
  VALUES ($1,$2,'yrdly','airtime','any',10000,2,20000,'Two verified winners receive airtime','locked')`,[reward,challenge]);
  await db.query(`INSERT INTO posts(id,user_id,author_name,text,category,daily_challenge_id)
