@@ -374,10 +374,9 @@ test('cash reward approval, manual transfer and two-person confirmation are enfo
  await db.query("UPDATE daily_challenge_winners SET delivery_status='delivered',cash_transfer_confirmed_by=$2,cash_transfer_confirmed_at=now(),delivered_at=now() WHERE challenge_id=$1",[challenge,secondAdmin]);
  const audit=await db.query("SELECT action FROM daily_challenge_reward_audit WHERE challenge_id=$1 ORDER BY created_at",[challenge]);
  assert.deepEqual(new Set(audit.rows.map(row=>row.action)),new Set(['winner_approved','recipient_verified','cash_transfer_submitted','cash_transfer_confirmed']));
- const notifications=await db.query("SELECT type,data->>'status' AS status FROM notifications WHERE user_id=$1",[winnerUser]);
+ const notifications=await db.query("SELECT type,title,data->>'status' AS status FROM notifications WHERE user_id=$1 ORDER BY created_at",[winnerUser]);
  assert.deepEqual(new Set(notifications.rows.map(row=>row.status)),new Set(['approved','delivered']));
  assert.ok(notifications.rows.every(row=>row.type==='daily_challenge_reward'));
- const notifications=await db.query("SELECT type,title FROM notifications WHERE user_id=$1 ORDER BY created_at",[winnerUser]);
  assert.equal(notifications.rows.length,2);
  assert.ok(notifications.rows.every(row=>row.type==='daily_challenge_reward'));
  assert.ok(notifications.rows.some(row=>row.title==='You won a YRDLY Daily Challenge'));
