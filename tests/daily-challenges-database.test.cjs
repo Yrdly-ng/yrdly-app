@@ -416,5 +416,8 @@ test('monthly YRDLY reward cap reserves approved challenge budgets and prevents 
  assert.equal(Number(budgetAudit.rows[0].new_budget_kobo),20000);
  assert.equal(Number(budgetAudit.rows[1].previous_budget_kobo),20000);
  assert.equal(Number(budgetAudit.rows[1].new_budget_kobo),30000);
+ const rewardAudit=await db.query("SELECT action FROM daily_challenge_reward_audit WHERE challenge_id IN ($1,$2) AND winner_id IS NULL",[challengeOne,challengeTwo]);
+ assert.equal(rewardAudit.rows.length,2);
+ assert.ok(rewardAudit.rows.every(row=>row.action==='challenge_reward_approved'));
  await db.close();
 });
