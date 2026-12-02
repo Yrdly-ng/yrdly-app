@@ -341,7 +341,7 @@ export function CommunityDirectory({
             className={communityField + " pl-12"}
             aria-label="Search communities"
             placeholder={
-              tab === "mine" ? "Search your communities" : "Find a community"
+              tab === "mine" ? `Search your ${communityType === "interest" ? "groups" : "communities"}` : `Find ${communityType === "interest" ? "a group" : "a community"}`
             }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -403,8 +403,8 @@ export function CommunityDirectory({
           {query
             ? "Search results"
             : tab === "mine"
-              ? "Your communities"
-              : "Find your people"}
+              ? `Your ${communityType === "interest" ? "groups" : "communities"}`
+              : communityType === "interest" ? "Find groups" : "Find your people"}
         </h2>
         {!loading && (
           <span className="text-xs text-muted-foreground">
@@ -420,8 +420,8 @@ export function CommunityDirectory({
             {query
               ? "No matching communities."
               : tab === "mine"
-                ? "You haven’t joined any communities yet."
-                : "No communities found."}
+                ? `You haven’t joined any ${communityType === "interest" ? "groups" : "communities"} yet.`
+                : `No ${communityType === "interest" ? "groups" : "communities"} found.`}
           </p>
           {tab === "mine" && (
             <button
