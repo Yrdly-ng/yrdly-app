@@ -191,6 +191,12 @@ export function CommunityDirectory({
       setLoadingMore(false);
     }
   };
+  const visibleInvitations = invitations.filter(
+    (invite) => !communityType || invite.community?.type === communityType,
+  );
+  const visibleSubmissions = submissions.filter(
+    (submission) => !communityType || submission.type === communityType,
+  );
   const list =
     tab === "mine"
       ? mine.filter((item) =>
@@ -254,7 +260,7 @@ export function CommunityDirectory({
           </button>
         </div>
       )}
-      {invitations.map((invite) => (
+      {visibleInvitations.map((invite) => (
         <section
           key={invite.id}
           className="space-y-3 rounded-xl border border-primary/30 p-4"
@@ -286,13 +292,13 @@ export function CommunityDirectory({
           </div>
         </section>
       ))}
-      {!!submissions.length && (
+      {!!visibleSubmissions.length && (
         <details className="rounded-xl border border-border p-4">
           <summary className="cursor-pointer text-sm font-semibold">
-            Your submissions ({submissions.length})
+            Your submissions ({visibleSubmissions.length})
           </summary>
           <div className="mt-3 space-y-3">
-            {submissions.map((item) => (
+            {visibleSubmissions.map((item) => (
               <div
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-2"
