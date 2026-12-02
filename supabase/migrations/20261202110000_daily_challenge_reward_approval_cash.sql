@@ -219,6 +219,114 @@ CREATE TRIGGER prevent_daily_challenge_reward_audit_mutation_trigger
   BEFORE UPDATE OR DELETE ON public.daily_challenge_reward_audit
   FOR EACH ROW EXECUTE FUNCTION public.prevent_daily_challenge_reward_audit_mutation();
 
+ALTER TABLE public.daily_challenge_rewards ADD COLUMN IF NOT EXISTS budget_period date;
+UPDATE public.daily_challenge_rewards r
+SET budget_period = date_trunc('month', c.starts_at AT TIME ZONE 'Africa/Lagos')::date
+FROM public.daily_challenges c WHERE c.id = r.challenge_id AND r.budget_period IS NULL;
+ALTER TABLE public.daily_challenge_rewards ALTER COLUMN budget_period SET NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.set_daily_challenge_reward_budget_period()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $
+BEGIN
+  SELECT date_trunc('month', c.starts_at AT TIME ZONE 'Africa/Lagos')::date
+    INTO NEW.budget_period FROM public.daily_challenges c WHERE c.id = NEW.challenge_id;
+  IF NEW.budget_period IS NULL THEN
+    RAISE EXCEPTION 'Challenge start date is required to allocate its reward budget' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.set_daily_challenge_reward_budget_period() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS set_daily_challenge_reward_budget_period_trigger ON public.daily_challenge_rewards;
+CREATE TRIGGER set_daily_challenge_reward_budget_period_trigger
+  BEFORE INSERT OR UPDATE OF challenge_id ON public.daily_challenge_rewards
+  FOR EACH ROW EXECUTE FUNCTION public.set_daily_challenge_reward_budget_period();
+
+CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_monthly_budgets (
+  period_start date PRIMARY KEY CHECK (extract(day FROM period_start) = 1),
+  budget_kobo bigint NOT NULL CHECK (budget_kobo >= 10000),
+  created_by uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  updated_by uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.daily_challenge_reward_monthly_budgets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.daily_challenge_reward_monthly_budgets FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.daily_challenge_reward_monthly_budgets TO service_role;
+
+CREATE OR REPLACE FUNCTION public.set_daily_challenge_monthly_budget(
+  p_period_start date, p_budget_kobo bigint, p_admin_id uuid
+) RETURNS TABLE(period_start date, budget_kobo bigint, committed_budget_kobo bigint)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $
+DECLARE
+  committed bigint;
+BEGIN
+  IF p_period_start IS NULL OR extract(day FROM p_period_start) <> 1 OR p_budget_kobo < 10000 THEN
+    RAISE EXCEPTION 'Monthly reward budget must be at least ₦100 and start on the first day of a month' USING ERRCODE='23514';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id=p_admin_id AND u.is_admin IS TRUE) THEN
+    RAISE EXCEPTION 'Only an administrator can set the monthly reward budget' USING ERRCODE='42501';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_period_start::text,0));
+  SELECT COALESCE(sum(r.budget_kobo),0)::bigint INTO committed
+    FROM public.daily_challenge_rewards r
+    WHERE r.budget_period=p_period_start AND r.status IN ('approved','locked','fulfilled');
+  IF p_budget_kobo < committed THEN
+    RAISE EXCEPTION 'Monthly budget cannot be lower than already committed rewards' USING ERRCODE='23514';
+  END IF;
+  INSERT INTO public.daily_challenge_reward_monthly_budgets(period_start,budget_kobo,created_by,updated_by)
+    VALUES (p_period_start,p_budget_kobo,p_admin_id,p_admin_id)
+    ON CONFLICT (period_start) DO UPDATE SET budget_kobo=EXCLUDED.budget_kobo,updated_by=EXCLUDED.updated_by,updated_at=now();
+  RETURN QUERY SELECT p_period_start,p_budget_kobo,committed;
+END;
+$;
+REVOKE ALL ON FUNCTION public.set_daily_challenge_monthly_budget(date,bigint,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_daily_challenge_monthly_budget(date,bigint,uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.approve_daily_challenge_reward(
+  p_challenge_id uuid, p_admin_id uuid
+) RETURNS TABLE(reward_id uuid, status text, budget_period date, challenge_budget_kobo bigint, monthly_budget_kobo bigint, committed_budget_kobo bigint)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $
+DECLARE
+  reward_row public.daily_challenge_rewards%ROWTYPE;
+  monthly_cap bigint;
+  committed bigint;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id=p_admin_id AND u.is_admin IS TRUE) THEN
+    RAISE EXCEPTION 'Only an administrator can approve a reward' USING ERRCODE='42501';
+  END IF;
+  SELECT r.* INTO reward_row FROM public.daily_challenge_rewards r
+    WHERE r.challenge_id=p_challenge_id FOR UPDATE;
+  IF NOT FOUND OR reward_row.status <> 'draft' THEN
+    RAISE EXCEPTION 'A draft reward is required before approval' USING ERRCODE='23514';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.daily_challenges c WHERE c.id=p_challenge_id AND c.status IN ('draft','scheduled')) THEN
+    RAISE EXCEPTION 'Reward approval is only available before publication' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(reward_row.budget_period::text,0));
+  SELECT b.budget_kobo INTO monthly_cap
+    FROM public.daily_challenge_reward_monthly_budgets b
+    WHERE b.period_start=reward_row.budget_period FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Set the YRDLY monthly giveaway budget before approving this reward' USING ERRCODE='23514';
+  END IF;
+  SELECT COALESCE(sum(r.budget_kobo),0)::bigint INTO committed
+    FROM public.daily_challenge_rewards r
+    WHERE r.budget_period=reward_row.budget_period
+      AND r.status IN ('approved','locked','fulfilled') AND r.id<>reward_row.id;
+  IF committed + reward_row.budget_kobo > monthly_cap THEN
+    RAISE EXCEPTION 'This reward exceeds the remaining YRDLY monthly giveaway budget' USING ERRCODE='23514';
+  END IF;
+  UPDATE public.daily_challenge_rewards r
+    SET status='approved',approved_by=p_admin_id,approved_at=now()
+    WHERE r.id=reward_row.id;
+  RETURN QUERY SELECT reward_row.id,'approved'::text,reward_row.budget_period,
+    reward_row.budget_kobo,monthly_cap,committed+reward_row.budget_kobo;
+END;
+$;
+REVOKE ALL ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.approve_daily_challenge_reward(uuid,uuid) TO service_role;
+
 COMMENT ON TABLE public.daily_challenge_reward_audit IS
   'Private immutable-style audit trail for per-winner approval and manual reward fulfilment actions.';
 COMMENT ON COLUMN public.daily_challenge_winners.approval_status IS
