@@ -43,6 +43,7 @@ test('only admins publish challenges and self-funded rewards',()=>{
 });
 test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(adminApi,/rpc\('draw_daily_challenge_winners'/);
+ assert.match(adminApi,/entry_author_name/);
  assert.match(drawMigration,/ORDER BY gen_random_uuid\(\)/);
  assert.match(drawMigration,/u\.phone_verified IS TRUE/);
  assert.match(drawMigration,/u\.is_suspended IS FALSE/);
