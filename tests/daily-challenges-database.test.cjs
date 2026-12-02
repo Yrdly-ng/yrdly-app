@@ -18,8 +18,6 @@ async function fixture(){
  CREATE TABLE public.posts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL REFERENCES public.users(id),
  author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);
- CREATE TABLE public.followers(follower_id uuid,following_id uuid);
- CREATE FUNCTION public.audit_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $audit$ SELECT false $audit$;
  ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
  GRANT SELECT ON public.posts TO anon,authenticated;`);
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
