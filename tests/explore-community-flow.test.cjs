@@ -50,12 +50,11 @@ test("people search uses the shared privacy-safe server RPC and supports the sam
   assert.doesNotMatch(people, /\.from\("public_profiles"\)/);
 });
 
-test("People nearby remains available without duplicating the old Communities selector", () => {
+test("Nearby people remain in the Nearby outer mode and are not duplicated in Communities", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
-  const screen = read("src/components/communities/CommunityScreen.tsx");
-  assert.match(hub, /<CommunityScreen showCommunitiesMode=\{false\} \/>/);
-  assert.match(screen, /showCommunitiesMode = true/);
-  assert.match(screen, /\{showCommunitiesMode && \(/);
+  const explore = read("src/app/(app)/explore/page.tsx");
+  assert.doesNotMatch(hub, /CommunityScreen/);
+  assert.match(explore, /<CommunityScreen mode=\{discoverMode\} showCommunitiesMode=\{false\} showModeToggle=\{false\} \/>/);
 });
 
 test("the standalone Community route reuses the same hub as Explore", () => {
