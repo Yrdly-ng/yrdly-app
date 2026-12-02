@@ -13,7 +13,7 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anonymous = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
 const ok = result => {
   if (result.error) {
-    const message = String(result.error.message || 'database request failed').replace(/https?:\\/\\/\\S+/g, '[URL]').slice(0, 240);
+    const message = String(result.error.message || 'database request failed').slice(0, 240);
     throw new Error(`QA database operation failed (${result.error.code || 'unknown'}): ${message}`);
   }
   return result.data;
