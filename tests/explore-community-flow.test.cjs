@@ -72,12 +72,11 @@ test("shared People search RPC enforces discovery, account-status and block priv
   }
 });
 
-test("People nearby remains available without duplicating the old Communities selector", () => {
+test("Nearby people stay in the Nearby outer mode, not duplicated inside Communities", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
-  const screen = read("src/components/communities/CommunityScreen.tsx");
-  assert.match(hub, /<CommunityScreen showCommunitiesMode=\{false\} \/>/);
-  assert.match(screen, /showCommunitiesMode = true/);
-  assert.match(screen, /\{showCommunitiesMode && \(/);
+  const explore = read("src/app/(app)/explore/page.tsx");
+  assert.doesNotMatch(hub, /CommunityScreen/);
+  assert.match(explore, /<CommunityScreen mode=\{discoverMode\} showCommunitiesMode=\{false\} showModeToggle=\{false\} \/>/);
 });
 
 test("the standalone Community route reuses the same hub as Explore", () => {
