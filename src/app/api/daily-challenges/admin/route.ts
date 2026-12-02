@@ -284,8 +284,8 @@ export async function POST(request: NextRequest) {
 
   if (body.action === 'confirm_cash_recipient_details') {
     if (body.confirmed !== true) return NextResponse.json({ error:'Confirm that the beneficiary was independently verified in the corporate banking portal' }, { status:400 });
-    if (!UUID.test(body.winnerId ?? ''))
-      return NextResponse.json({ error:'Invalid winner' }, { status:400 });
+    if (!UUID.test(body.winnerId ?? '') || body.confirmed !== true)
+      return NextResponse.json({ error:'Explicit beneficiary verification confirmation is required' }, { status:400 });
     const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
       .select('id,reward_id,approval_status,delivery_status,cash_recipient_details_confirmed_at')
       .eq('id',body.winnerId).maybeSingle();
