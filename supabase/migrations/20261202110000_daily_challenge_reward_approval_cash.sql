@@ -78,6 +78,7 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   configured_reward_type text;
+  configured_reward_value_kobo integer;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF OLD.approval_status <> 'pending' AND NEW.approval_status IS DISTINCT FROM OLD.approval_status THEN
@@ -92,7 +93,7 @@ BEGIN
       RAISE EXCEPTION 'Winner rejection requires an actor, timestamp and reason' USING ERRCODE='23514';
     END IF;
 
-    SELECT r.reward_type INTO configured_reward_type
+    SELECT r.reward_type,r.value_kobo INTO configured_reward_type,configured_reward_value_kobo
       FROM public.daily_challenge_rewards r WHERE r.id = NEW.reward_id;
 
     IF NEW.delivery_status = 'awaiting_confirmation' THEN
@@ -100,6 +101,7 @@ BEGIN
          OR NEW.approval_status <> 'approved'
          OR NEW.delivery_channel <> 'bank_transfer'
          OR NEW.delivery_amount_kobo IS NULL
+         OR NEW.delivery_amount_kobo <> configured_reward_value_kobo
          OR NEW.delivery_reference IS NULL
          OR NULLIF(btrim(NEW.delivery_reference),'') IS NULL
          OR NEW.delivery_updated_by IS NULL THEN
@@ -138,6 +140,68 @@ DROP TRIGGER IF EXISTS guard_daily_challenge_reward_winner_transition_trigger ON
 CREATE TRIGGER guard_daily_challenge_reward_winner_transition_trigger
   BEFORE UPDATE ON public.daily_challenge_winners
   FOR EACH ROW EXECUTE FUNCTION public.guard_daily_challenge_reward_winner_transition();
+
+
+CREATE OR REPLACE FUNCTION public.audit_daily_challenge_reward_winner_transition()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  configured_reward_type text;
+  actor uuid;
+  audit_action text;
+BEGIN
+  SELECT reward_type INTO configured_reward_type
+    FROM public.daily_challenge_rewards WHERE id = NEW.reward_id;
+
+  IF OLD.approval_status IS DISTINCT FROM NEW.approval_status THEN
+    IF NEW.approval_status = 'approved' THEN
+      actor := NEW.approved_by;
+      audit_action := 'winner_approved';
+    ELSIF NEW.approval_status = 'rejected' THEN
+      actor := NEW.rejected_by;
+      audit_action := 'winner_rejected';
+    END IF;
+    INSERT INTO public.daily_challenge_reward_audit(challenge_id,winner_id,actor_id,action,reason,metadata)
+    VALUES (NEW.challenge_id,NEW.id,actor,audit_action,NEW.rejection_reason,
+      jsonb_build_object('approval_status',NEW.approval_status));
+  END IF;
+
+  IF OLD.delivery_status IS DISTINCT FROM NEW.delivery_status THEN
+    audit_action := NULL;
+    actor := NEW.delivery_updated_by;
+    IF NEW.delivery_status = 'verified' THEN
+      audit_action := 'recipient_verified';
+    ELSIF NEW.delivery_status = 'awaiting_confirmation' THEN
+      audit_action := 'cash_transfer_submitted';
+    ELSIF NEW.delivery_status = 'delivered' AND configured_reward_type = 'cash' THEN
+      audit_action := 'cash_transfer_confirmed';
+      actor := NEW.cash_transfer_confirmed_by;
+    ELSIF NEW.delivery_status = 'delivered' THEN
+      audit_action := 'airtime_data_fulfilled';
+    ELSIF NEW.delivery_status = 'failed' THEN
+      audit_action := 'fulfilment_failed';
+    ELSIF NEW.delivery_status = 'cancelled' THEN
+      audit_action := 'fulfilment_cancelled';
+    END IF;
+    IF audit_action IS NOT NULL THEN
+      INSERT INTO public.daily_challenge_reward_audit(challenge_id,winner_id,actor_id,action,reason,metadata)
+      VALUES (NEW.challenge_id,NEW.id,actor,
+        audit_action,NEW.delivery_note,
+        jsonb_build_object('reward_type',configured_reward_type,
+          'delivery_status',NEW.delivery_status,'delivery_channel',NEW.delivery_channel,
+          'delivery_amount_kobo',NEW.delivery_amount_kobo));
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.audit_daily_challenge_reward_winner_transition() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS audit_daily_challenge_reward_winner_transition_trigger ON public.daily_challenge_winners;
+CREATE TRIGGER audit_daily_challenge_reward_winner_transition_trigger
+  AFTER UPDATE ON public.daily_challenge_winners
+  FOR EACH ROW EXECUTE FUNCTION public.audit_daily_challenge_reward_winner_transition();
 
 COMMENT ON TABLE public.daily_challenge_reward_audit IS
   'Private immutable-style audit trail for per-winner approval and manual reward fulfilment actions.';
