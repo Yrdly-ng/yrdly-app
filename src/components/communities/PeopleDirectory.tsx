@@ -93,7 +93,7 @@ export function PeopleDirectory() {
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
-  const searchTerm = query.trim().replace(/[^\p{L}\p{N}\s'@._-]/gu, " ").replace(/\s+/g, " ").trim();
+  const searchTerm = query.trim().replace(/[^\p{L}\p{N}\s'@._-]/gu, " ").replace(/\s+/g, " ").trim().replace(/^@/, "");
 
   const fetchPage = useCallback(async (nextPage: number, append: boolean) => {
     if (searchTerm.length < 2 || !user?.id) return;
