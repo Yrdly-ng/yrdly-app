@@ -157,6 +157,7 @@ export class CommunityService {
       lga?: string;
       query?: string;
       page?: number;
+      sort?: "popular" | "newest";
     } = {},
   ): Promise<Community[]> {
     const PAGE = 30;
@@ -181,8 +182,10 @@ export class CommunityService {
       }
     }
 
-    const { data, error } = await q
-      .order("member_count", { ascending: false })
+    const ordered = opts.sort === "newest"
+      ? q.order("created_at", { ascending: false }).order("member_count", { ascending: false })
+      : q.order("member_count", { ascending: false }).order("created_at", { ascending: false });
+    const { data, error } = await ordered
       .range((opts.page ?? 0) * PAGE, (opts.page ?? 0) * PAGE + PAGE - 1);
 
     if (error) throw error;
