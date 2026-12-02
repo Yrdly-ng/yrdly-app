@@ -19,7 +19,8 @@ async function fixture(){
  author_name text NOT NULL DEFAULT 'QA user',text text NOT NULL DEFAULT 'QA post',category text NOT NULL,visibility text DEFAULT 'public',state text,lga text,ward text,
  moderation_status text DEFAULT 'approved',created_at timestamptz DEFAULT now(),daily_prompt_id uuid);
  ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
- GRANT SELECT ON public.posts TO anon,authenticated;`);
+ GRANT SELECT ON public.posts TO anon,authenticated;
+ GRANT SELECT ON public.followers TO anon,authenticated;`);
  await db.exec(fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202010419_enforce_challenge_home_scope.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202011023_atomic_challenge_publish.sql','utf8'));
