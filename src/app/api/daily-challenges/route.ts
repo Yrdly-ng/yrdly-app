@@ -18,18 +18,21 @@ export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get('id');
   const status = request.nextUrl.searchParams.get('status');
   const sort = request.nextUrl.searchParams.get('sort');
+  const requestedPage = Number.parseInt(request.nextUrl.searchParams.get('page') || '1', 10);
+  const page = Number.isFinite(requestedPage) ? Math.max(1, Math.min(requestedPage, 1000)) : 1;
+  const pageSize = status === 'archive' ? 20 : 10;
   if (id && !UUID.test(id)) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
 
   let query = supabaseAdmin.from('daily_challenges')
     .select('id,slug,title,prompt,description,category,format,scope,state,lga,ward,starts_at,ends_at,status,rules,cover_image_url,created_at')
     .in('status', status === 'archive' ? ['closed','archived'] : ['active','scheduled','closed'])
-    .order('starts_at', { ascending: status === 'upcoming' });
+    .order('starts_at', { ascending: status === 'upcoming' }).limit(500);
   if (id) query = supabaseAdmin.from('daily_challenges')
     .select('id,slug,title,prompt,description,category,format,scope,state,lga,ward,starts_at,ends_at,status,rules,cover_image_url,created_at')
     .eq('id', id).in('status', ['active','scheduled','closed','archived']);
-  if (!id && status === 'upcoming') query = query.gt('starts_at', new Date().toISOString()).limit(20);
-  else if (!id && status === 'archive') query = query.order('ends_at', { ascending: false }).limit(30);
-  else if (!id) query = query.lte('starts_at', new Date().toISOString()).gte('ends_at', new Date().toISOString()).limit(10);
+  if (!id && status === 'upcoming') query = query.gt('starts_at', new Date().toISOString());
+  else if (!id && status === 'archive') query = query.order('ends_at', { ascending: false });
+  else if (!id) query = query.lte('starts_at', new Date().toISOString()).gte('ends_at', new Date().toISOString());
 
   const { data, error } = id ? await query.maybeSingle() : await query;
   if (error) {
@@ -54,7 +57,7 @@ export async function GET(request: NextRequest) {
         .eq('daily_challenge_id', id).eq('moderation_status', 'approved').eq('visibility', 'public'),
       supabaseAdmin.from('posts').select('id,user_id,author_name,author_image,text,title,image_url,image_urls,video_urls,created_at,comment_count,liked_by')
         .eq('daily_challenge_id', id).eq('moderation_status', 'approved').eq('visibility', 'public')
-        .order('created_at', { ascending: false }).limit(30),
+        .order('created_at', { ascending: false }).range((Math.max(1, Number.parseInt(request.nextUrl.searchParams.get('submissionsPage') || '1', 10)) - 1) * 30, Math.max(1, Number.parseInt(request.nextUrl.searchParams.get('submissionsPage') || '1', 10)) * 30 - 1),
     ]);
     if (countError || postsError) return NextResponse.json({ error: 'Challenge responses are unavailable' }, { status: 503 });
     const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
@@ -82,7 +85,8 @@ export async function GET(request: NextRequest) {
           delivery_status: winner.delivery_status === 'delivered' ? 'delivered' : winner.delivery_status === 'verified' ? 'verified' : 'processing',
         }))
       : [];
-    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], leaderboard, winners },
+    const submissionsPage = Math.max(1, Number.parseInt(request.nextUrl.searchParams.get('submissionsPage') || '1', 10));
+    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], submissions_page: submissionsPage, submissions_has_more: submissionsPage * 30 < (count ?? 0), leaderboard, winners },
       { headers: { 'Cache-Control': 'no-store' } });
   }
   let visible = Array.isArray(data) ? data : data ? [data] : [];
@@ -111,5 +115,6 @@ export async function GET(request: NextRequest) {
     for (const event of events||[]) if(event.event_type==='challenge_shared') { const ageDays=Math.max(0,(Date.now()-Date.parse(event.created_at))/86400000); scores.set(event.challenge_id,(scores.get(event.challenge_id)||0)+2/(1+ageDays)); }
     visible = visible.slice().sort((a,b)=>(scores.get(b.id)||0)-(scores.get(a.id)||0));
   }
-  return NextResponse.json({ challenges: visible }, { headers: { 'Cache-Control': 'no-store' } });
+  const start = (page - 1) * pageSize;
+  return NextResponse.json({ challenges: visible.slice(start, start + pageSize), page, page_size: pageSize, has_more: visible.length > start + pageSize }, { headers: { 'Cache-Control': 'no-store' } });
 }
