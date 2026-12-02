@@ -66,6 +66,7 @@ const widths = [320, 360, 375, 390, 430, 768, 1024, 1440] as const;
 test("Explore Communities exposes one People, Businesses and Groups hub on mobile and desktop", async ({ page }) => {
   test.setTimeout(180000);
   await loginQaBuyer(page);
+  mkdirSync(OUTPUT, { recursive: true });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
     await page.goto("/explore?tab=discover&mode=communities", { waitUntil: "domcontentloaded" });
