@@ -40,8 +40,8 @@ test("people search uses the shared privacy-safe server RPC and supports the sam
     'supabase.rpc("search_discoverable_people"',
     'p_search: searchTerm',
     'p_filter: filter',
-    'p_limit: 30',
-    'p_offset: 0',
+    'p_limit: PAGE_SIZE',
+    'p_offset: nextPage * PAGE_SIZE',
     'type PeopleFilter = "all" | "mutuals" | "sellers"',
     'router.push(`/profile/${person.id}`)',
   ]) {
