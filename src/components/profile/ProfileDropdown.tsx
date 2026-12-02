@@ -9,7 +9,7 @@ import {
   LogOut,
   CalendarDays,
   Trophy,
-  MessageCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-supabase-auth";
@@ -63,10 +63,10 @@ export function ProfileDropdown({ onClose }: ProfileDropdownProps) {
       icon: Trophy,
       onClick: () => navigate("/admin/campaigns/small-businesses"),
     }] : []),
-    ...((profile as {is_admin?:boolean}|null)?.is_admin ? [{
-      label:"Daily questions",
-      icon:MessageCircle,
-      onClick:()=>navigate("/admin/daily-prompts"),
+    ...((profile as {is_admin?:boolean;role?:string}|null)?.is_admin || (profile as {role?:string}|null)?.role === "admin" ? [{
+      label:"Admin Centre",
+      icon:ShieldCheck,
+      onClick:()=>navigate("/admin"),
     }] : []),
     {
       label: "My Bookings",
