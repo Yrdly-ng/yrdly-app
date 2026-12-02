@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
 const migration=fs.readFileSync('supabase/migrations/20261202000838_daily_challenges_foundation.sql','utf8');
+const scopeMigration=fs.readFileSync('supabase/migrations/20261202010000_enforce_challenge_home_scope.sql','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
@@ -21,6 +22,8 @@ test('challenge submissions require an active window and enforce geographic scop
  assert.match(migration,/challenge\.scope = 'ward'/);
  assert.match(posts,/daily_challenge_id/);
  assert.match(posts,/challenge\.scope !== 'national'/);
+ assert.match(scopeMigration,/auth\.uid\(\)/);
+ assert.match(scopeMigration,/actor_home\.home_state IS DISTINCT FROM challenge\.state/);
 });
 test('only admins publish challenges and self-funded rewards',()=>{
  assert.match(adminApi,/data\?\.is_admin !== true/);
