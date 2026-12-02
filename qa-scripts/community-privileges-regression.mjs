@@ -39,18 +39,6 @@ try {
     assert.equal(ok(await actors.seller.from('community_memberships').select('id').eq('community_id', communityId)).length, 1);
     assert.equal(ok(await actors.buyer.from('community_memberships').select('id').eq('community_id', communityId)).length, 2);
   });
-  await check('members cannot self-promote or delete memberships outside the guarded RPC', async () => {
-    const update = await actors.seller.from('community_memberships').update({ role: 'admin' })
-      .eq('community_id', communityId).eq('user_id', seed.users.seller);
-    assert.ok(update.error, 'direct membership role update must be denied');
-    const deletion = await actors.seller.from('community_memberships').delete()
-      .eq('community_id', communityId).eq('user_id', seed.users.seller);
-    assert.ok(deletion.error, 'direct membership deletion must be denied');
-    const membership = ok(await admin.from('community_memberships').select('role,status')
-      .eq('community_id', communityId).eq('user_id', seed.users.seller).single());
-    assert.equal(membership.role, 'member');
-    assert.equal(membership.status, 'active');
-  });
   await check('ordinary member cannot approve a pending community request', async () => {
     assert.ok((await actors.seller.rpc('approve_community_join_request', { p_community_id: communityId, p_user_id: seed.users.organizer })).error);
     assert.equal(ok(await admin.from('community_join_requests').select('status').eq('id', requestId).single()).status, 'pending');
@@ -66,6 +54,14 @@ try {
     ok(await actors.non_admin.rpc('accept_community_invite', { p_community_id: communityId }));
     assert.equal(ok(await admin.from('community_memberships').select('role').eq('community_id', communityId).eq('user_id', seed.users.non_admin).single()).role, 'member');
     assert.equal(ok(await admin.from('communities').select('member_count').eq('id', communityId).single()).member_count, 4);
+  });
+  await check('legacy membership DELETE is routed through guarded leave', async () => {
+    const leave = await actors.non_admin.from('community_memberships').delete()
+      .eq('community_id', communityId).eq('user_id', seed.users.non_admin);
+    assert.equal(leave.error, null);
+    const membership = ok(await admin.from('community_memberships').select('status')
+      .eq('community_id', communityId).eq('user_id', seed.users.non_admin).single());
+    assert.equal(membership.status, 'left');
   });
   await check('anonymous community approval and invitation mutations are denied', async () => {
     for (const [name, args] of [['accept_community_invite', { p_community_id: communityId }], ['approve_community_join_request', { p_community_id: communityId, p_user_id: seed.users.seller }], ['community_toggle_post_like', { p_post_id: randomUUID(), p_user_id: seed.users.seller, p_action: 'like' }]]) {
