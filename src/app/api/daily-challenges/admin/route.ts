@@ -218,7 +218,7 @@ export async function POST(request: NextRequest) {
         (['failed','cancelled'].includes(body.deliveryStatus) && (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500)))
       return NextResponse.json({ error:'Invalid fulfilment update' }, { status:400 });
     const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('id,challenge_id,reward_id,approval_status,delivery_status').eq('id',body.winnerId).maybeSingle();
+      .select('id,challenge_id,reward_id,approval_status,delivery_status,delivery_reference').eq('id',body.winnerId).maybeSingle();
     if (currentError) return NextResponse.json({ error:'Could not load winner' }, { status:503 });
     if (!current) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
     if (current.approval_status !== 'approved')
@@ -236,7 +236,7 @@ export async function POST(request: NextRequest) {
     const channel = reward.reward_type === 'airtime' ? 'manual_airtime' : reward.reward_type === 'data' ? 'manual_data' : null;
     const update: Record<string,unknown> = {
       delivery_status:body.deliveryStatus,
-      delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():null,
+      delivery_reference:body.deliveryStatus==='delivered'?body.reference.trim():(['failed','cancelled'].includes(body.deliveryStatus)&&current.delivery_status==='awaiting_confirmation'?current.delivery_reference:null),
       delivery_note:['failed','cancelled'].includes(body.deliveryStatus)?body.reason.trim():null,
       delivery_updated_by:auth.user.id,delivery_updated_at:now,
       delivered_at:body.deliveryStatus==='delivered'?now:null,
