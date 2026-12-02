@@ -303,6 +303,15 @@ BEGIN
       LOOP
         PERFORM public.release_catalog_stock(line.catalog_item_id, line.quantity);
       END LOOP;
+      IF tx.metadata ? 'cart_id' THEN
+        INSERT INTO public.business_cart_items(cart_id, catalog_item_id, quantity)
+        SELECT (tx.metadata->>'cart_id')::uuid, catalog_item_id, quantity
+          FROM public.business_order_items
+         WHERE order_id = tx.item_id::uuid AND catalog_item_id IS NOT NULL
+        ON CONFLICT (cart_id, catalog_item_id)
+        DO UPDATE SET quantity = LEAST(99, public.business_cart_items.quantity + EXCLUDED.quantity),
+                      updated_at = now();
+      END IF;
       UPDATE public.business_orders SET status = 'cancelled', updated_at = now()
        WHERE id = tx.item_id::uuid AND status = 'pending';
     END IF;
