@@ -1268,7 +1268,7 @@ export function ConversationScreen({
                           <Copy className="w-3.5 h-3.5 mr-2" /> Copy text
                         </DropdownMenuItem>
                       )}
-                      {isOwn && !msg.deleted_for_everyone_at && (msg.text || msg.content) && (
+                      {isOwn && ageMinutes <= 15 && !msg.deleted_for_everyone_at && (msg.text || msg.content) && (
                         <DropdownMenuItem
                           onClick={() => {
                             const val = msg.text || msg.content || "";
