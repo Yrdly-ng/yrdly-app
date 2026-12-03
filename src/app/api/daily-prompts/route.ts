@@ -39,6 +39,13 @@ export async function GET(request: NextRequest) {
   }
   if (promptId !== null && !isVisiblePrompt(data))
     return NextResponse.json({ error: 'Question unavailable' }, { status: 404 });
+  if (promptId !== null && data?.prompt_date === date) {
+    const { data: selectedActivity, error: scheduleError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,prompt_id').eq('engagement_date',date).eq('status','scheduled').maybeSingle();
+    if (scheduleError) return NextResponse.json({ error:'Question unavailable' },{status:503});
+    if (selectedActivity?.activity_type !== 'prompt' || selectedActivity.prompt_id !== data.id)
+      return NextResponse.json({ error:'Question unavailable' },{status:404});
+  }
   const prompt = data && isVisiblePrompt(data) ? { id: data.id, prompt_date: data.prompt_date, question: data.question, category: data.category } : null;
   let hasAnswered = false;
   if (prompt) {
