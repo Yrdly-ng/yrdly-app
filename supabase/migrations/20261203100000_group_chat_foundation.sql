@@ -248,6 +248,21 @@ AS $$
     );
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_group_chat_conversation(p_conversation_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.conversations c
+    WHERE c.id = p_conversation_id
+      AND c.type = 'group'
+  );
+$;
+
 CREATE POLICY conversation_members_select_active
   ON public.conversation_members
   FOR SELECT TO authenticated
@@ -276,17 +291,11 @@ CREATE POLICY group_messages_active_member_guard
   AS RESTRICTIVE
   FOR ALL TO authenticated
   USING (
-    NOT EXISTS (
-      SELECT 1 FROM public.conversations c
-      WHERE c.id = messages.conversation_id AND c.type = 'group'
-    )
+    NOT public.is_group_chat_conversation(conversation_id)
     OR public.is_group_chat_member(conversation_id)
   )
   WITH CHECK (
-    NOT EXISTS (
-      SELECT 1 FROM public.conversations c
-      WHERE c.id = messages.conversation_id AND c.type = 'group'
-    )
+    NOT public.is_group_chat_conversation(conversation_id)
     OR public.is_group_chat_member(conversation_id)
   );
 
@@ -1423,6 +1432,7 @@ END;
 $;
 
 REVOKE ALL ON FUNCTION private.insert_group_system_message(uuid, uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_group_chat_conversation(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.is_group_chat_member(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.is_group_chat_admin(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.create_group_conversation(text, text, uuid[]) FROM PUBLIC, anon;
@@ -1442,6 +1452,7 @@ REVOKE ALL ON FUNCTION public.delete_message_for_me(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.delete_message_for_everyone(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.edit_message(uuid, text) FROM PUBLIC, anon;
 
+GRANT EXECUTE ON FUNCTION public.is_group_chat_conversation(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_group_chat_member(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_group_chat_admin(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_group_conversation(text, text, uuid[]) TO authenticated;
