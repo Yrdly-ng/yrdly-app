@@ -799,6 +799,7 @@ DECLARE
   v_conversation public.conversations%ROWTYPE;
   v_creator_role text;
   v_members_can_invite boolean;
+  v_creator_active boolean;
 BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
@@ -832,15 +833,19 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
 
-  SELECT cm.role, c.members_can_invite
-    INTO v_creator_role, v_members_can_invite
+  SELECT cm.role, c.members_can_invite,
+         (NOT COALESCE(u.is_banned, false)
+          AND NOT COALESCE(u.is_suspended, false)
+          AND COALESCE(u.status, 'active') = 'active')
+    INTO v_creator_role, v_members_can_invite, v_creator_active
   FROM public.conversation_members cm
   JOIN public.conversations c ON c.id = cm.conversation_id
+  JOIN public.users u ON u.id = cm.user_id
   WHERE cm.conversation_id = v_conversation.id
     AND cm.user_id = v_invite.created_by
     AND cm.status = 'active';
-  IF NOT FOUND OR (v_creator_role NOT IN ('owner', 'admin') AND NOT COALESCE(v_members_can_invite, false)) THEN
-    UPDATE public.group_chat_invites SET revoked_at = COALESCE(revoked_at, now()) WHERE id = v_invite.id;
+  IF NOT FOUND OR NOT COALESCE(v_creator_active, false)
+     OR (v_creator_role NOT IN ('owner', 'admin') AND NOT COALESCE(v_members_can_invite, false)) THEN
     RAISE EXCEPTION 'This group invite is no longer authorized';
   END IF;
 
