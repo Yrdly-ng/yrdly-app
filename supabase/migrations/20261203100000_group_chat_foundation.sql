@@ -254,14 +254,14 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.conversations c
     WHERE c.id = p_conversation_id
       AND c.type = 'group'
   );
-$;
+$$;
 
 CREATE POLICY conversation_members_select_active
   ON public.conversation_members
@@ -1396,7 +1396,7 @@ RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   v_user_id uuid := auth.uid();
   v_message public.messages%ROWTYPE;
@@ -1443,7 +1443,7 @@ BEGIN
   WHERE id = v_message.conversation_id AND last_message_id = p_message_id;
   RETURN true;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION private.insert_group_system_message(uuid, uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.is_group_chat_conversation(uuid) FROM PUBLIC, anon;
