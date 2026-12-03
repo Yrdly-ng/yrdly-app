@@ -159,3 +159,14 @@ test("removed members cannot bypass removal with an older invite link", () => {
   assert.match(join, /status = 'removed'[\s\S]*?You were removed from this group/);
   assert.match(join, /status = 'active'[\s\S]*?RETURN v_conversation\.id/);
 });
+
+test("group event notification requests are bound to the exact persisted action", () => {
+  const route = read("src/app/api/notifications/group-event/route.ts");
+  const triggers = read("src/lib/notifications/notification-triggers.ts");
+  assert.match(route, /allowedActions\.has\(body\.action\)/);
+  assert.match(route, /\.eq\("action", body\.action\)/);
+  assert.match(triggers, /onGroupEvent\(conversationId: string, action: string\)/);
+  assert.match(triggers, /createGroupEventNotifications\(conversationId, action\)/);
+  assert.match(read("src/components/messages/GroupChatDetailsDialog.tsx"), /'member_left'/);
+  assert.match(read("src/components/messages/CreateGroupChatDialog.tsx"), /'group_created'/);
+});
