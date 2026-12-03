@@ -325,6 +325,7 @@ serve(async (req) => {
         message: "messages",
         message_reaction: "messages",
         marketplace_message: "messages",
+        group_invite: "messages",
         group_update: "messages",
         group_mention: "messages",
         catalog_item_inquiry: "messages",
