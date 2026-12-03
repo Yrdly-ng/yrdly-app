@@ -133,6 +133,25 @@ export class NotificationTriggers {
     }
   }
 
+  static async onGroupEvent(conversationId: string, actorId: string) {
+    try {
+      const { data: event, error } = await supabase
+        .from('group_chat_audit_log')
+        .select('id')
+        .eq('conversation_id', conversationId)
+        .eq('actor_id', actorId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (event?.id) {
+        await NotificationService.createGroupEventNotifications(conversationId, event.id);
+      }
+    } catch (error) {
+      console.error('Error creating group event notifications:', error);
+    }
+  }
+
   static async onGroupMembersAdded(conversationId: string, memberIds: string[], senderId: string) {
     try {
       const { data: conversation } = await supabase.from("conversations").select("title").eq("id", conversationId).single();
