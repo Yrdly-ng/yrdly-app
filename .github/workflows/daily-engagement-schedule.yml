@@ -1,0 +1,34 @@
+name: Daily Engagement scheduling checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/app/(app)/admin/daily-engagement/**'
+      - 'src/app/api/daily-engagement/**'
+      - 'src/app/api/daily-prompts/route.ts'
+      - 'src/app/api/cron/daily-prompts/route.ts'
+      - 'src/components/daily-challenges/DailyChallengesCard.tsx'
+      - 'supabase/functions/dispatch-daily-prompts/**'
+      - 'supabase/migrations/*daily_engagement_schedule.sql'
+      - 'tests/daily-engagement-schedule.test.cjs'
+      - '.github/workflows/daily-engagement-schedule.yml'
+permissions:
+  contents: read
+concurrency:
+  group: daily-engagement-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 20
+    steps:
+      - uses: useblacksmith/checkout@v1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@11.2.2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - name: Daily engagement and legacy feature regressions
+        run: node --test tests/daily-engagement-schedule.test.cjs tests/daily-prompts.test.cjs tests/daily-prompt-question.test.cjs tests/daily-challenges.test.cjs tests/daily-challenges-database.test.cjs
