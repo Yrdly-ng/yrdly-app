@@ -71,7 +71,7 @@ Read-only database verification before adding the migration found no existing no
 
 ## Test execution limitation
 
-The focused Node architecture tests and `test:group-chat` scripts are present in both repositories. They have not been executed, and no TypeScript, browser, Expo or push-delivery runtime test has been run in this environment. Phase 5 remains the execution and production-readiness gate.
+The focused Node architecture tests and `test:group-chat` scripts are present in both repositories. They have not been executed, and no TypeScript, browser, Expo or push-delivery runtime test has been run in this environment. Phase 5 did apply both group migrations to the isolated Supabase QA branch and pass a focused SQL behavior transaction; see `phase-5-validation-audit.md`. Client runtime and automated test execution remain outstanding.
 
 ## Phase 4 audit decision
 
