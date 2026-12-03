@@ -133,7 +133,7 @@ export function GroupChatDetailsDialog({
         p_members_can_invite: role === "owner" ? membersCanInvite : null,
       });
       if (error) throw error;
-      await NotificationTriggers.onGroupEvent(conversationId);
+      await NotificationTriggers.onGroupEvent(conversationId, 'group_updated');
       toast({ title: "Group details updated" });
       onUpdated?.();
       await load();
@@ -162,7 +162,7 @@ export function GroupChatDetailsDialog({
         p_conversation_id: conversationId, p_member_ids: selected,
       });
       if (error) throw error;
-      await NotificationTriggers.onGroupEvent(conversationId);
+      await NotificationTriggers.onGroupEvent(conversationId, 'members_added');
       setSelected([]);
       toast({ title: "Members added" });
       await load();
@@ -203,7 +203,7 @@ export function GroupChatDetailsDialog({
       const { error } = await supabase.rpc(rpc, args);
       if (error) throw error;
       if (["remove_group_member", "change_group_member_role", "transfer_group_ownership"].includes(rpc)) {
-        await NotificationTriggers.onGroupEvent(conversationId);
+        await NotificationTriggers.onGroupEvent(conversationId, rpc === 'remove_group_member' ? 'member_removed' : rpc === 'change_group_member_role' ? 'member_role_changed' : 'ownership_transferred');
       }
       toast({ title: success });
       await load();
@@ -348,7 +348,7 @@ export function GroupChatDetailsDialog({
                   const { error } = await supabase.rpc("leave_group_conversation", { p_conversation_id: conversationId });
                   if (error) toast({ title: error.message, variant: "destructive" });
                   else {
-                    await NotificationTriggers.onGroupEvent(conversationId);
+                    await NotificationTriggers.onGroupEvent(conversationId, 'member_left');
                     toast({ title: "You left the group" });
                     onOpenChange(false);
                     onLeave?.();
