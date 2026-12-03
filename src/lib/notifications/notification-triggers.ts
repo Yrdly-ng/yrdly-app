@@ -144,7 +144,7 @@ export class NotificationTriggers {
   static async onGroupMembersAdded(conversationId: string, _memberIds: string[], _senderId: string) {
     try {
       // Recipient selection and authorization are derived from the persisted audit event on the server.
-      await NotificationService.createGroupEventNotifications(conversationId);
+      await NotificationService.createGroupEventNotifications(conversationId, 'members_added');
     } catch (error) {
       console.error('Error creating group invitation notifications:', error);
     }
