@@ -100,8 +100,9 @@ export default function DailyChallengesCard() {
 
   return (
     <section aria-label="YRDLY Daily Challenge" className="mx-3 my-4 overflow-hidden rounded-[30px] border-2 border-[#9bd7bd] bg-[#1d1d1d] text-white shadow-sm sm:mx-4">
-      <div className="flex min-h-[190px] items-center justify-between gap-3 bg-[#07583f] px-5 py-5 sm:px-7 sm:py-6">
-        <div className="min-w-0 flex-1">
+      <div className="relative flex min-h-[190px] items-center justify-between gap-3 bg-[#07583f] px-5 py-5 sm:px-7 sm:py-6">
+        <Link href="/challenges" aria-label="More Daily Challenges" className="absolute right-4 top-4 rounded-full p-1 text-white/85 hover:bg-white/10"><MoreHorizontal className="h-6 w-6" /></Link>
+        <div className="min-w-0 flex-1 pr-2">
           <div className="mb-7 flex items-center gap-3">
             <Flame className="h-8 w-8 shrink-0 text-[#f7cf70]" strokeWidth={2.2} />
             <span className="text-base font-extrabold tracking-wide sm:text-xl">YRDLY DAILY CHALLENGE</span>
@@ -116,12 +117,7 @@ export default function DailyChallengesCard() {
       </div>
 
       <div className="space-y-5 px-5 py-6 sm:px-7 sm:py-7">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-xl font-extrabold leading-tight sm:text-2xl">{challenge.title}</h2>
-          <Link href="/challenges" aria-label="Explore all challenges" className="shrink-0 rounded-full p-1 text-white/80 hover:bg-white/10">
-            <MoreHorizontal className="h-6 w-6" />
-          </Link>
-        </div>
+        <h2 className="text-xl font-extrabold leading-tight sm:text-2xl">{challenge.title}</h2>
         <p className="whitespace-pre-wrap text-base leading-relaxed text-white/90 sm:text-lg">{challenge.prompt}</p>
         <p className="break-words text-base font-bold text-[#27a77e] sm:text-lg">{challengeHashtag(challenge)}</p>
 
