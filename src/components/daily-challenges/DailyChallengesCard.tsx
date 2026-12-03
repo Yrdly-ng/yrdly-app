@@ -21,6 +21,8 @@ type Challenge = {
   ends_at: string;
   status: string;
   participant_count: number;
+  has_joined?: boolean;
+  own_submission_id?: string | null;
   reward?: Reward | null;
 };
 
@@ -131,7 +133,7 @@ export default function DailyChallengesCard() {
         </div>
 
         <Link href={`/challenges/${challenge.id}`} className="flex min-h-14 w-full items-center justify-center rounded-full bg-white px-5 py-3 text-center text-base font-extrabold text-[#171717] transition hover:bg-white/90 sm:text-lg">
-          {open ? "Join today's challenge" : isUpcoming ? 'View upcoming challenge' : 'View challenge'}
+          {challenge.has_joined ? 'Already joined · View entry' : open ? "Join today's challenge" : isUpcoming ? 'View upcoming challenge' : 'View challenge'}
         </Link>
         <Link href={entriesHref} className="block min-h-10 pt-1 text-center text-base font-bold text-white hover:text-white/75 sm:text-lg">
           View challenge entries
