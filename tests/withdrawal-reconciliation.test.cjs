@@ -9,10 +9,10 @@ async function fixture(outcome, debit=1176, status='processing') {
  const db=new PGlite();
  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE TABLE users(id uuid PRIMARY KEY,is_admin boolean,payluk_customer_id text);
- CREATE TABLE payout_requests(id uuid PRIMARY KEY,seller_id uuid,amount numeric,status text,execution_stage text,payment_provider text,transaction_reference text,requested_at timestamptz,processed_at timestamptz,failure_reason text,reconciliation_due_at timestamptz,review_notified_at timestamptz);
+ CREATE TABLE payout_requests(id uuid PRIMARY KEY,seller_id uuid,amount numeric,status text,execution_stage text,payment_provider text,transaction_reference text,requested_at timestamptz,processed_at timestamptz,failure_reason text);
  CREATE TABLE notifications(user_id uuid,type text,title text,message text,related_id uuid,related_type text,is_read boolean,data jsonb);
  INSERT INTO users VALUES('00000000-0000-4000-8000-000000000001',false,'customer');
- INSERT INTO payout_requests VALUES('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1176,'${status}','submitted','payluk','reference',now()-interval '1 hour',now()-interval '1 hour',null,now()-interval '1 minute',null);`);
+ INSERT INTO payout_requests VALUES('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1176,'${status}','submitted','payluk','reference',now()-interval '1 hour',now()-interval '1 hour',null);`);
  await db.exec(fs.readFileSync('supabase/migrations/20261022163313_reconcile_delayed_manual_withdrawals.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261202220000_reconcile_recent_completed_payluk_payouts.sql','utf8'));
  let historyReads=0;
