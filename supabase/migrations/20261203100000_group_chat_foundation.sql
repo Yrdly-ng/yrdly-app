@@ -471,6 +471,7 @@ DECLARE
   v_members_can_invite boolean;
   v_participants uuid[];
   v_new_members uuid[];
+  v_active_count integer := 0;
   v_added integer := 0;
 BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
@@ -493,17 +494,26 @@ BEGIN
     RAISE EXCEPTION 'You do not have permission to add members' USING ERRCODE = '42501';
   END IF;
 
+  SELECT count(*)::integer INTO v_active_count
+  FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND status = 'active';
+
   SELECT ARRAY(
     SELECT DISTINCT x
     FROM unnest(COALESCE(p_member_ids, '{}'::uuid[])) AS ids(x)
     WHERE x IS NOT NULL
       AND x <> v_user_id
-      AND NOT (x = ANY(COALESCE(v_participants, '{}'::uuid[])))
+      AND NOT EXISTS (
+        SELECT 1 FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id
+          AND cm.user_id = x
+          AND cm.status = 'active'
+      )
     ORDER BY x
   ) INTO v_new_members;
 
   IF cardinality(v_new_members) = 0 THEN RETURN 0; END IF;
-  IF cardinality(v_new_members) > 50 OR cardinality(v_participants) + cardinality(v_new_members) > 100 THEN
+  IF cardinality(v_new_members) > 50 OR v_active_count + cardinality(v_new_members) > 100 THEN
     RAISE EXCEPTION 'A group can have at most 100 members; add fewer people';
   END IF;
 
