@@ -43,7 +43,7 @@ export async function GET(request: Request) {
       supabaseAdmin.from('daily_challenge_rewards').select('reward_type,network,data_size_mb,value_kobo,winner_count,terms')
         .eq('challenge_id',challenge.id).in('status',['approved','locked','fulfilled']).maybeSingle(),
       user ? supabaseAdmin.from('daily_challenge_participations').select('post_id').eq('challenge_id',challenge.id).eq('user_id',user.id).maybeSingle()
-        : Promise.resolve({data:null}),
+        : Promise.resolve({data:null,error:null}),
     ]);
     if (ownSubmissionError) return NextResponse.json({error:'Daily engagement is temporarily unavailable'},{status:503});
     return NextResponse.json({date,activityType:'challenge',prompt:null,challenge:{
