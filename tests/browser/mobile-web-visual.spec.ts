@@ -266,10 +266,15 @@ for (const theme of ["light", "dark"] as const) {
           "/profile",
           "/settings",
         ]) {
-          await page.goto(route);
+          await page.goto(route, { waitUntil: "domcontentloaded" });
+          // Renew the isolated QA session if its access token expires during the long breakpoint sweep.
+          if (new URL(page.url()).pathname === "/login") {
+            await loginQaBuyer(page);
+            await page.goto(route, { waitUntil: "domcontentloaded" });
+          }
           await expect(page.locator("main")).toHaveCount(1);
           await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
-          await expect(page).toHaveURL(new RegExp(`${route}$`));
+          await expect(page).toHaveURL(new RegExp(route + "$"));
           await waitForLoadedContent(page, route);
           await expect(page.locator("html")).toHaveClass(
             new RegExp(`\\b${theme}\\b`),
