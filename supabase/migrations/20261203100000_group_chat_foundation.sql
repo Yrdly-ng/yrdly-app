@@ -1159,6 +1159,11 @@ CREATE POLICY "Participants can update messages"
 -- Identity, membership, system-event and global-deletion fields are writable only
 -- by trusted database functions (e.g. acknowledge_messages and delete RPCs).
 REVOKE UPDATE ON public.messages FROM authenticated;
+REVOKE UPDATE (
+  id, conversation_id, sender_id, text, image_url, timestamp, is_read, read_by,
+  created_at, video_url, media_url, media_type, deleted_by, delivered_by,
+  message_type, system_event, deleted_for_everyone_at, deleted_for_everyone_by
+) ON public.messages FROM authenticated;
 GRANT UPDATE (text, image_url, video_url, media_url, media_type, read_by, deleted_by, is_read)
   ON public.messages TO authenticated;
 
