@@ -1,0 +1,60 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+const migration = read("supabase/migrations/20261203100000_group_chat_foundation.sql");
+
+test("group membership is the source of truth for group reads and writes", () => {
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.conversation_members/);
+  assert.match(migration, /CREATE POLICY group_conversations_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(id\)/);
+  assert.match(migration, /CREATE POLICY group_messages_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(conversation_id\)/);
+  assert.match(migration, /CREATE POLICY conversation_members_select_active[\s\S]*?is_group_chat_member\(conversation_id\)/);
+});
+
+test("clients cannot create system messages or directly mutate protected message metadata", () => {
+  assert.match(migration, /COALESCE\(message_type, 'user'\) = 'user'[\s\S]*?system_event IS NULL/);
+  assert.match(migration, /REVOKE UPDATE ON public\.messages FROM authenticated/);
+  assert.match(migration, /GRANT UPDATE \(text, image_url, video_url, media_url, media_type, read_by, deleted_by, is_read\)/);
+  assert.match(migration, /deleted_for_everyone_at/);
+});
+
+test("message deletion is enforced on the server", () => {
+  assert.match(migration, /interval '15 minutes'/);
+  assert.match(migration, /interval '30 minutes'/);
+  assert.match(migration, /System messages cannot be deleted/);
+  assert.match(migration, /public\.is_group_chat_member\(v_message\.conversation_id\)/);
+});
+
+test("group invite tokens are hashed, bounded, expiring and revocable", () => {
+  assert.match(migration, /extensions\.gen_random_bytes\(32\)/);
+  assert.match(migration, /extensions\.digest\(v_token, 'sha256'\)/);
+  assert.match(migration, /p_expires_at > now\(\) \+ interval '30 days'/);
+  assert.match(migration, /p_max_uses NOT BETWEEN 1 AND 100/);
+  assert.match(migration, /revoked_at IS NOT NULL/);
+});
+
+test("web group invite links resolve after authentication and join through the secure RPC", () => {
+  const page = read("src/app/group-invite/[token]/page.tsx");
+  assert.match(page, /join_group_chat_invite/);
+  assert.match(page, /\/login\?next=/);
+  assert.match(page, /router\.replace\(\`\/messages\//);
+});
+
+test("group message notifications verify the sender and respect per-conversation mute", () => {
+  const route = read("src/app/api/notifications/group-message/route.ts");
+  assert.match(route, /message\?\.sender_id === user\.id/);
+  assert.match(route, /senderMembership\?\.status === 'active'/);
+  assert.match(route, /muted_until/);
+  assert.match(route, /conversation_members/);
+});
+
+test("web message surfaces expose group creation and management", () => {
+  const list = read("src/components/messages/MessagesScreen.tsx");
+  const chat = read("src/components/messages/ConversationScreen.tsx");
+  assert.match(list, /CreateGroupChatDialog/);
+  assert.match(list, /type === "group"/);
+  assert.match(chat, /GroupChatDetailsDialog/);
+  assert.match(chat, /delete_message_for_everyone/);
+});
