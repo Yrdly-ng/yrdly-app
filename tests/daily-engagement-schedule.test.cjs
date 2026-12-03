@@ -62,6 +62,6 @@ test('challenge participation is one immutable submission per user per challenge
  assert.match(api,/own_submission: participation \?/);
  assert.match(postApi,/daily_challenge_participations/);
  assert.match(postApi,/already_submitted:true/);
- assert.match(postApi,/eq\('daily_challenge_id',challenge\.id\)\.eq\('user_id',user\.id\)/);
+ assert.match(postApi,/eq\('challenge_id',challenge\.id\)\.eq\('user_id',user\.id\)/);
  assert.match(detail,/You’ve already joined this challenge/);
 });
