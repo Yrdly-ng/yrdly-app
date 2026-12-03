@@ -426,6 +426,10 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
+  PERFORM 1 FROM public.conversations
+  WHERE id = p_conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
   SELECT role INTO v_role
   FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
@@ -604,6 +608,10 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
+  PERFORM 1 FROM public.conversations
+  WHERE id = p_conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
   SELECT role INTO v_actor_role FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
   SELECT role INTO v_target_role FROM public.conversation_members
@@ -653,6 +661,10 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
+  PERFORM 1 FROM public.conversations
+  WHERE id = p_conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
   SELECT role INTO v_actor_role FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
   SELECT role INTO v_target_role FROM public.conversation_members
@@ -711,6 +723,10 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
+  PERFORM 1 FROM public.conversations
+  WHERE id = p_conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
   SELECT role INTO v_role FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
   SELECT role INTO v_new_role FROM public.conversation_members
@@ -762,6 +778,10 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
+  PERFORM 1 FROM public.conversations
+  WHERE id = p_conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
   SELECT role INTO v_role FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
   IF v_role IS NULL THEN RAISE EXCEPTION 'You are not an active group member'; END IF;
@@ -877,6 +897,10 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
+  PERFORM 1 FROM public.conversations
+  WHERE id = p_conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
   SELECT cm.role, c.members_can_invite INTO v_role, v_members_can_invite
   FROM public.conversation_members cm
   JOIN public.conversations c ON c.id = cm.conversation_id
@@ -1018,8 +1042,13 @@ AS $$
 DECLARE
   v_user_id uuid := auth.uid();
 BEGIN
-  IF v_user_id IS NULL OR NOT public.is_current_session_active()
-     OR NOT public.is_group_chat_admin(p_conversation_id) THEN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  PERFORM 1 FROM public.conversations
+  WHERE id = p_conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND OR NOT public.is_group_chat_admin(p_conversation_id) THEN
     RAISE EXCEPTION 'Only group owners and admins can revoke invite links' USING ERRCODE = '42501';
   END IF;
   UPDATE public.group_chat_invites
@@ -1123,7 +1152,8 @@ BEGIN
     SELECT role INTO v_role
     FROM public.conversation_members
     WHERE conversation_id = v_message.conversation_id
-      AND user_id = v_user_id AND status = 'active';
+      AND user_id = v_user_id AND status = 'active'
+    FOR UPDATE;
     IF v_role IS NULL OR v_role NOT IN ('owner', 'admin') THEN
       RAISE EXCEPTION 'Only group admins can delete another member message';
     END IF;
