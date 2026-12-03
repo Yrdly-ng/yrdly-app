@@ -184,12 +184,15 @@ export async function POST(request: NextRequest) {
   }));
 
   const sentCount = results.filter((result) => result.status === "fulfilled").length;
-  if (sentCount === 0 && pending.length > 0) {
+  const duplicateCount = results.filter((result) =>
+    result.status === "rejected" && (result.reason as { code?: string })?.code === "23505"
+  ).length;
+  if (sentCount === 0 && pending.length > duplicateCount) {
     return NextResponse.json({ error: "Group notifications could not be delivered" }, { status: 503 });
   }
 
   return NextResponse.json({
     sentCount,
-    alreadyNotifiedCount: eligibleRecipients.length - pending.length,
+    alreadyNotifiedCount: eligibleRecipients.length - pending.length + duplicateCount,
   });
 }
