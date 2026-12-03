@@ -66,3 +66,9 @@ test('challenge participation is one immutable submission per user per challenge
  assert.match(postApi,/eq\('challenge_id',challenge\.id\)\.eq\('user_id',user\.id\)/);
  assert.match(detail,/You’ve already joined this challenge/);
 });
+
+test('Admin Centre exposes the shared Daily Engagement calendar',()=>{
+ const admin=fs.readFileSync('src/app/(app)/admin/page.tsx','utf8');
+ assert.match(admin,/Daily Engagement Calendar/);
+ assert.match(admin,/href: "\/admin\/daily-engagement"/);
+});
