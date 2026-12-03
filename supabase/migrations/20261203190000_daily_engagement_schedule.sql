@@ -47,7 +47,7 @@ ON CONFLICT (engagement_date) DO NOTHING;
 -- a Prompt for a Challenge (or vice versa) after the day has started.
 CREATE OR REPLACE FUNCTION public.guard_daily_engagement_schedule_update()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
-AS $
+AS $$
 BEGIN
   IF OLD.engagement_date <= (now() AT TIME ZONE 'Africa/Lagos')::date
      AND (
@@ -61,7 +61,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.guard_daily_engagement_schedule_update() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS guard_daily_engagement_schedule_update_trigger ON public.daily_engagement_schedule;
 CREATE TRIGGER guard_daily_engagement_schedule_update_trigger
