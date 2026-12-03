@@ -527,7 +527,7 @@ export function CommunityWorkspace({
             <section className="space-y-3 rounded-xl border border-primary/30 p-4">
               <p>
                 {offer.recipient_id === user?.id
-                  ? "You have been offered ownership. Accepting makes you responsible for this {communityLabel}."
+                  ? `You have been offered ownership. Accepting makes you responsible for this ${communityLabel}.`
                   : "Ownership offer awaiting acceptance."}
               </p>
               <div className="flex gap-2">
@@ -610,12 +610,12 @@ export function CommunityWorkspace({
                 button("Leave", () => {
                   if (role === "owner") {
                     setNotice(
-                      "Offer ownership to another active member in Manage ${communityLabel}, then wait for acceptance before leaving.",
+                      `Offer ownership to another active member in Manage ${communityLabel}, then wait for acceptance before leaving.`,
                     );
                     setManaging(true);
                   } else if (
                     confirm(
-                      "Leave this ${communityLabel}? Your existing contributions remain.",
+                      `Leave this ${communityLabel}? Your existing contributions remain.`,
                     )
                   )
                     void run("leave");
