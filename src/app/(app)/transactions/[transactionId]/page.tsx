@@ -194,6 +194,8 @@ export default function TransactionDetailsPage() {
 
   const handleConfirmReceipt = async () => {
     if (!tx || !user) return;
+    const confirmed = window.confirm('Confirm receipt and release funds? Only continue if you have physically received the item. This action cannot be undone.');
+    if (!confirmed) return;
     try {
       setActionLoading(true);
       // The completion endpoint handles Payluk release and records delivery atomically.
@@ -287,7 +289,7 @@ export default function TransactionDetailsPage() {
 
   const isPaidState = ['paid', 'ongoing', 'opened'].includes(statusStr) || Boolean(tx.paid_at);
   const canMarkSent = isSeller && isPaidState && !['shipped', 'delivered', 'completed', 'disputed', 'cancelled'].includes(statusStr);
-  const canConfirmReceipt = isBuyer && (statusStr === 'shipped' || statusStr === 'delivered');
+  const canConfirmReceipt = isBuyer && ['paid', 'shipped', 'delivered'].includes(statusStr);
 
   const shippedTime = tx.shipped_at ? new Date(tx.shipped_at).getTime() : 0;
   const hoursSinceShipped = (Date.now() - shippedTime) / (1000 * 60 * 60);
@@ -464,8 +466,11 @@ export default function TransactionDetailsPage() {
               className="w-full h-12 rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-sm flex items-center justify-center gap-2"
             >
               {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Package className="w-4 h-4" />}
-              I&apos;ve Sent the Item
+              I&apos;ve Handed Over / Dispatched the Item
             </Button>
+          )}
+          {canMarkSent && (
+            <p className="text-xs text-muted-foreground text-center -mt-1">For in-person orders, tap this after the buyer has the item. It starts the 48-hour buyer confirmation window.</p>
           )}
 
           {canConfirmReceipt && (
@@ -477,6 +482,9 @@ export default function TransactionDetailsPage() {
               {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
               Confirm Receipt & Release Funds
             </Button>
+          )}
+          {canConfirmReceipt && statusStr === 'paid' && (
+            <p className="text-xs text-muted-foreground text-center -mt-1">Already received the item in person? You can confirm here even if the seller has not marked it as handed over. Only confirm after you have the item.</p>
           )}
 
           {canClaimFunds && (
