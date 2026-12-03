@@ -111,22 +111,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ sentCount: 0, alreadyNotifiedCount: 0 });
   }
 
-  const { data: membershipPreferences, error: preferencesError } = await supabaseAdmin
-    .from("conversation_members")
-    .select("user_id,muted_until")
-    .eq("conversation_id", conversation.id)
-    .in("user_id", recipientIds);
-  if (preferencesError) {
-    return NextResponse.json({ error: "Could not verify group notification preferences" }, { status: 503 });
-  }
-  const mutedIds = new Set((membershipPreferences || [])
-    .filter((member) => member.muted_until && new Date(member.muted_until).getTime() > Date.now())
-    .map((member) => member.user_id));
-  recipientIds = recipientIds.filter((id) => !mutedIds.has(id));
-  if (recipientIds.length === 0) {
-    return NextResponse.json({ sentCount: 0, alreadyNotifiedCount: 0, mutedCount: mutedIds.size });
-  }
-
   const { data: recipients, error: recipientError } = await supabaseAdmin
     .from("users")
     .select("id,name,status,is_banned,is_suspended")
