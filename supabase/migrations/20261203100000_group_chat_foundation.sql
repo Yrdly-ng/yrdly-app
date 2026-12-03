@@ -137,6 +137,27 @@ CREATE TABLE IF NOT EXISTS public.conversation_members (
   UNIQUE (conversation_id, user_id)
 );
 
+-- Preserve the two legacy group conversations and their existing participants.
+-- The original creator becomes owner; legacy admin_ids remain admins.
+INSERT INTO public.conversation_members (
+  conversation_id, user_id, role, status, added_by, joined_at
+)
+SELECT
+  c.id,
+  participant.user_id,
+  CASE
+    WHEN participant.user_id = c.created_by THEN 'owner'
+    WHEN participant.user_id::text = ANY(COALESCE(c.admin_ids, '{}'::text[])) THEN 'admin'
+    ELSE 'member'
+  END,
+  'active',
+  CASE WHEN participant.user_id = c.created_by THEN NULL ELSE c.created_by END,
+  COALESCE(c.created_at, now())
+FROM public.conversations c
+CROSS JOIN LATERAL unnest(COALESCE(c.participant_ids, '{}'::uuid[])) AS participant(user_id)
+WHERE c.type = 'group'
+ON CONFLICT (conversation_id, user_id) DO NOTHING;
+
 CREATE INDEX IF NOT EXISTS conversation_members_user_status_idx
   ON public.conversation_members(user_id, status, conversation_id);
 CREATE INDEX IF NOT EXISTS conversation_members_conversation_status_idx
