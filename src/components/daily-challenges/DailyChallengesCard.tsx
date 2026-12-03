@@ -51,7 +51,7 @@ function rewardCopy(reward?: Reward | null) {
 
 function challengeHashtag(challenge: Challenge) {
   const source = (challenge.slug || challenge.title).replace(/[^a-zA-Z0-9 -]/g, '').trim();
-  const words = source.split(/[-\\s]+/).filter(Boolean);
+  const words = source.split(/[-\s]+/).filter(Boolean);
   return '#' + words.map(word => word[0].toUpperCase() + word.slice(1)).join('');
 }
 
