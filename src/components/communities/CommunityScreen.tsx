@@ -683,7 +683,7 @@ export function CommunityScreen({
                   <p className="text-xs text-[var(--yrdly-label)] max-w-xs mb-4 font-yrdly-body">
                     {searchQuery
                       ? "No matching friends for your search."
-                      : "Discover neighbors around you and build your local network!"}
+                      : "Build your YRDLY connections by discovering people in your area."}
                   </p>
                   {!searchQuery && (
                     <Button
@@ -691,7 +691,7 @@ export function CommunityScreen({
                       onClick={() => setMode("nearby")}
                       className="rounded-full font-yrdly-body"
                     >
-                      Discover Neighbors
+                      Discover People
                     </Button>
                   )}
                 </GlassCard>
@@ -763,7 +763,7 @@ export function CommunityScreen({
               <GlassCard className="flex flex-col items-center justify-center py-12 text-center rounded-3xl p-6">
                 <UserPlus className="w-10 h-10 text-[var(--yrdly-label)] mb-3 opacity-40" />
                 <h3 className="text-sm font-semibold text-foreground mb-1 font-yrdly-display">
-                  No neighbors found
+                  No people found
                 </h3>
                 <p className="text-xs text-[var(--yrdly-label)] max-w-xs font-yrdly-body">
                   {searchQuery
