@@ -399,6 +399,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
     return conversations.filter((c) => {
       if (activeFilter === "events" && c.type !== "event") return false;
       if (activeFilter === "friends" && c.type !== "friend") return false;
+      if (activeFilter === "groups" && c.type !== "group") return false;
       if (activeFilter === "marketplace" && c.type !== "marketplace")
         return false;
       if (activeFilter === "business" && c.type !== "briefcase") return false;
@@ -432,29 +433,34 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
     if (!user) return;
     if (
       !confirm(
-        "Are you sure you want to delete this conversation? This action cannot be undone.",
+        conversations.find((conversation) => conversation.id === conversationId)?.isGroup
+          ? "Hide this group chat from your Messages list? You will remain a member."
+          : "Are you sure you want to delete this conversation? This action cannot be undone.",
       )
     )
       return;
 
     try {
-      const { data, error } = await supabase
-        .from("conversations")
-        .select("deleted_by")
-        .eq("id", conversationId)
-        .single();
-
-      if (error) throw error;
-
-      const currentDeletedBy = data.deleted_by || [];
-      if (!currentDeletedBy.includes(user.id)) {
-        const newDeletedBy = [...currentDeletedBy, user.id];
-        const { error: updateError } = await supabase
+      const target = conversations.find((conversation) => conversation.id === conversationId);
+      if (target?.isGroup) {
+        const { error } = await supabase.rpc("hide_group_conversation", { p_conversation_id: conversationId });
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
           .from("conversations")
-          .update({ deleted_by: newDeletedBy })
-          .eq("id", conversationId);
-
-        if (updateError) throw updateError;
+          .select("deleted_by")
+          .eq("id", conversationId)
+          .single();
+        if (error) throw error;
+        const currentDeletedBy = data.deleted_by || [];
+        if (!currentDeletedBy.includes(user.id)) {
+          const { error: updateError } = await supabase
+            .from("conversations")
+            .update({ deleted_by: [...currentDeletedBy, user.id] })
+            .eq("id", conversationId);
+          if (updateError) throw updateError;
+        }
+      }
 
         setConversations((prev) => prev.filter((c) => c.id !== conversationId));
         if (selectedConvId === conversationId) {
@@ -473,7 +479,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
 
   // Load connections for New Message dialog
   useEffect(() => {
-    if (!user || !isNewMessageOpen) return;
+    if (!user || (!isNewMessageOpen && !isNewGroupOpen)) return;
     const loadFriends = async () => {
       setFriendsLoading(true);
       try {
@@ -486,7 +492,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
         if (friendIds.length > 0) {
           const { data: friendsData } = await supabase
             .from("public_profiles")
-            .select("id, name, avatar_url")
+            .select("id, name, username, avatar_url")
             .in("id", friendIds);
           setFriends(friendsData || []);
         } else {
@@ -499,7 +505,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
       }
     };
     loadFriends();
-  }, [user, isNewMessageOpen]);
+  }, [user, isNewMessageOpen, isNewGroupOpen]);
 
   const handleStartChat = async (friendId: string) => {
     if (!user) return;
