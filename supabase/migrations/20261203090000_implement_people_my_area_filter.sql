@@ -128,10 +128,18 @@ BEGIN
         p_filter = 'mutuals'
         AND EXISTS (
           SELECT 1
-          FROM public.followers f1
-          JOIN public.followers f2
-            ON f2.follower_id = u.id AND f2.following_id = v_user_id
-          WHERE f1.follower_id = v_user_id AND f1.following_id = u.id
+          FROM public.followers viewer_follow
+          JOIN public.followers viewer_back
+            ON viewer_back.follower_id = viewer_follow.following_id
+           AND viewer_back.following_id = v_user_id
+          JOIN public.followers candidate_follow
+            ON candidate_follow.follower_id = u.id
+           AND candidate_follow.following_id = viewer_follow.following_id
+          JOIN public.followers candidate_back
+            ON candidate_back.follower_id = viewer_follow.following_id
+           AND candidate_back.following_id = u.id
+          WHERE viewer_follow.follower_id = v_user_id
+            AND viewer_follow.following_id <> u.id
         )
       )
       OR (
