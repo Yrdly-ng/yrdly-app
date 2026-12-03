@@ -30,6 +30,12 @@ const SAFE_PUSH_DATA_KEYS = [
   "event",
   "conversationId",
   "conversation_id",
+  "messageId",
+  "auditId",
+  "action",
+  "targetUserId",
+  "role",
+  "groupName",
   "postId",
   "post_id",
   "eventId",
@@ -111,6 +117,7 @@ function pushExpiry(
     "message",
     "message_reaction",
     "marketplace_message",
+    "group_mention",
     "post_comment",
     "post_like",
     "mention",
@@ -318,6 +325,8 @@ serve(async (req) => {
         message: "messages",
         message_reaction: "messages",
         marketplace_message: "messages",
+        group_update: "messages",
+        group_mention: "messages",
         catalog_item_inquiry: "messages",
         marketplace_item_interest: "marketplaceUpdates",
         marketplace_item_sold: "orderUpdates",
@@ -397,6 +406,7 @@ serve(async (req) => {
     }
 
     const safeData = safePushData(payload.data, type, payload.url);
+    const isGroupMention = type === "group_mention";
     const isPrivateMessage = [
       "message",
       "message_reaction",
@@ -468,24 +478,30 @@ serve(async (req) => {
       safeData.actor_count ?? safeData.groupCount ?? 0,
     );
     const isInquiry = type === "catalog_item_inquiry";
-    const pushTitle = isPrivateMessage
-      ? isInquiry ? "Item inquiry" : "New message"
-      : isPrivateAccountUpdate
+    const pushTitle = isGroupMention
+      ? "You were mentioned"
+      : isPrivateMessage
+        ? isInquiry ? "Item inquiry" : "New message"
+        : isPrivateAccountUpdate
         ? privateCopy.title
         : payload.title;
-    let pushBody = isPrivateMessage
+    let pushBody = isGroupMention
       ? fromUserName
-        ? isInquiry
-          ? `${fromUserName} asked about an item.`
-          : messageCount > 1
-            ? `${fromUserName} sent you ${messageCount} messages.`
-            : `${fromUserName} sent you a message.`
-        : isInquiry
-          ? "Someone asked about your item."
-          : messageCount > 1
-            ? `You have ${messageCount} new messages.`
-            : "You have a new message."
-      : isPrivateAccountUpdate
+        ? `${fromUserName} mentioned you in a group chat.`
+        : "You were mentioned in a group chat."
+      : isPrivateMessage
+        ? fromUserName
+          ? isInquiry
+            ? `${fromUserName} asked about an item.`
+            : messageCount > 1
+              ? `${fromUserName} sent you ${messageCount} messages.`
+              : `${fromUserName} sent you a message.`
+          : isInquiry
+            ? "Someone asked about your item."
+            : messageCount > 1
+              ? `You have ${messageCount} new messages.`
+              : "You have a new message."
+        : isPrivateAccountUpdate
         ? marketplaceCopy
         : payload.body;
     if (
