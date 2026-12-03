@@ -116,7 +116,7 @@ test('sender identity for messages comes from trusted server-side profile lookup
 
 test('sensitive messages do not include their content in lock-screen previews', () => {
   assert.match(sender, /const isPrivateMessage/);
-  assert.match(sender, /const pushTitle = isPrivateMessage/);
+  assert.match(sender, /const pushTitle = isGroupMention[\\s\\S]*?isPrivateMessage/);
   assert.match(sender, /\? isInquiry \? "Item inquiry" : "New message"/);
   assert.match(sender, /"You have a new message\."/);
   assert.doesNotMatch(sender, /isPrivateMessage\s*\?\s*payload\.body/);
