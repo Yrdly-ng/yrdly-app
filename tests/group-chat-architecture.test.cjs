@@ -8,6 +8,8 @@ const migration = read("supabase/migrations/20261203100000_group_chat_foundation
 
 test("group membership is the source of truth for group reads and writes", () => {
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.conversation_members/);
+  assert.match(migration, /INSERT INTO public\.conversation_members \([\s\S]*?FROM public\.conversations c[\s\S]*?WHERE c\.type = 'group'[\s\S]*?ON CONFLICT \(conversation_id, user_id\) DO NOTHING/);
+  assert.match(migration, /SET invite_code = NULL, is_invite_link_active = false[\s\S]*?WHERE type = 'group'/);
   assert.match(migration, /CREATE POLICY group_conversations_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(id\)/);
   assert.match(migration, /CREATE POLICY group_messages_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(conversation_id\)/);
   assert.match(migration, /CREATE POLICY conversation_members_select_active[\s\S]*?is_group_chat_member\(conversation_id\)/);
