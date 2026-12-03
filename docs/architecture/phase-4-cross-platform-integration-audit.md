@@ -96,3 +96,14 @@ Phase 5 will focus on executing the focused architecture tests, validating SQL a
 - A targeted post-hardening source check passed **16 of 16** conditions across the event endpoint, message mentions, mute enforcement, notification routing, and web/mobile integration.
 
 This remains a source-level audit only. No Node, TypeScript, browser, Expo, push-delivery, or test-database runtime checks have been run.
+
+
+## Follow-up event-correlation hardening (3 December 2026)
+
+- The group-event endpoint now requires an allowlisted expected audit action in addition to the conversation ID.
+- It resolves the persisted event using the authenticated actor, conversation, exact action and freshness window. This prevents a notification request for one kind of change from being attributed to a different, more recent group action.
+- Web and mobile group creation, detail updates, member additions/removals, role changes, ownership transfers, leaving and invite acceptance now pass the expected action.
+- Added focused web and mobile architecture assertions for this contract.
+- A fresh cross-platform source audit passed **31 of 31** targeted checks across the Phase 3/4 migration, RLS, message RPCs, notification endpoints, web/mobile UI integration and routing.
+
+This is still source-level verification. Node tests, TypeScript checks, browser/E2E, Expo runtime and push-delivery checks remain outstanding.
