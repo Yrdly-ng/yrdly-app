@@ -413,7 +413,6 @@ serve(async (req) => {
     const isGroupMessage = type === "group_message";
     const isPrivateMessage = [
       "message",
-      "group_message",
       "message_reaction",
       "marketplace_message",
       "catalog_item_inquiry",
