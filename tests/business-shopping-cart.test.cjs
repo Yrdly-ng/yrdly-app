@@ -33,6 +33,8 @@ test('payment, abandonment and expiry update business orders without changing si
   assert.match(sql, /release_catalog_stock\(line.catalog_item_id, line.quantity\)/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public.expire_stale_checkout_reservations/);
   assert.match(sql, /CREATE TRIGGER sync_business_order_escrow_status/);
+  assert.match(sql, /NEW\\.status::text IN/);
+  assert.match(sql, /THEN NEW\\.status::text/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public.apply_escrow_refund/);
   assert.match(sql, /business_order_refund_inventory_state_unknown/);
   const legacy = read('supabase/migrations/20261009120400_checkout_reliability_d.sql');
