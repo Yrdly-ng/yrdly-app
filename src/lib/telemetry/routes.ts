@@ -119,6 +119,7 @@ export const pageRoutes = [
   "/profile/[userId]",
   "/tickets/[id]",
   "/transactions/[transactionId]",
+  "/group-invite/[token]",
 ] as const;
 
 const matchers = pageRoutes.map((template) => ({

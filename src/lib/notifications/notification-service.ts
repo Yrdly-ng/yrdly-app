@@ -23,6 +23,9 @@ export type NotificationType =
   | 'friend_request_accepted'
   | 'friend_request_declined'
   | 'message'
+  | 'group_invite'
+  | 'group_update'
+  | 'group_mention'
   | 'message_reaction'
   | 'post_like'
   | 'post_comment'
@@ -94,6 +97,14 @@ export class NotificationService {
   static async createNotification(params: CreateNotificationParams): Promise<string> {
     const result = await authenticatedFetch<{ id: string }>('/api/notifications/actor', params);
     return result.id;
+  }
+
+  static async createGroupMessageNotifications(conversationId: string, messageId: string): Promise<void> {
+    await authenticatedFetch('/api/notifications/group-message', { conversationId, messageId });
+  }
+
+  static async createGroupEventNotifications(conversationId: string, action: string): Promise<void> {
+    await authenticatedFetch('/api/notifications/group-event', { conversationId, action });
   }
 
   /**

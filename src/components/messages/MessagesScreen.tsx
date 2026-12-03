@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
   ShoppingBag,
+  UsersRound,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/shared/utils";
 import { ConversationScreen } from "@/components/messages/ConversationScreen";
+import { CreateGroupChatDialog } from "@/components/messages/CreateGroupChatDialog";
 
 import { getUserActivityStatus } from "@/lib/activity/online-status";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -33,8 +35,8 @@ import { getConversationType } from "@/lib/messages/conversation-context";
 
 const GREEN = "#82DB7E";
 
-type ConvType = "friend" | "marketplace" | "briefcase" | "event";
-type FilterTab = "all" | "friends" | "marketplace" | "business" | "events";
+type ConvType = "friend" | "marketplace" | "briefcase" | "event" | "group";
+type FilterTab = "all" | "friends" | "groups" | "marketplace" | "business" | "events";
 
 interface Conversation {
   id: string;
@@ -55,6 +57,8 @@ interface Conversation {
     itemPrice?: number;
   };
   deleted_by?: string[];
+  groupMemberCount?: number;
+  isGroup?: boolean;
 }
 
 function timeLabel(ts: string): string {
@@ -85,12 +89,12 @@ function ConversationItem({
   onDelete: (id: string, e: React.MouseEvent) => void;
 }) {
   const isUnread = item.unreadCount > 0;
-  const activity = getUserActivityStatus(item.isOnline, item.lastSeen, now);
+  const activity = item.isGroup ? "offline" : getUserActivityStatus(item.isOnline, item.lastSeen, now);
 
   return (
     <button
       type="button"
-      aria-label={`Open conversation with ${item.participantName}`}
+      aria-label={item.isGroup ? `Open group chat ${item.participantName}` : `Open conversation with ${item.participantName}`}
       aria-pressed={isActive}
       onClick={(e) => onSelect(item.id, e)}
       className={cn(
@@ -140,6 +144,7 @@ function ConversationItem({
               {item.participantName}
             </span>
             {item.isVerified && <VerifiedBadge size={15} type="user" />}
+            {item.isGroup && <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{item.groupMemberCount || 0} members</span>}
           </div>
           <span
             className={cn(
@@ -205,14 +210,16 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
 
   const [friends, setFriends] = useState<
-    { id: string; name: string; avatar_url: string }[]
+    { id: string; name: string; username?: string | null; avatar_url: string | null }[]
   >([]);
   const [friendsLoading, setFriendsLoading] = useState(false);
   const [isNewMessageOpen, setIsNewMessageOpen] = useState(false);
+  const [isNewGroupOpen, setIsNewGroupOpen] = useState(false);
 
   const FILTERS: { key: FilterTab; label: string }[] = [
     { key: "all", label: "All" },
     { key: "friends", label: "Friends" },
+    { key: "groups", label: "Group chats" },
     { key: "marketplace", label: "Marketplace" },
     { key: "events", label: "Events" },
     { key: "business", label: "Business" },
@@ -231,99 +238,107 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
         .from("conversations")
         .select("*")
         .contains("participant_ids", [user.id])
-        .neq("type", "group")
         .order("updated_at", { ascending: false });
 
       if (error || !data) return;
+      const conversationIds = data.map((conversation: any) => conversation.id);
+      const groupIds = data.filter((conversation: any) => conversation.type === "group").map((conversation: any) => conversation.id);
 
-      const { data: unreadData } = await supabase
-        .from("messages")
-        .select("conversation_id, read_by, sender_id")
-        .neq("sender_id", user.id)
-        .in(
-          "conversation_id",
-          data.map((c: any) => c.id),
-        );
+      const [{ data: unreadData }, { data: groupMemberRows }] = await Promise.all([
+        conversationIds.length
+          ? supabase.from("messages")
+              .select("conversation_id, read_by, sender_id, message_type, deleted_for_everyone_at")
+              .neq("sender_id", user.id)
+              .in("conversation_id", conversationIds)
+          : Promise.resolve({ data: [] as any[] }),
+        groupIds.length
+          ? supabase.from("conversation_members")
+              .select("conversation_id, user_id")
+              .eq("status", "active")
+              .in("conversation_id", groupIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
 
       const unreadCounts = (unreadData || [])
-        .filter((curr: any) => !curr.read_by?.includes(user.id))
+        .filter((curr: any) => curr.message_type !== "system" && !curr.deleted_for_everyone_at && !curr.read_by?.includes(user.id))
         .reduce((acc: Record<string, number>, curr: any) => {
           acc[curr.conversation_id] = (acc[curr.conversation_id] || 0) + 1;
           return acc;
         }, {});
 
-      const otherUserIds = Array.from(
-        new Set(
-          data
-            .map((c: any) =>
-              c.participant_ids?.find((id: string) => id !== user.id),
-            )
-            .filter(Boolean),
-        ),
-      ) as string[];
+      const otherUserIds = Array.from(new Set(
+        data.filter((conversation: any) => conversation.type !== "group")
+          .map((conversation: any) => conversation.participant_ids?.find((id: string) => id !== user.id))
+          .filter(Boolean),
+      )) as string[];
+      const groupMemberUserIds = Array.from(new Set((groupMemberRows || []).map((row: any) => row.user_id))) as string[];
+      const profileIds = Array.from(new Set([...otherUserIds, ...groupMemberUserIds]));
 
-      let usersMap = new Map();
-      if (otherUserIds.length > 0) {
+      let usersMap = new Map<string, any>();
+      if (profileIds.length > 0) {
         const { data: usersData } = await supabase
           .from("public_profiles")
-          .select(
-            "id, name, username, avatar_url, phone_verified, is_online, last_seen",
-          )
-          .in("id", otherUserIds);
-
-        if (usersData) {
-          usersMap = new Map(usersData.map((u: any) => [u.id, u]));
-        }
+          .select("id, name, username, avatar_url, phone_verified, is_online, last_seen")
+          .in("id", profileIds);
+        if (usersData) usersMap = new Map(usersData.map((profile: any) => [profile.id, profile]));
       }
 
+      const groupMembersByConversation = new Map<string, any[]>();
+      (groupMemberRows || []).forEach((row: any) => {
+        const current = groupMembersByConversation.get(row.conversation_id) || [];
+        current.push(row);
+        groupMembersByConversation.set(row.conversation_id, current);
+      });
+
       const formatted: Conversation[] = data
-        .filter(
-          (c: any) =>
-            !c.deleted_by?.includes(user.id) || (unreadCounts[c.id] || 0) > 0,
-        )
-        .map((c: any) => {
-          const otherId = c.participant_ids?.find(
-            (id: string) => id !== user.id,
-          );
-          const otherUser = usersMap.get(otherId);
-
-          const convType = getConversationType(c);
-
-          const isBiz = convType === "briefcase" || !!c.business_id;
-          const participantName = isBiz
-            ? c.business_name || c.item_title || otherUser?.name || "Business"
-            : otherUser?.name || c.item_title || "Neighbour";
-          const participantAvatar =
-            isBiz && (c.business_image || c.item_image)
-              ? c.business_image || c.item_image
-              : otherUser?.avatar_url &&
-                  !otherUser.avatar_url.startsWith("file://")
+        .filter((conversation: any) => conversation.type === "group"
+          ? !conversation.deleted_by?.includes(user.id)
+          : !conversation.deleted_by?.includes(user.id) || (unreadCounts[conversation.id] || 0) > 0)
+        .map((conversation: any) => {
+          const isGroup = conversation.type === "group";
+          const otherId = isGroup ? null : conversation.participant_ids?.find((id: string) => id !== user.id);
+          const otherUser = otherId ? usersMap.get(otherId) : null;
+          const convType: ConvType = isGroup ? "group" : getConversationType(conversation);
+          const groupMembers = groupMembersByConversation.get(conversation.id) || [];
+          const groupNames = groupMembers
+            .map((member: any) => usersMap.get(member.user_id)?.name)
+            .filter(Boolean);
+          const isBiz = !isGroup && (convType === "briefcase" || !!conversation.business_id);
+          const participantName = isGroup
+            ? conversation.title || groupNames.slice(0, 3).join(", ") || "Group chat"
+            : isBiz
+              ? conversation.business_name || conversation.item_title || otherUser?.name || "Business"
+              : otherUser?.name || conversation.item_title || "Neighbour";
+          const participantAvatar = isGroup
+            ? conversation.avatar_url || null
+            : isBiz && (conversation.business_image || conversation.item_image)
+              ? conversation.business_image || conversation.item_image
+              : otherUser?.avatar_url && !otherUser.avatar_url.startsWith("file://")
                 ? otherUser.avatar_url
                 : null;
 
-          const isVerified = !!otherUser?.phone_verified;
-
           return {
-            id: c.id,
+            id: conversation.id,
             type: convType,
+            isGroup,
+            groupMemberCount: isGroup ? groupMembers.length : undefined,
             participantId: otherId || "",
             participantName,
             participantAvatar,
-            lastMessage: c.last_message_text || c.last_message || "Tap to chat",
-            timestamp: c.updated_at || c.created_at,
-            unreadCount: unreadCounts[c.id] || 0,
-            isVerified,
-            isOnline: !!otherUser?.is_online,
-            lastSeen: otherUser?.last_seen || null,
-            context:
-              c.item_title || c.item_id || c.business_name
-                ? {
-                    itemId: c.item_id,
-                    itemTitle: c.item_title || c.business_name,
-                    itemImage: c.item_image || c.business_image,
-                    itemPrice: c.item_price,
-                  }
-                : undefined,
+            lastMessage: conversation.last_message_text || conversation.last_message || (isGroup ? "Group chat started" : "Tap to chat"),
+            timestamp: conversation.last_message_timestamp || conversation.updated_at || conversation.created_at,
+            unreadCount: unreadCounts[conversation.id] || 0,
+            isVerified: !isGroup && !!otherUser?.phone_verified,
+            isOnline: !isGroup && !!otherUser?.is_online,
+            lastSeen: !isGroup ? otherUser?.last_seen || null : null,
+            context: !isGroup && (conversation.item_title || conversation.item_id || conversation.business_name)
+              ? {
+                  itemId: conversation.item_id,
+                  itemTitle: conversation.item_title || conversation.business_name,
+                  itemImage: conversation.item_image || conversation.business_image,
+                  itemPrice: conversation.item_price,
+                }
+              : undefined,
           };
         });
 
@@ -384,6 +399,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
     return conversations.filter((c) => {
       if (activeFilter === "events" && c.type !== "event") return false;
       if (activeFilter === "friends" && c.type !== "friend") return false;
+      if (activeFilter === "groups" && c.type !== "group") return false;
       if (activeFilter === "marketplace" && c.type !== "marketplace")
         return false;
       if (activeFilter === "business" && c.type !== "briefcase") return false;
@@ -417,29 +433,34 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
     if (!user) return;
     if (
       !confirm(
-        "Are you sure you want to delete this conversation? This action cannot be undone.",
+        conversations.find((conversation) => conversation.id === conversationId)?.isGroup
+          ? "Hide this group chat from your Messages list? You will remain a member."
+          : "Are you sure you want to delete this conversation? This action cannot be undone.",
       )
     )
       return;
 
     try {
-      const { data, error } = await supabase
-        .from("conversations")
-        .select("deleted_by")
-        .eq("id", conversationId)
-        .single();
-
-      if (error) throw error;
-
-      const currentDeletedBy = data.deleted_by || [];
-      if (!currentDeletedBy.includes(user.id)) {
-        const newDeletedBy = [...currentDeletedBy, user.id];
-        const { error: updateError } = await supabase
+      const target = conversations.find((conversation) => conversation.id === conversationId);
+      if (target?.isGroup) {
+        const { error } = await supabase.rpc("hide_group_conversation", { p_conversation_id: conversationId });
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
           .from("conversations")
-          .update({ deleted_by: newDeletedBy })
-          .eq("id", conversationId);
-
-        if (updateError) throw updateError;
+          .select("deleted_by")
+          .eq("id", conversationId)
+          .single();
+        if (error) throw error;
+        const currentDeletedBy = data.deleted_by || [];
+        if (!currentDeletedBy.includes(user.id)) {
+          const { error: updateError } = await supabase
+            .from("conversations")
+            .update({ deleted_by: [...currentDeletedBy, user.id] })
+            .eq("id", conversationId);
+          if (updateError) throw updateError;
+        }
+      }
 
         setConversations((prev) => prev.filter((c) => c.id !== conversationId));
         if (selectedConvId === conversationId) {
@@ -449,7 +470,6 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           }
         }
         toast({ title: "Conversation deleted" });
-      }
     } catch (e) {
       console.error("Failed to delete conversation", e);
       toast({ title: "Failed to delete conversation", variant: "destructive" });
@@ -458,21 +478,24 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
 
   // Load connections for New Message dialog
   useEffect(() => {
-    if (!user || !isNewMessageOpen) return;
+    if (!user || (!isNewMessageOpen && !isNewGroupOpen)) return;
     const loadFriends = async () => {
       setFriendsLoading(true);
       try {
-        const { data: userData } = await supabase
-          .from("users")
-          .select("friends")
-          .eq("id", user.id)
-          .single();
-        const friendIds = userData?.friends || [];
-        if (friendIds.length > 0) {
-          const { data: friendsData } = await supabase
+        const [{ data: following, error: followingError }, { data: followers, error: followersError }] = await Promise.all([
+          supabase.from("followers").select("following_id").eq("follower_id", user.id),
+          supabase.from("followers").select("follower_id").eq("following_id", user.id),
+        ]);
+        if (followingError) throw followingError;
+        if (followersError) throw followersError;
+        const followerIds = new Set((followers || []).map((row: any) => row.follower_id));
+        const mutualIds = (following || []).map((row: any) => row.following_id).filter((id: string) => followerIds.has(id));
+        if (mutualIds.length > 0) {
+          const { data: friendsData, error: friendsError } = await supabase
             .from("public_profiles")
-            .select("id, name, avatar_url")
-            .in("id", friendIds);
+            .select("id, name, username, avatar_url")
+            .in("id", mutualIds);
+          if (friendsError) throw friendsError;
           setFriends(friendsData || []);
         } else {
           setFriends([]);
@@ -484,7 +507,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
       }
     };
     loadFriends();
-  }, [user, isNewMessageOpen]);
+  }, [user, isNewMessageOpen, isNewGroupOpen]);
 
   const handleStartChat = async (friendId: string) => {
     if (!user) return;
@@ -589,6 +612,15 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                   <Search className="w-4 h-4" />
                 </button>
 
+                <button
+                  type="button"
+                  aria-label="Create group chat"
+                  title="Create group chat"
+                  onClick={() => setIsNewGroupOpen(true)}
+                  className="h-11 w-11 shrink-0 rounded-full bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center text-foreground hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <UsersRound className="h-4 w-4" />
+                </button>
                 <Dialog
                   open={isNewMessageOpen}
                   onOpenChange={setIsNewMessageOpen}
@@ -763,6 +795,15 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           </div>
         )}
       </div>
+      <CreateGroupChatDialog
+        open={isNewGroupOpen}
+        onOpenChange={setIsNewGroupOpen}
+        friends={friends}
+        onCreated={(conversationId) => {
+          void fetchConversations();
+          handleSelectConv(conversationId);
+        }}
+      />
     </div>
   );
 }

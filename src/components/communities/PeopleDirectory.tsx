@@ -10,7 +10,7 @@ import { useAuth } from "@/hooks/use-supabase-auth";
 import { useFriendshipGlobal } from "@/hooks/use-friendship-global";
 import { supabase } from "@/lib/supabase/supabase";
 
-type PeopleFilter = "all" | "mutuals" | "sellers";
+type PeopleFilter = "recommended" | "all" | "neighbors" | "mutuals";
 type Person = {
   id: string;
   name: string | null;
@@ -87,7 +87,7 @@ function PersonCard({ person }: { person: Person }) {
 export function PeopleDirectory() {
   const { user } = useAuth();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<PeopleFilter>("all");
+  const [filter, setFilter] = useState<PeopleFilter>("recommended");
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -99,18 +99,24 @@ export function PeopleDirectory() {
   const searchTerm = query.trim().replace(/[^\p{L}\p{N}\s'@._-]/gu, " ").replace(/\s+/g, " ").trim().replace(/^@/, "");
 
   const fetchPage = useCallback(async (nextPage: number, append: boolean) => {
-    if (searchTerm.length < 2 || !user?.id) return;
+    if ((searchTerm.length < 2 && filter !== "recommended") || !user?.id) return;
     const request = ++requestId.current;
     if (append) setLoadingMore(true);
     else setLoading(true);
     setError(null);
     try {
-      const { data, error: searchError } = await supabase.rpc("search_discoverable_people", {
-        p_search: searchTerm,
-        p_filter: filter,
-        p_limit: PAGE_SIZE,
-        p_offset: nextPage * PAGE_SIZE,
-      });
+      const { data, error: searchError } = filter === "recommended"
+        ? await supabase.rpc("recommended_people", {
+            p_search: searchTerm.length >= 2 ? searchTerm : null,
+            p_limit: PAGE_SIZE,
+            p_offset: nextPage * PAGE_SIZE,
+          })
+        : await supabase.rpc("search_discoverable_people", {
+            p_search: searchTerm,
+            p_filter: filter,
+            p_limit: PAGE_SIZE,
+            p_offset: nextPage * PAGE_SIZE,
+          });
       if (request !== requestId.current) return;
       if (searchError) throw searchError;
       const rows = (data || []) as Person[];
@@ -133,7 +139,7 @@ export function PeopleDirectory() {
 
   useEffect(() => {
     requestId.current += 1;
-    if (searchTerm.length < 2 || !user?.id) {
+    if ((searchTerm.length < 2 && filter !== "recommended") || !user?.id) {
       setPeople([]);
       setLoading(false);
       setLoadingMore(false);
@@ -147,12 +153,13 @@ export function PeopleDirectory() {
       window.clearTimeout(timer);
       requestId.current += 1;
     };
-  }, [fetchPage, searchTerm, user?.id]);
+  }, [fetchPage, filter, searchTerm, user?.id]);
 
   const filters: { key: PeopleFilter; label: string }[] = [
-    { key: "all", label: "All" },
-    { key: "mutuals", label: "Mutuals" },
-    { key: "sellers", label: "Sellers" },
+    { key: "recommended", label: "Recommended" },
+    { key: "all", label: "All People" },
+    { key: "neighbors", label: "My Area" },
+    { key: "mutuals", label: "Mutual Connections" },
   ];
 
   return (
@@ -184,7 +191,7 @@ export function PeopleDirectory() {
           ))}
         </div>
       )}
-      {query.trim().length < 2 && user && (
+      {query.trim().length < 2 && user && filter !== "recommended" && (
         <div className="rounded-2xl border border-dashed border-border px-5 py-7 text-center">
           <Users className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
           <p className="text-sm font-medium">Find people on YRDLY</p>
@@ -205,7 +212,7 @@ export function PeopleDirectory() {
       {!loading && searched && !error && people.length === 0 && (
         <div className="rounded-2xl border border-dashed border-border px-5 py-8 text-center">
           <p className="text-sm font-medium">No people found</p>
-          <p className="mt-1 text-xs text-muted-foreground">Try another name or spelling.</p>
+          <p className="mt-1 text-xs text-muted-foreground">{filter === "neighbors" ? "Set your home state, LGA and ward in your profile to find people in your area." : "Try another name or spelling."}</p>
         </div>
       )}
       {!loading && people.length > 0 && (

@@ -68,7 +68,7 @@ async function waitForLoadedContent(
 
 const widths = [320, 360, 375, 390, 430, 768, 1024, 1440] as const;
 
-test("Explore Communities exposes one People, Businesses and Groups hub on mobile and desktop", async ({ page }) => {
+test("Explore Communities exposes one People, Businesses and Clubs hub on mobile and desktop", async ({ page }) => {
   test.setTimeout(180000);
   await loginQaBuyer(page);
   mkdirSync(OUTPUT, { recursive: true });
@@ -78,7 +78,7 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
     const outerModes = page.getByRole("tablist", { name: "Discover modes" });
     await expect(outerModes.getByRole("tab", { name: "Communities" })).toHaveAttribute("aria-selected", "true");
     const sections = page.getByRole("navigation", { name: "Community sections" });
-    for (const label of ["People", "Businesses", "Groups"]) {
+    for (const label of ["People", "Businesses", "Clubs"]) {
       const tab = sections.getByRole("button", { name: label, exact: true });
       await expect(tab).toBeVisible();
       await tab.click();
@@ -89,10 +89,10 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
         await page.reload();
         await expect(sections.getByRole("button", { name: "Businesses", exact: true })).toHaveAttribute("aria-pressed", "true");
       }
-      if (label === "Groups") {
-        const groupDirectory = page.getByRole("region", { name: "groups directory" });
-        await groupDirectory.getByRole("navigation", { name: "Community directory" }).getByRole("button", { name: "Explore", exact: true }).click();
-        await expect(groupDirectory.getByRole("heading", { name: "Groups", exact: true })).toBeVisible({ timeout: 30000 });
+      if (label === "Clubs") {
+        const groupDirectory = page.getByRole("region", { name: "clubs directory" });
+        await groupDirectory.getByRole("navigation", { name: "Club directory" }).getByRole("button", { name: "Discover Clubs", exact: true }).click();
+        await expect(groupDirectory.getByRole("heading", { name: "Clubs", exact: true })).toBeVisible({ timeout: 30000 });
       }
     }
     await sections.getByRole("button", { name: "People", exact: true }).click();
@@ -102,11 +102,11 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
       document.documentElement.scrollWidth <= window.innerWidth + 1
     )).toBe(true);
     await page.screenshot({ path: `.qa-artifacts/mobile-web-visual/explore-communities-${width}.png`, fullPage: true });
-    await outerModes.getByRole("tab", { name: "Nearby" }).click();
+    await outerModes.getByRole("tab", { name: "Discover" }).click();
     await expect(sections).toHaveCount(0);
-    await outerModes.getByRole("tab", { name: "My circle" }).click();
+    await outerModes.getByRole("tab", { name: "My Connections" }).click();
     await expect(sections).toHaveCount(0);
-    console.log(`PASS Explore Communities People/Businesses/Groups and outer modes at ${width}px`);
+    console.log(`PASS Explore Communities People/Businesses/Clubs and outer modes at ${width}px`);
   }
 });
 

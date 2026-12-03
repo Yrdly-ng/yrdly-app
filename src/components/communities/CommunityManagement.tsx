@@ -30,6 +30,8 @@ export function CommunityManager({
   const { user } = useAuth();
   const router = useRouter();
   const leader = ["owner", "admin", "moderator", "staff"].includes(role);
+  const communityLabel = community.type === "interest" ? "club" : "community";
+  const communityTitle = community.type === "interest" ? "Club" : "Community";
   const settingsAllowed = ["owner", "admin", "staff"].includes(role);
   const [tab, setTab] = useState("members");
   const [query, setQuery] = useState("");
@@ -207,11 +209,11 @@ export function CommunityManager({
     members: {
       title: "Members",
       description:
-        "The people in your community. View profiles and manage their roles.",
+        `The people in your ${communityLabel}. View profiles and manage their roles.`,
     },
     banned: {
       title: "Banned members",
-      description: "Review people who are currently blocked from this community and lift bans when appropriate.",
+      description: `Review people who are currently blocked from this ${communityLabel} and lift bans when appropriate.`,
     },
     requests: {
       title: "Join requests",
@@ -226,17 +228,17 @@ export function CommunityManager({
     review: {
       title: "Post review",
       description:
-        "Help keep your community welcoming. Review posts and edits awaiting approval.",
+        `Help keep your ${communityLabel} welcoming. Review posts and edits awaiting approval.`,
     },
     reports: {
       title: "Reports",
       description:
-        "Review concerns raised by your community and resolve them with care.",
+        `Review concerns raised by your ${communityLabel} and resolve them with care.`,
     },
     settings: {
-      title: "Community settings",
+      title: `${communityTitle} settings`,
       description:
-        "Give your community its identity and set clear expectations for everyone.",
+        `Give your ${communityLabel} its identity and set clear expectations for everyone.`,
     },
   };
   return (
@@ -251,10 +253,10 @@ export function CommunityManager({
           {community.name}
         </p>
         <DialogTitle className="pr-8 font-yrdly-display text-2xl sm:text-3xl">
-          {leader ? "Manage community" : "Community members"}
+          {leader ? `Manage ${communityLabel}` : `${communityTitle} members`}
         </DialogTitle>
         <nav
-          aria-label="Community management"
+          aria-label={`${communityTitle} management`}
           className="flex gap-2 overflow-x-auto pb-2"
         >
           {(leader

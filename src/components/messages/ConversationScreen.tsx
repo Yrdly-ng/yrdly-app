@@ -26,6 +26,7 @@ import {
   Trash2,
   Edit,
   Copy,
+  UsersRound,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ActivityIndicator } from "@/components/feed/ActivityIndicator";
@@ -55,6 +56,7 @@ import {
   type GiphyGif,
 } from "@/lib/messages/giphy";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { GroupChatDetailsDialog } from "@/components/messages/GroupChatDetailsDialog";
 
 const GiphyPicker = dynamic(
   () => import("./GiphyPicker").then((module) => module.GiphyPicker),
@@ -72,7 +74,13 @@ interface ConversationRow {
   created_at: string;
   updated_at: string;
   context?: any;
-  type?: "friend" | "marketplace" | "briefcase" | "business" | "event";
+  type?: "friend" | "marketplace" | "briefcase" | "business" | "event" | "group";
+  title?: string | null;
+  description?: string | null;
+  avatar_url?: string | null;
+  created_by?: string | null;
+  admin_ids?: string[];
+  members_can_invite?: boolean;
   business_id?: string;
   item_id?: string;
   item_title?: string;
@@ -95,6 +103,11 @@ interface ChatMessage {
   is_read: boolean;
   read_by?: string[];
   delivered_by?: string[];
+  deleted_by?: string[];
+  message_type?: "user" | "system";
+  system_event?: Record<string, unknown> | null;
+  deleted_for_everyone_at?: string | null;
+  deleted_for_everyone_by?: string | null;
   local_status?: "sending" | "sent" | "failed";
   local_gif_url?: string;
   local_image?: File;
@@ -126,40 +139,44 @@ export function ConversationScreen({
   const handleDeleteMessageForMe = async (msgId: string) => {
     if (!user) return;
     try {
-      const target = messages.find((m) => m.id === msgId);
-      if (!target) return;
-      const newDeletedBy = Array.from(
-        new Set([...((target as any).deleted_by || []), user.id]),
-      );
-      await supabase
-        .from("messages")
-        .update({ deleted_by: newDeletedBy })
-        .eq("id", msgId);
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      const { error } = await supabase.rpc("delete_message_for_me", { p_message_id: msgId });
+      if (error) throw error;
+      setMessages((prev) => prev.filter((message) => message.id !== msgId));
       toast({ title: "Message deleted for you" });
-    } catch (e) {
-      toast({ title: "Error deleting message", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Error deleting message", description: error?.message, variant: "destructive" });
     }
   };
 
   const handleDeleteMessageForEveryone = async (msgId: string) => {
     if (!user) return;
     try {
-      await supabase.from("messages").delete().eq("id", msgId);
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      const { error } = await supabase.rpc("delete_message_for_everyone", { p_message_id: msgId });
+      if (error) throw error;
+      const deletedAt = new Date().toISOString();
+      setMessages((previous) => previous.map((message) => message.id === msgId ? {
+        ...message,
+        text: "This message was deleted",
+        image_url: null,
+        video_url: null,
+        media_url: null,
+        media_type: null,
+        deleted_for_everyone_at: deletedAt,
+        deleted_for_everyone_by: user.id,
+      } : message));
       toast({ title: "Message deleted for everyone" });
-    } catch (e) {
-      toast({ title: "Error deleting message", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Could not delete message", description: error?.message, variant: "destructive" });
     }
   };
 
   const handleEditMessage = async (msgId: string, newText: string) => {
     if (!user || !newText.trim()) return;
     try {
-      const { error } = await supabase
-        .from("messages")
-        .update({ text: newText.trim() })
-        .eq("id", msgId);
+      const { error } = await supabase.rpc("edit_message", {
+        p_message_id: msgId,
+        p_text: newText.trim(),
+      });
       if (error) throw error;
       setMessages((prev) =>
         prev.map((m) => (m.id === msgId ? { ...m, text: newText.trim() } : m)),
@@ -173,22 +190,22 @@ export function ConversationScreen({
   const handleDeleteConversation = async () => {
     if (!user || !conversation) return;
     try {
-      const { data: currentData } = await supabase
-        .from("conversations")
-        .select("deleted_by")
-        .eq("id", conversation.id)
-        .single();
-      const newDeletedBy = Array.from(
-        new Set([...(currentData?.deleted_by || []), user.id]),
-      );
-      await supabase
-        .from("conversations")
-        .update({ deleted_by: newDeletedBy })
-        .eq("id", conversation.id);
-      toast({ title: "Conversation deleted" });
+      if (conversation.type === "group") {
+        const { error } = await supabase.rpc("hide_group_conversation", { p_conversation_id: conversation.id });
+        if (error) throw error;
+        toast({ title: "Group chat hidden" });
+      } else {
+        const { data: currentData, error: readError } = await supabase
+          .from("conversations").select("deleted_by").eq("id", conversation.id).single();
+        if (readError) throw readError;
+        const newDeletedBy = Array.from(new Set([...(currentData?.deleted_by || []), user.id]));
+        const { error } = await supabase.from("conversations").update({ deleted_by: newDeletedBy }).eq("id", conversation.id);
+        if (error) throw error;
+        toast({ title: "Conversation deleted" });
+      }
       router.push("/messages");
-    } catch (e) {
-      toast({ title: "Error deleting conversation", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Could not hide conversation", description: error?.message, variant: "destructive" });
     }
   };
 
@@ -197,6 +214,8 @@ export function ConversationScreen({
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [participants, setParticipants] = useState<Record<string, User>>({});
+  const [groupRole, setGroupRole] = useState<"owner" | "admin" | "member" | null>(null);
+  const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [newMessage, setNewMessage] = useState("");
   const [gifPickerVisible, setGifPickerVisible] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -280,7 +299,6 @@ export function ConversationScreen({
         .from("conversations")
         .select("*")
         .contains("participant_ids", [user.id])
-        .neq("type", "group")
         .eq("id", conversationId)
         .maybeSingle();
       const conv = data || null;
@@ -317,6 +335,25 @@ export function ConversationScreen({
       active = false;
     };
   }, [conversation?.id]);
+
+  useEffect(() => {
+    if (!user?.id || conversation?.type !== "group") {
+      setGroupRole(null);
+      return;
+    }
+    void supabase.rpc("unhide_group_conversation", { p_conversation_id: conversation.id }).then(() => {});
+    let active = true;
+    void supabase.from("conversation_members")
+      .select("role")
+      .eq("conversation_id", conversation.id)
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setGroupRole((data?.role as "owner" | "admin" | "member" | undefined) || null);
+      });
+    return () => { active = false; };
+  }, [user?.id, conversation?.id, conversation?.type]);
 
   /* ── Load messages ── */
   useEffect(() => {
@@ -565,10 +602,8 @@ export function ConversationScreen({
   }, [conversation?.id, user?.id]);
 
   // The protected app layout owns the shared activity heartbeat.
-  const otherParticipant = conversation
-    ? participants[
-        conversation.participant_ids.find((id) => id !== user?.id) || ""
-      ]
+  const otherParticipant = conversation && conversation.type !== "group"
+    ? participants[conversation.participant_ids.find((id) => id !== user?.id) || ""]
     : null;
 
   const deliverMessage = async (message: ChatMessage) => {
@@ -669,19 +704,17 @@ export function ConversationScreen({
         URL.revokeObjectURL(message.image_url);
       if (message.local_video && message.video_url)
         URL.revokeObjectURL(message.video_url);
-      if (result.data)
-        conversation?.participant_ids
-          .filter((id) => id !== owner)
-          .forEach((recipient) => {
-            void import("@/lib/notifications/notification-triggers")
-              .then(({ NotificationTriggers }) =>
-                NotificationTriggers.onMessageSent(
-                  recipient,
-                  message.conversation_id,
-                ),
-              )
-              .catch(() => {});
-          });
+      if (result.data && conversation) {
+        void import("@/lib/notifications/notification-triggers").then(async ({ NotificationTriggers }) => {
+          if (conversation.type === "group") {
+            await NotificationTriggers.onGroupMessageSent(message.conversation_id, message.id);
+            return;
+          }
+          await Promise.all(conversation.participant_ids.filter((id) => id !== owner).map((recipient) =>
+            NotificationTriggers.onMessageSent(recipient, message.conversation_id),
+          ));
+        }).catch(() => {});
+      }
     } catch {
       if (
         requestOwner.current !== owner ||
@@ -888,7 +921,7 @@ export function ConversationScreen({
     );
   }
 
-  if (!conversation || !otherParticipant) {
+  if (!conversation || (conversation.type !== "group" && !otherParticipant)) {
     return (
       <div className="flex flex-col h-full items-center justify-center bg-[var(--yrdly-dark)] text-foreground font-yrdly-body">
         <MessageCircle className="w-12 h-12 mb-4 text-primary opacity-40" />
@@ -905,8 +938,8 @@ export function ConversationScreen({
     );
   }
 
-  const titleName = otherParticipant.name || "Neighbour";
-  const avatarSrc = otherParticipant.avatar_url;
+  const titleName = conversation.type === "group" ? conversation.title || "Group chat" : otherParticipant?.name || "Neighbour";
+  const avatarSrc = conversation.type === "group" ? conversation.avatar_url || null : otherParticipant?.avatar_url || null;
 
   return (
     <div className="w-full h-full flex-1 flex flex-col min-h-0 min-w-0 bg-[var(--yrdly-dark)] text-foreground font-yrdly-body relative">
@@ -931,7 +964,14 @@ export function ConversationScreen({
           >
             <ArrowLeft className="w-4 h-4 text-foreground" />
           </button>
-          <div className="flex min-w-0 items-center gap-[10px]">
+          <div
+            className={cn("flex min-w-0 items-center gap-[10px]", conversation.type === "group" && "cursor-pointer")}
+            role={conversation.type === "group" ? "button" : undefined}
+            tabIndex={conversation.type === "group" ? 0 : undefined}
+            aria-label={conversation.type === "group" ? "Open group details" : undefined}
+            onClick={() => conversation.type === "group" && setShowGroupDetails(true)}
+            onKeyDown={(event) => { if (conversation.type === "group" && (event.key === "Enter" || event.key === " ")) setShowGroupDetails(true); }}
+          >
             <div className="relative">
               <Avatar className="w-[36px] h-[36px] border border-[var(--yrdly-glass-border)]">
                 {avatarSrc ? (
@@ -958,7 +998,7 @@ export function ConversationScreen({
                 )}
               </div>
               <p className="truncate text-xs text-foreground/75 font-yrdly-body">
-                {`@${(otherParticipant as any)?.username || otherParticipant.name || "user"}`}
+                {conversation.type === "group" ? `${conversation.participant_ids.length} members · Group chat` : `@${(otherParticipant as any)?.username || otherParticipant?.name || "user"}`}
               </p>
             </div>
           </div>
@@ -979,22 +1019,20 @@ export function ConversationScreen({
           </button>
 
           <GlassCard className="options-menu hidden absolute right-0 top-11 w-48 py-1.5 z-40 rounded-xl p-0 shadow-xl border border-[var(--yrdly-glass-border)]">
-            <button
-              className="w-full text-left px-4 py-2.5 text-xs text-foreground/75 hover:text-foreground hover:bg-white/5 transition-colors font-yrdly-body"
-              onClick={async () => {
-                if (confirm("Report this user?")) {
-                  alert("User reported successfully.");
-                }
-              }}
-            >
-              Report User
-            </button>
+            {otherParticipant ? (
+              <button
+                className="w-full text-left px-4 py-2.5 text-xs text-foreground/75 hover:text-foreground hover:bg-white/5 transition-colors font-yrdly-body"
+                onClick={async () => { if (confirm("Report this user?")) alert("User reported successfully."); }}
+              >Report User</button>
+            ) : (
+              <button className="w-full text-left px-4 py-2.5 text-xs text-foreground/75 hover:text-foreground hover:bg-white/5 transition-colors font-yrdly-body" onClick={() => setShowGroupDetails(true)}>Group details</button>
+            )}
             <button
               className="w-full text-left px-4 py-2.5 text-xs text-red-500 hover:bg-red-500/10 transition-colors flex items-center gap-2 font-yrdly-body"
               onClick={handleDeleteConversation}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Delete Conversation
+              {conversation.type === "group" ? "Hide group chat" : "Delete Conversation"}
             </button>
             {otherParticipant && (
               <button
@@ -1032,6 +1070,20 @@ export function ConversationScreen({
           </GlassCard>
         </div>
       </header>
+
+      {conversation.type === "group" && user && (
+        <GroupChatDetailsDialog
+          open={showGroupDetails}
+          onOpenChange={setShowGroupDetails}
+          conversationId={conversation.id}
+          currentUserId={user.id}
+          onUpdated={() => {
+            void supabase.from("conversations").select("*").eq("id", conversation.id).single()
+              .then(({ data }) => { if (data) setConversation(data); });
+          }}
+          onLeave={() => router.push("/messages")}
+        />
+      )}
 
       {/* ── Item Context Banner ── */}
       {conversation.item_title && (
@@ -1118,6 +1170,11 @@ export function ConversationScreen({
           messages.map((msg, index) => {
             const isOwn = msg.sender_id === user?.id;
             const sender = participants[msg.sender_id];
+            const ageMinutes = (Date.now() - new Date(msg.created_at).getTime()) / 60000;
+            const canDeleteForEveryone = !msg.deleted_for_everyone_at && (
+              (isOwn && ageMinutes <= 15) ||
+              (!isOwn && conversation.type === "group" && (groupRole === "owner" || groupRole === "admin") && ageMinutes <= 30)
+            );
 
             const currentMsgDate = new Date(msg.created_at);
             const prevMsgDate =
@@ -1150,6 +1207,15 @@ export function ConversationScreen({
                   })
                   .toUpperCase();
               }
+            }
+
+            if (msg.message_type === "system") {
+              return (
+                <div key={msg.id} className="flex flex-col items-center">
+                  {needsDateHeader && <span className="my-3 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] px-3 py-1 text-xs font-bold text-foreground/75">{dateText}</span>}
+                  <p className="max-w-[85%] rounded-full bg-[var(--yrdly-glass-bg)] px-4 py-2 text-center text-xs text-foreground/75">{msg.text}</p>
+                </div>
+              );
             }
 
             return (
@@ -1204,7 +1270,7 @@ export function ConversationScreen({
                           <Copy className="w-3.5 h-3.5 mr-2" /> Copy text
                         </DropdownMenuItem>
                       )}
-                      {isOwn && (msg.text || msg.content) && (
+                      {isOwn && ageMinutes <= 15 && !msg.deleted_for_everyone_at && (msg.text || msg.content) && (
                         <DropdownMenuItem
                           onClick={() => {
                             const val = msg.text || msg.content || "";
@@ -1224,10 +1290,7 @@ export function ConversationScreen({
                       >
                         <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete for me
                       </DropdownMenuItem>
-                      {isOwn &&
-                        (Date.now() - new Date(msg.created_at).getTime()) /
-                          60000 <=
-                          15 && (
+                      {canDeleteForEveryone && (
                           <DropdownMenuItem
                             onClick={() =>
                               handleDeleteMessageForEveryone(msg.id)
@@ -1242,6 +1305,9 @@ export function ConversationScreen({
                   </DropdownMenu>
 
                   <div className="flex min-w-0 flex-col gap-1">
+                    {conversation.type === "group" && !isOwn && sender?.name && (
+                      <span className="px-1 text-[11px] font-semibold text-foreground/75">{sender.name}</span>
+                    )}
                     {(msg.image_url ||
                       (msg.media_type === "image" && msg.media_url)) && (
                       <div
@@ -1475,7 +1541,7 @@ export function ConversationScreen({
             <input
               type="text"
               aria-label="Message"
-              placeholder="Message..."
+              placeholder={conversation?.type === "group" ? "Message… use @username to mention" : "Message..."}
               value={newMessage}
               onChange={(e) => {
                 setNewMessage(e.target.value);

@@ -125,6 +125,31 @@ export class NotificationTriggers {
     }
   }
 
+  static async onGroupMessageSent(conversationId: string, messageId: string) {
+    try {
+      await NotificationService.createGroupMessageNotifications(conversationId, messageId);
+    } catch (error) {
+      console.error("Error creating group message notifications:", error);
+    }
+  }
+
+  static async onGroupEvent(conversationId: string, action: string) {
+    try {
+      await NotificationService.createGroupEventNotifications(conversationId, action);
+    } catch (error) {
+      console.error('Error creating group event notifications:', error);
+    }
+  }
+
+  static async onGroupMembersAdded(conversationId: string, _memberIds: string[], _senderId: string) {
+    try {
+      // Recipient selection and authorization are derived from the persisted audit event on the server.
+      await NotificationService.createGroupEventNotifications(conversationId, 'members_added');
+    } catch (error) {
+      console.error('Error creating group invitation notifications:', error);
+    }
+  }
+
   /**
    * Trigger notification when a post is liked
    */

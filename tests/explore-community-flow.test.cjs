@@ -6,9 +6,9 @@ const read = (file) => fs.readFileSync(file, "utf8");
 
 test("Explore Discover preserves Nearby, Communities and My circle as the outer modes", () => {
   const explore = read("src/app/(app)/explore/page.tsx");
-  assert.match(explore, /key: "nearby", label: "Nearby"/);
+  assert.match(explore, /key: "nearby", label: "Discover"/);
   assert.match(explore, /key: "communities", label: "Communities"/);
-  assert.match(explore, /key: "circle", label: "My circle"/);
+  assert.match(explore, /key: "circle", label: "My Connections"/);
   assert.match(explore, /role="tablist"/);
   assert.match(explore, /aria-label="Discover modes"/);
   assert.match(explore, /selectDiscoverMode/);
@@ -18,12 +18,12 @@ test("Explore Discover preserves Nearby, Communities and My circle as the outer 
   assert.ok(explore.includes('params.set("mode", mode)'));
 });
 
-test("the unified Community destination exposes People, Businesses, and Groups", () => {
+test("the unified Community destination exposes People, Businesses, and Clubs", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
   for (const expected of [
     'key: "people", label: "People"',
     'key: "businesses", label: "Businesses"',
-    'key: "groups", label: "Groups"',
+    'key: "clubs", label: "Clubs"',
     "<PeopleDirectory />",
     "<BusinessesScreen",
     "<CommunityDirectory embedded communityType=\"interest\" />",
@@ -45,7 +45,7 @@ test("people search uses the shared privacy-safe server RPC and supports the sam
     'p_filter: filter',
     'p_limit: PAGE_SIZE',
     'p_offset: nextPage * PAGE_SIZE',
-    'type PeopleFilter = "all" | "mutuals" | "sellers"',
+    'type PeopleFilter = "recommended" | "all" | "neighbors" | "mutuals"',
     'router.push(`/profile/${person.id}`)',
   ]) {
     assert.ok(people.includes(expected), `People search should include ${expected}`);
