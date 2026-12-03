@@ -651,8 +651,8 @@ BEGIN
     AND revoked_at IS NULL;
 
   UPDATE public.conversations
-  SET participant_ids = array_remove(participant_ids, p_member_id),
-      admin_ids = array_remove(admin_ids, p_member_id::text),
+  SET participant_ids = array_remove(COALESCE(participant_ids, '{}'::uuid[]), p_member_id),
+      admin_ids = array_remove(COALESCE(admin_ids, '{}'::text[]), p_member_id::text),
       updated_at = now()
   WHERE id = p_conversation_id;
 
@@ -832,8 +832,8 @@ BEGIN
     AND revoked_at IS NULL;
 
   UPDATE public.conversations
-  SET participant_ids = array_remove(participant_ids, v_user_id),
-      admin_ids = array_remove(admin_ids, v_user_id::text),
+  SET participant_ids = array_remove(COALESCE(participant_ids, '{}'::uuid[]), v_user_id),
+      admin_ids = array_remove(COALESCE(admin_ids, '{}'::text[]), v_user_id::text),
       deleted_by = array_remove(COALESCE(deleted_by, '{}'::text[]), v_user_id::text),
       updated_at = now()
   WHERE id = p_conversation_id;
