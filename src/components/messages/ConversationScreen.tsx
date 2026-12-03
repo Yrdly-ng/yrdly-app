@@ -703,19 +703,16 @@ export function ConversationScreen({
         URL.revokeObjectURL(message.image_url);
       if (message.local_video && message.video_url)
         URL.revokeObjectURL(message.video_url);
-      if (result.data)
-        conversation?.participant_ids
-          .filter((id) => id !== owner)
-          .forEach((recipient) => {
-            void import("@/lib/notifications/notification-triggers")
-              .then(({ NotificationTriggers }) =>
-                NotificationTriggers.onMessageSent(
-                  recipient,
-                  message.conversation_id,
-                ),
-              )
-              .catch(() => {});
-          });
+      if (result.data && conversation) {
+        void import("@/lib/notifications/notification-triggers").then(({ NotificationTriggers }) => {
+          if (conversation.type === "group") {
+            return NotificationTriggers.onGroupMessageSent(message.conversation_id, owner);
+          }
+          return Promise.all(conversation.participant_ids.filter((id) => id !== owner).map((recipient) =>
+            NotificationTriggers.onMessageSent(recipient, message.conversation_id),
+          ));
+        }).catch(() => {});
+      }
     } catch {
       if (
         requestOwner.current !== owner ||
