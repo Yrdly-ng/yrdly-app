@@ -2,8 +2,7 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Users, Store, UsersRound } from "lucide-react";
-import { PeopleDirectory } from "@/components/communities/PeopleDirectory";
+import { Store, UsersRound } from "lucide-react";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -13,9 +12,8 @@ const CommunityDirectory = lazy(() =>
   })),
 );
 
-type Section = "people" | "businesses" | "groups";
-const SECTIONS: { key: Section; label: string; icon: typeof Users }[] = [
-  { key: "people", label: "People", icon: Users },
+type Section = "businesses" | "groups";
+const SECTIONS: { key: Section; label: string; icon: typeof Store }[] = [
   { key: "businesses", label: "Businesses", icon: Store },
   { key: "groups", label: "Groups", icon: UsersRound },
 ];
@@ -26,14 +24,16 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get("section");
   const [section, setSection] = useState<Section>(
-    requestedSection === "businesses" || requestedSection === "groups" ? requestedSection : "people",
+    requestedSection === "businesses" ? "businesses" : "groups",
   );
 
   useEffect(() => {
-    if (requestedSection === "people" || requestedSection === "businesses" || requestedSection === "groups") {
-      setSection(requestedSection);
+    if (requestedSection === "people") {
+      router.replace("/explore?tab=discover");
+      return;
     }
-  }, [requestedSection]);
+    if (requestedSection === "businesses" || requestedSection === "groups") setSection(requestedSection);
+  }, [requestedSection, router]);
 
   const selectSection = (nextSection: Section) => {
     setSection(nextSection);
@@ -44,7 +44,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
 
   const businessBackTarget = showHeader
     ? "/community?section=businesses"
-    : "/explore?tab=discover&mode=communities&section=businesses";
+    : "/explore?tab=communities&section=businesses";
 
   return (
     <div className="w-full space-y-5 pb-24 font-yrdly-body text-foreground">
@@ -53,11 +53,11 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">YRDLY network</p>
           <h1 className="font-yrdly-display text-3xl font-bold tracking-tight sm:text-4xl">Community</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Discover people, businesses and groups across YRDLY.
+            Find neighbourhood communities, interest groups and local businesses across YRDLY.
           </p>
         </header>
       )}
-      <nav aria-label="Community sections" className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-card p-1.5">
+      <nav aria-label="Community sections" className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-1.5">
         {SECTIONS.map(({ key, label, icon: Icon }) => {
           const active = section === key;
           return (
@@ -74,7 +74,6 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
         })}
       </nav>
       <section aria-label={`${section} directory`}>
-        {section === "people" && <PeopleDirectory />}
         {section === "businesses" && <BusinessesScreen backTarget={businessBackTarget} />}
         {section === "groups" && (
           <Suspense fallback={<div className="space-y-3"><Skeleton className="h-24 w-full rounded-2xl" /><Skeleton className="h-24 w-full rounded-2xl" /></div>}>
