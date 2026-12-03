@@ -17,6 +17,7 @@ test('admin scheduler validates admin identity and content date/type before writ
   const api = fs.readFileSync('src/app/api/daily-engagement/admin/route.ts','utf8');
   assert.match(api,/is_admin/);
   assert.match(api,/data\.status !== 'approved'/);
+  assert.match(api,/data\.scope !== 'national'/);
   assert.match(api,/startDate > body\.date \|\| endDate < body\.date/);
   assert.match(api,/onConflict:'engagement_date'/);
   assert.match(api,/activityType/);
