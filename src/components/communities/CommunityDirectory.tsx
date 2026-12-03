@@ -353,10 +353,10 @@ export function CommunityDirectory({
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <nav
             aria-label="Community directory"
-            className="flex min-w-0 flex-1 rounded-2xl border border-border bg-muted/50 p-1 sm:max-w-md"
+            className="flex w-full min-w-0 rounded-2xl border border-border bg-muted/50 p-1 sm:w-auto sm:flex-1 sm:max-w-md"
           >
             {(
               [
