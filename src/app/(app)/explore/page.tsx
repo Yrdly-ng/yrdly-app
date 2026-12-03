@@ -10,20 +10,15 @@ import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMarketplaceActions } from "@/hooks/use-marketplace-actions";
 import { AlertService } from "@/lib/notifications/alert-service";
-import { Compass, ShoppingBag, Calendar, Briefcase } from "lucide-react";
+import { Compass, ShoppingBag, Calendar, Briefcase, Users } from "lucide-react";
 
 const GREEN = "hsl(var(--primary))";
 
-type ExploreTab = "discover" | "marketplace" | "events" | "businesses";
-
-const DISCOVER_MODES: { key: PeopleMode; label: string }[] = [
-  { key: "nearby", label: "Nearby" },
-  { key: "communities", label: "Communities" },
-  { key: "circle", label: "My circle" },
-];
+type ExploreTab = "discover" | "communities" | "marketplace" | "events" | "businesses";
 
 const TABS: { key: ExploreTab; label: string; icon: any }[] = [
-  { key: "discover", label: "Discover", icon: Compass },
+  { key: "discover", label: "People", icon: Compass },
+  { key: "communities", label: "Communities", icon: Users },
   { key: "marketplace", label: "Marketplace", icon: ShoppingBag },
   { key: "events", label: "Events", icon: Calendar },
   { key: "businesses", label: "Business", icon: Briefcase },
@@ -43,12 +38,15 @@ function ExploreContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab") as ExploreTab | null;
+  const requestedMode = searchParams.get("mode");
   const activeTab: ExploreTab =
-    tabParam && TABS.some((t) => t.key === tabParam) ? tabParam : "discover";
+    tabParam && TABS.some((tab) => tab.key === tabParam)
+      ? tabParam
+      : requestedMode === "communities" ? "communities" : "discover";
 
   const [activeAlerts, setActiveAlerts] = useState(0);
-  const requestedMode = searchParams.get("mode");
-  const discoverMode: PeopleMode = requestedMode === "communities" || requestedMode === "circle" ? requestedMode : "nearby";
+  const discoverMode: PeopleMode =
+    requestedMode === "connections" || requestedMode === "circle" ? "connections" : "discover";
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +77,8 @@ function ExploreContent() {
     switch (activeTab) {
       case "marketplace":
         return <MarketplaceTab />;
+      case "communities":
+        return <CommunityHub showHeader={false} />;
       case "events":
         return <EventsScreen />;
       case "businesses":
@@ -96,11 +96,7 @@ function ExploreContent() {
           </Suspense>
         );
       default:
-        return discoverMode === "communities" ? (
-          <CommunityHub showHeader={false} />
-        ) : (
-          <CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />
-        );
+        return <CommunityScreen mode={discoverMode} showModeToggle={true} />;
     }
   }, [activeTab, discoverMode]);
 
@@ -155,34 +151,7 @@ function ExploreContent() {
         })}
       </div>
 
-      {activeTab === "discover" && (
-        <div
-          role="tablist"
-          aria-label="Discover modes"
-          className="flex items-center gap-2 overflow-x-auto pb-3 scrollbar-hide"
-        >
-          {DISCOVER_MODES.map(({ key, label }) => {
-            const isActive = discoverMode === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => selectDiscoverMode(key)}
-                className="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors"
-                style={{
-                  background: isActive ? GREEN : "var(--yrdly-glass-bg)",
-                  color: isActive ? "#000" : "var(--yrdly-text-primary)",
-                  border: isActive ? "none" : "1px solid var(--yrdly-glass-border)",
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+
 
       {/* ── Main Tab Content ── */}
       <div>{tabContent}</div>
