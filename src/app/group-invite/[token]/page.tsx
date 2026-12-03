@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Loader2, UsersRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
+import { NotificationTriggers } from "@/lib/notifications/notification-triggers";
 import { Button } from "@/components/ui/button";
 
 export default function GroupInvitePage() {
@@ -40,6 +41,7 @@ export default function GroupInvitePage() {
         setStatus("error");
         return;
       }
+      if (user?.id) await NotificationTriggers.onGroupEvent(data, user.id);
       router.replace(`/messages/${data}`);
     })();
   }, [authLoading, token, user, router]);
