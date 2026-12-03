@@ -266,10 +266,286 @@ for (const theme of ["light", "dark"] as const) {
           "/profile",
           "/settings",
         ]) {
-          await page.goto(route);
+          await page.goto(route, { waitUntil: "domcontentloaded" });
+          // A long multi-breakpoint run can outlive the QA access token. If the
+          // middleware sends this authenticated route back to login, renew the
+          // isolated QA buyer session and retry once instead of recording a
+          // false layout failure caused by session expiry.
+          if (new URL(page.url()).pathname === "/login") {
+            await loginQaBuyer(page);
+            await page.goto(route, { waitUntil: "domcontentloaded" });
+          }
           await expect(page.locator("main")).toHaveCount(1);
           await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
-          await expect(page).toHaveURL(new RegExp(`${route}$`));
+          await expect(page).toHaveURL(new RegExp(`${route}import { test, expect, chromium, webkit } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { mkdirSync, readFileSync } from "node:fs";
+import { parse } from "dotenv";
+
+test.use({ screenshot: "only-on-failure" });
+
+const QA_REF = "jxgpvvehajxegeeozlnl";
+const OUTPUT = ".qa-artifacts/mobile-web-visual";
+
+function isolatedCredentials() {
+  const env = parse(readFileSync(".env.qa", "utf8"));
+  const origin = new URL(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL);
+  if (
+    env.QA_ENVIRONMENT !== "staging" ||
+    env.QA_EXPECTED_PROJECT_REF !== QA_REF ||
+    origin.hostname !== `${QA_REF}.supabase.co` ||
+    !env.QA_BUYER_EMAIL ||
+    !env.QA_BUYER_PASSWORD
+  ) {
+    throw new Error(
+      "Visual review must use the isolated YRDLY QA tenant and QA buyer",
+    );
+  }
+  return env;
+}
+
+async function loginQaBuyer(page: import("@playwright/test").Page) {
+  const env = isolatedCredentials();
+  await page.goto("/login", { waitUntil: "domcontentloaded" });
+  await page.getByPlaceholder("Email address").fill(env.QA_BUYER_EMAIL);
+  await page
+    .getByPlaceholder("Password", { exact: true })
+    .fill(env.QA_BUYER_PASSWORD);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page, "Seeded QA buyer must reach home, not onboarding").toHaveURL(/\/home(?:[?#].*)?$/, { timeout: 30000 });
+  await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name.includes("auth-token"))).toBe(true);
+  // Desktop uses the sidebar control ("Profile menu"); compact layouts use the topbar ("Open profile").
+  const profileControl = page.locator('button[aria-label="Open profile"]:visible, button[aria-label="Profile menu"]:visible');
+  await expect(profileControl).toHaveCount(1, { timeout: 30000 });
+  await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
+}
+
+async function waitForLoadedContent(
+  page: import("@playwright/test").Page,
+  route: string,
+) {
+  const main = page.locator("main");
+  // MainLayout can mount before the screen hydrates. Wait for the screen's
+  // own content, then for its loading placeholders and category requests.
+  if (route === "/home") {
+    await expect(
+      main.getByRole("button", { name: "Post", exact: true }),
+    ).toBeVisible({ timeout: 30000 });
+  } else {
+    await expect(main.getByRole("heading").first()).toBeVisible({ timeout: 30000 });
+  }
+  await expect(
+    main.locator(".yrdly-skeleton:visible, .animate-pulse:visible, .animate-spin:visible"),
+  ).toHaveCount(0, { timeout: 30000 });
+  await expect(main.getByText(/Loading categories/)).toHaveCount(0, {
+    timeout: 30000,
+  });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+
+const widths = [320, 360, 375, 390, 430, 768, 1024, 1440] as const;
+
+test("Explore Communities exposes one People, Businesses and Groups hub on mobile and desktop", async ({ page }) => {
+  test.setTimeout(180000);
+  await loginQaBuyer(page);
+  mkdirSync(OUTPUT, { recursive: true });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+    await page.goto("/explore?tab=discover&mode=communities", { waitUntil: "domcontentloaded" });
+    const outerModes = page.getByRole("tablist", { name: "Discover modes" });
+    await expect(outerModes.getByRole("tab", { name: "Communities" })).toHaveAttribute("aria-selected", "true");
+    const sections = page.getByRole("navigation", { name: "Community sections" });
+    for (const label of ["People", "Businesses", "Groups"]) {
+      const tab = sections.getByRole("button", { name: label, exact: true });
+      await expect(tab).toBeVisible();
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-pressed", "true");
+      await expect(page).toHaveURL(new RegExp(`section=${label.toLowerCase()}`));
+      await expect(page.getByRole("region", { name: `${label.toLowerCase()} directory` })).toBeVisible();
+      if (label === "Businesses") {
+        await page.reload();
+        await expect(sections.getByRole("button", { name: "Businesses", exact: true })).toHaveAttribute("aria-pressed", "true");
+      }
+      if (label === "Groups") {
+        const groupDirectory = page.getByRole("region", { name: "groups directory" });
+        await groupDirectory.getByRole("navigation", { name: "Community directory" }).getByRole("button", { name: "Explore", exact: true }).click();
+        await expect(groupDirectory.getByRole("heading", { name: "Groups", exact: true })).toBeVisible({ timeout: 30000 });
+      }
+    }
+    await sections.getByRole("button", { name: "People", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "People nearby" })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= window.innerWidth + 1
+    )).toBe(true);
+    await page.screenshot({ path: `.qa-artifacts/mobile-web-visual/explore-communities-${width}.png`, fullPage: true });
+    await outerModes.getByRole("tab", { name: "Nearby" }).click();
+    await expect(sections).toHaveCount(0);
+    await outerModes.getByRole("tab", { name: "My circle" }).click();
+    await expect(sections).toHaveCount(0);
+    console.log(`PASS Explore Communities People/Businesses/Groups and outer modes at ${width}px`);
+  }
+});
+
+
+for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]] as const) {
+  test(`Create actions respond to a single phone tap in ${engine}`, async () => {
+    test.setTimeout(180000);
+    const browser = await browserType.launch();
+    const context = await browser.newContext({
+      // WebKit uses the trusted HTTPS proxy because its storage/auth flow rejects the insecure test origin.
+      baseURL: engine === "webkit" ? "https://localhost:9443" : "http://localhost:9002",
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: "no-preference",
+    });
+    const page = await context.newPage();
+    try {
+      await loginQaBuyer(page);
+      for (const [action, route] of [
+        ["post", "/posts/create"], ["listing", "/marketplace/create"],
+        ["event", "/events/create"], ["alert", "/alerts/new"],
+      ] as const) {
+        await page.goto("/home", { waitUntil: "domcontentloaded" });
+        await waitForLoadedContent(page, "/home");
+        await page.getByRole("button", { name: "Create a post, listing, event or safety alert" }).tap();
+        await page.locator(`[data-create-action="${action}"]`).tap();
+        await expect(page).toHaveURL(new RegExp(
+          action === "listing" || action === "event" ? `(?:${route}|/verify-phone)$` : `${route}$`,
+        ), { timeout: 15000 });
+        await expect(page.getByRole("dialog", { name: "What would you like to create?" })).toHaveCount(0);
+        await expect(page.locator("main h1")).toBeVisible();
+        mkdirSync(OUTPUT, { recursive: true });
+        await page.screenshot({ path: `${OUTPUT}/touch-${engine}-${action}.png` });
+      }
+    } catch (error) {
+      mkdirSync(OUTPUT, { recursive: true });
+      await page.screenshot({ path: `${OUTPUT}/touch-${engine}-failure.png` });
+      throw error;
+    } finally {
+      await context.close();
+      await browser.close();
+    }
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(`${theme} appearance`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        (value) => localStorage.setItem("yrdly-theme", value),
+        theme,
+      );
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    });
+
+    test("authenticated Create menu is usable at every responsive breakpoint", async ({
+      page,
+    }) => {
+      test.setTimeout(480000);
+      mkdirSync(OUTPUT, { recursive: true });
+      await loginQaBuyer(page);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+        await page.goto("/home");
+        await waitForLoadedContent(page, "/home");
+        await expect(
+          page.getByRole("link", { name: "Explore", exact: true }),
+        ).toBeVisible({ timeout: 30000 });
+        const button =
+          width >= 1024
+            ? page.getByRole("button", { name: "Create", exact: true })
+            : page.getByRole("button", {
+                name: "Create a post, listing, event or safety alert",
+              });
+        await expect(button).toBeVisible();
+        await button.click();
+        const dialog = page.getByRole("dialog", {
+          name: "What would you like to create?",
+        });
+        await expect(dialog).toBeVisible();
+        await expect(dialog).toHaveCSS("opacity", "1");
+        await expect(dialog.locator("xpath=preceding-sibling::*[1]")).toHaveCSS("opacity", "1");
+        for (const title of [
+          "Community post",
+          "Marketplace listing",
+          "Event",
+          "Safety alert",
+        ]) {
+          await expect(
+            dialog.getByRole("link", { name: new RegExp(title) }),
+          ).toBeVisible();
+        }
+
+        const dims = await dialog.evaluate((el) => {
+          const b = el.getBoundingClientRect();
+          const boxes = Array.from(el.querySelectorAll("[data-create-action]"))
+            .map((button) => {
+              const r = button.getBoundingClientRect();
+              return { width: r.width, height: r.height };
+            });
+          return {
+            left: b.left,
+            right: b.right,
+            top: b.top,
+            bottom: b.bottom,
+            boxes,
+          };
+        });
+        expect(dims.left, `Dialog left at ${width}`).toBeGreaterThanOrEqual(-1);
+        expect(dims.right, `Dialog right at ${width}`).toBeLessThanOrEqual(
+          width + 1,
+        );
+        expect(dims.top, `Dialog top at ${width}`).toBeGreaterThanOrEqual(-1);
+        expect(
+          dims.boxes,
+          "Four distinct Create actions must be touch-friendly",
+        ).toHaveLength(4);
+        for (const rect of dims.boxes) {
+          expect(rect.width).toBeGreaterThanOrEqual(110);
+          expect(rect.height).toBeGreaterThanOrEqual(150);
+        }
+        await page.screenshot({
+          path: `${OUTPUT}/${theme}-${width}-create-menu.png`,
+          fullPage: true,
+        });
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await expect(button).toBeFocused();
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                document.documentElement.scrollWidth <= window.innerWidth + 1,
+            ),
+          )
+          .toBe(true);
+        console.log(`PASS authenticated Create menu at ${width}px`);
+      }
+    });
+
+    test("authenticated loaded page snapshots cover every breakpoint without horizontal overflow", async ({
+      page,
+    }) => {
+      test.setTimeout(480000);
+      mkdirSync(OUTPUT, { recursive: true });
+      await loginQaBuyer(page);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+        for (const route of [
+          "/home",
+          "/explore",
+          "/marketplace",
+          "/businesses",
+          "/events",
+          "/messages",
+          "/profile",
+          "/settings",
+        ]) {
+));
           await waitForLoadedContent(page, route);
           await expect(page.locator("html")).toHaveClass(
             new RegExp(`\\b${theme}\\b`),
