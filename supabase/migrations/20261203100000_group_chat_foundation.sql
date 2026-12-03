@@ -15,6 +15,44 @@ ALTER TABLE public.messages
   ADD CONSTRAINT messages_message_type_check
   CHECK (message_type IN ('user', 'system'));
 
+-- Treat client-supplied timestamps and deletion/receipt markers as untrusted.
+-- System messages are inserted only by the private SECURITY DEFINER helper.
+CREATE OR REPLACE FUNCTION private.guard_message_receipts()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF current_user IN ('postgres','supabase_admin') OR auth.role() = 'service_role' THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    IF COALESCE(NEW.message_type, 'user') <> 'user' OR NEW.system_event IS NOT NULL THEN
+      RAISE EXCEPTION 'System messages are server-generated' USING ERRCODE = '42501';
+    END IF;
+    NEW.created_at := now();
+    NEW.timestamp := now();
+    NEW.message_type := 'user';
+    NEW.system_event := NULL;
+    NEW.deleted_by := '{}'::text[];
+    NEW.deleted_for_everyone_at := NULL;
+    NEW.deleted_for_everyone_by := NULL;
+    NEW.delivered_by := '{}'::text[];
+    NEW.read_by := '{}'::text[];
+    NEW.is_read := false;
+  ELSE
+    IF NEW.delivered_by IS DISTINCT FROM OLD.delivered_by THEN
+      RAISE EXCEPTION 'Delivery receipts require recipient acknowledgement' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.is_read IS DISTINCT FROM OLD.is_read AND auth.uid() = OLD.sender_id THEN
+      RAISE EXCEPTION 'Senders cannot acknowledge their own messages' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
 -- System messages are immutable even though participants can update their own
 -- message text and per-user read/delete receipts through the existing policy.
 CREATE OR REPLACE FUNCTION public.check_message_update_rules()
