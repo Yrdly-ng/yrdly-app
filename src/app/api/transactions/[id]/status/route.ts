@@ -13,7 +13,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = await request.json().catch(() => null);
   if (!['shipped', 'delivered'].includes(body?.action)) return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   const { data: initial, error } = await supabaseAdmin.from('escrow_transactions')
-    .select('buyer_id,seller_id,status,amount,commission,metadata,payment_provider,payluk_tx_ref,payluk_escrow_id,total_amount')
+    .select('buyer_id,seller_id,status,amount,commission,metadata,payment_provider,payluk_tx_ref,payluk_escrow_id,total_amount,item_type,item_id')
     .eq('id', id).maybeSingle();
   if (error) return NextResponse.json({ error: 'Could not load transaction' }, { status: 500 });
   if (!initial) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // Reload after provider reconciliation. The status compare-and-set below
   // prevents stale or concurrent actions from overwriting a newer state.
   const { data: transaction, error: latestError } = await supabaseAdmin.from('escrow_transactions')
-    .select('buyer_id,seller_id,status').eq('id', id).maybeSingle();
+    .select('buyer_id,seller_id,status,item_type,item_id').eq('id', id).maybeSingle();
   if (latestError) return NextResponse.json({ error: 'Could not verify transaction state' }, { status: 500 });
   if (!transaction) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
   if (transaction.status === body.action) return NextResponse.json({ success: true });
@@ -66,9 +66,25 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (updateError) return NextResponse.json({ error: 'Could not update transaction' }, { status: 500 });
   if (!updated) return NextResponse.json({ error: 'Transaction changed; refresh and retry' }, { status: 409 });
   try {
-    const { data:actor } = await supabaseAdmin.from('users').select('name').eq('id',user.id).single();
-    if (shipping) await NotificationService.createItemShippedNotification(transaction.buyer_id,actor?.name || 'Seller','your item',id);
-    else await NotificationService.createDeliveryConfirmedNotification(transaction.seller_id,actor?.name || 'Buyer','your item',id);
-  } catch (error) { console.error('Transaction notification failed:',error); }
+    const { data: actor } = await supabaseAdmin.from('users').select('name').eq('id', user.id).single();
+    let itemTitle = 'your item';
+    if (transaction.item_type === 'business_order') {
+      const [{ data: order }, { data: lines }] = await Promise.all([
+        (supabaseAdmin as any).from('business_orders').select('business_id').eq('id', transaction.item_id).maybeSingle(),
+        (supabaseAdmin as any).from('business_order_items').select('id').eq('order_id', transaction.item_id),
+      ]);
+      const { data: business } = order
+        ? await supabaseAdmin.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
+        : { data: null };
+      itemTitle = `${lines?.length || 0} products from ${business?.name || 'this business'}`;
+    } else if (transaction.item_id) {
+      const { data: item } = await supabaseAdmin
+        .from(transaction.item_type === 'catalog_item' ? 'catalog_items' : 'posts')
+        .select('title').eq('id', transaction.item_id).maybeSingle();
+      itemTitle = item?.title || itemTitle;
+    }
+    if (shipping) await NotificationService.createItemShippedNotification(transaction.buyer_id, actor?.name || 'Seller', itemTitle, id);
+    else await NotificationService.createDeliveryConfirmedNotification(transaction.seller_id, actor?.name || 'Buyer', itemTitle, id);
+  } catch (error) { console.error('Transaction notification failed:', error); }
   return NextResponse.json({ success: true });
 }
