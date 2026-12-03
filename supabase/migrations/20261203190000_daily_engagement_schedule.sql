@@ -42,5 +42,31 @@ FROM public.daily_challenges
 WHERE status IN ('scheduled','active')
 ON CONFLICT (engagement_date) DO NOTHING;
 
+-- Once a Lagos calendar day has begun, its selected activity is immutable.
+-- An admin may still cancel today's slot as an emergency stop, but cannot swap
+-- a Prompt for a Challenge (or vice versa) after the day has started.
+CREATE OR REPLACE FUNCTION public.guard_daily_engagement_schedule_update()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
+AS $
+BEGIN
+  IF OLD.engagement_date <= (now() AT TIME ZONE 'Africa/Lagos')::date
+     AND (
+       NEW.engagement_date IS DISTINCT FROM OLD.engagement_date OR
+       NEW.activity_type IS DISTINCT FROM OLD.activity_type OR
+       NEW.prompt_id IS DISTINCT FROM OLD.prompt_id OR
+       NEW.challenge_id IS DISTINCT FROM OLD.challenge_id
+     ) THEN
+    RAISE EXCEPTION 'Daily engagement selection is locked for this date'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION public.guard_daily_engagement_schedule_update() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS guard_daily_engagement_schedule_update_trigger ON public.daily_engagement_schedule;
+CREATE TRIGGER guard_daily_engagement_schedule_update_trigger
+  BEFORE UPDATE ON public.daily_engagement_schedule
+  FOR EACH ROW EXECUTE FUNCTION public.guard_daily_engagement_schedule_update();
+
 COMMENT ON TABLE public.daily_engagement_schedule IS
   'Admin-controlled national featured engagement calendar; at most one prompt or challenge per Africa/Lagos date.';
