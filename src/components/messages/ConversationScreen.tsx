@@ -1303,6 +1303,9 @@ export function ConversationScreen({
                   </DropdownMenu>
 
                   <div className="flex min-w-0 flex-col gap-1">
+                    {conversation.type === "group" && !isOwn && sender?.name && (
+                      <span className="px-1 text-[11px] font-semibold text-foreground/75">{sender.name}</span>
+                    )}
                     {(msg.image_url ||
                       (msg.media_type === "image" && msg.media_url)) && (
                       <div
