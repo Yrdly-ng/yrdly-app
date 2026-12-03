@@ -1198,7 +1198,7 @@ BEGIN
   IF COALESCE(v_message.created_at, v_message.timestamp) IS NULL THEN
     RAISE EXCEPTION 'Message timestamp is unavailable; deletion cannot be authorized';
   END IF;
-  v_created_at := LEAST(COALESCE(v_message.created_at, v_message.timestamp), now());
+  v_created_at := LEAST(COALESCE(v_message.created_at, v_message.timestamp), COALESCE(v_message.timestamp, v_message.created_at), now());
   IF v_message.sender_id = v_user_id THEN
     IF v_created_at < now() - interval '15 minutes' THEN
       RAISE EXCEPTION 'You can only delete your own message for everyone within 15 minutes';
