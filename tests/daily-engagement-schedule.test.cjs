@@ -29,6 +29,8 @@ test('daily engagement public resolver only returns the selected activity', () =
   assert.match(api,/activity_type/);
   assert.match(api,/prompt_id/);
   assert.match(api,/challenge_id/);
+ assert.match(api,/has_joined:!!ownSubmission/);
+ assert.match(fs.readFileSync('src/components/daily-challenges/DailyChallengesCard.tsx','utf8'),/Already joined · View entry/);
   assert.match(api,/lagosPromptClock/);
 });
 
