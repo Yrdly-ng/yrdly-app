@@ -938,6 +938,8 @@ DECLARE
   v_creator_role text;
   v_members_can_invite boolean;
   v_creator_active boolean;
+  v_invite_conversation_id uuid;
+  v_active_count integer := 0;
 BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
@@ -946,14 +948,10 @@ BEGIN
     RAISE EXCEPTION 'Invalid invite link';
   END IF;
 
-  SELECT * INTO v_invite
+  SELECT conversation_id INTO v_invite_conversation_id
   FROM public.group_chat_invites
-  WHERE token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
-  FOR UPDATE;
-  IF NOT FOUND OR v_invite.revoked_at IS NOT NULL OR v_invite.expires_at <= now()
-     OR (v_invite.max_uses IS NOT NULL AND v_invite.use_count >= v_invite.max_uses) THEN
-    RAISE EXCEPTION 'This group invite link is invalid or expired';
-  END IF;
+  WHERE token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex');
+  IF NOT FOUND THEN RAISE EXCEPTION 'This group invite link is invalid or expired'; END IF;
 
   IF EXISTS (
     SELECT 1 FROM public.users u
@@ -965,11 +963,23 @@ BEGIN
     RAISE EXCEPTION 'Your account is not eligible to join group chats' USING ERRCODE = '42501';
   END IF;
 
+  -- Lock in a consistent conversation-then-invite order to avoid deadlocks
+  -- with invite revocation and other group administration operations.
   SELECT * INTO v_conversation
   FROM public.conversations
-  WHERE id = v_invite.conversation_id AND type = 'group'
+  WHERE id = v_invite_conversation_id AND type = 'group'
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
+
+  SELECT * INTO v_invite
+  FROM public.group_chat_invites
+  WHERE token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+    AND conversation_id = v_invite_conversation_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_invite.revoked_at IS NOT NULL OR v_invite.expires_at <= now()
+     OR v_invite.use_count >= v_invite.max_uses THEN
+    RAISE EXCEPTION 'This group invite link is invalid or expired';
+  END IF;
 
   SELECT cm.role, c.members_can_invite,
          (NOT COALESCE(u.is_banned, false)
@@ -993,7 +1003,10 @@ BEGIN
   ) THEN
     RETURN v_conversation.id;
   END IF;
-  IF cardinality(COALESCE(v_conversation.participant_ids, '{}'::uuid[])) >= 100 THEN
+  SELECT count(*)::integer INTO v_active_count
+  FROM public.conversation_members
+  WHERE conversation_id = v_conversation.id AND status = 'active';
+  IF v_active_count >= 100 THEN
     RAISE EXCEPTION 'This group has reached its 100-member limit';
   END IF;
   IF EXISTS (
