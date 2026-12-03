@@ -113,7 +113,7 @@ This is not a production release approval:
 - The SQL migration is committed to the feature branch but has **not** been applied to the live database.
 - No production data or schema was changed.
 - No PR was opened or merged.
-- No Vercel preview or deployment was created.
+- Feature-branch commits across Phases 3 and 4 triggered **5 automatic Vercel preview deployment records** for `yrdly-app`; all five ended in `ERROR`. These were not intentionally requested. The preview-deployment cause was identified in the later deployment-quota audit. No production deployment was created for this phase.
 - No mobile build was created.
 - Daily prompts were not touched.
 
