@@ -706,7 +706,7 @@ export function ConversationScreen({
       if (result.data && conversation) {
         void import("@/lib/notifications/notification-triggers").then(({ NotificationTriggers }) => {
           if (conversation.type === "group") {
-            return NotificationTriggers.onGroupMessageSent(message.conversation_id, owner);
+            return NotificationTriggers.onGroupMessageSent(message.conversation_id, message.id);
           }
           return Promise.all(conversation.participant_ids.filter((id) => id !== owner).map((recipient) =>
             NotificationTriggers.onMessageSent(recipient, message.conversation_id),
