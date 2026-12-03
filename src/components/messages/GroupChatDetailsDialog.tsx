@@ -132,6 +132,7 @@ export function GroupChatDetailsDialog({
         p_members_can_invite: role === "owner" ? membersCanInvite : null,
       });
       if (error) throw error;
+      await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
       toast.success("Group details updated");
       onUpdated?.();
       await load();
@@ -161,6 +162,7 @@ export function GroupChatDetailsDialog({
       });
       if (error) throw error;
       await NotificationTriggers.onGroupMembersAdded(conversationId, selected, currentUserId);
+      await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
       setSelected([]);
       toast.success("Members added");
       await load();
@@ -200,6 +202,9 @@ export function GroupChatDetailsDialog({
     try {
       const { error } = await supabase.rpc(rpc, args);
       if (error) throw error;
+      if (["remove_group_member", "change_group_member_role", "transfer_group_ownership"].includes(rpc)) {
+        await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
+      }
       toast.success(success);
       await load();
       onUpdated?.();
@@ -342,7 +347,12 @@ export function GroupChatDetailsDialog({
                 <Button variant="destructive" onClick={async () => {
                   const { error } = await supabase.rpc("leave_group_conversation", { p_conversation_id: conversationId });
                   if (error) toast.error(error.message);
-                  else { toast.success("You left the group"); onOpenChange(false); onLeave?.(); }
+                  else {
+                    await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
+                    toast.success("You left the group");
+                    onOpenChange(false);
+                    onLeave?.();
+                  }
                 }}>Leave group</Button>
               )}
               <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
