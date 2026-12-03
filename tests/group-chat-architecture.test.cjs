@@ -32,6 +32,10 @@ test("message deletion is enforced on the server", () => {
   assert.match(migration, /interval '30 minutes'/);
   assert.match(migration, /System messages cannot be deleted/);
   assert.match(migration, /public\.is_group_chat_member\(v_message\.conversation_id\)/);
+  assert.match(migration, /IF COALESCE\(v_message\.created_at, v_message\.timestamp\) IS NULL/);
+  assert.match(migration, /LEAST\(COALESCE\(v_message\.created_at, v_message\.timestamp\), now\(\)\)/);
+  assert.match(migration, /Only an active account can become group owner/);
+  assert.match(migration, /Only active accounts can become group admins/);
 });
 
 test("group invite tokens are hashed, bounded, expiring and revocable", () => {
