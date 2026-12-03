@@ -14,6 +14,7 @@ on:
       - 'tests/business-shopping-cart.test.cjs'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      - '.github/workflows/business-cart-checks.yml'
 
 jobs:
   business-cart:
@@ -28,5 +29,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:business-cart
+      - run: pnpm test:business
       - run: pnpm typecheck
+      - run: pnpm build
