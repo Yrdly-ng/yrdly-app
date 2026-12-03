@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Lock, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -381,8 +382,11 @@ export function BuyButton({
       </button>
 
       {/* Overlay */}
-      {open && (
+      {open && typeof document !== "undefined" && createPortal((
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order Summary"
           className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center font-yrdly-body"
           onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
         >
@@ -522,7 +526,7 @@ export function BuyButton({
             <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-[var(--yrdly-label)]/20 rounded-full md:hidden"></div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }
