@@ -286,6 +286,18 @@ BEGIN
     RAISE EXCEPTION 'A blocked relationship prevents this group invitation';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(v_members) AS first_member(member_id)
+    JOIN unnest(v_members) AS second_member(member_id)
+      ON first_member.member_id < second_member.member_id
+    JOIN public.user_blocks b
+      ON (b.blocker_id = first_member.member_id AND b.blocked_id = second_member.member_id)
+      OR (b.blocker_id = second_member.member_id AND b.blocked_id = first_member.member_id)
+  ) THEN
+    RAISE EXCEPTION 'Blocked users cannot be added to the same group';
+  END IF;
+
   v_participants := ARRAY[v_user_id] || v_members;
 
   INSERT INTO public.conversations (
@@ -441,6 +453,18 @@ BEGIN
       OR (b.blocker_id = ids.new_member AND b.blocked_id = cm.user_id)
   ) THEN
     RAISE EXCEPTION 'A block between group members prevents this invitation';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(v_new_members) AS first_member(member_id)
+    JOIN unnest(v_new_members) AS second_member(member_id)
+      ON first_member.member_id < second_member.member_id
+    JOIN public.user_blocks b
+      ON (b.blocker_id = first_member.member_id AND b.blocked_id = second_member.member_id)
+      OR (b.blocker_id = second_member.member_id AND b.blocked_id = first_member.member_id)
+  ) THEN
+    RAISE EXCEPTION 'Blocked users cannot be added to the same group';
   END IF;
 
   INSERT INTO public.conversation_members(conversation_id, user_id, role, status, added_by)
