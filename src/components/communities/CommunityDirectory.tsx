@@ -206,7 +206,7 @@ export function CommunityDirectory({
       : discovered;
   const Container = embedded ? "section" : "main";
   const Heading = embedded ? "h2" : "h1";
-  const directoryTitle = communityType === "interest" ? "Groups" : "Communities";
+  const directoryTitle = communityType === "interest" ? "Clubs" : "Communities";
   const awaiting = pendingNames.includes(
     name.trim().replace(/\s+/g, " ").toLowerCase(),
   );
@@ -228,7 +228,7 @@ export function CommunityDirectory({
             {directoryTitle}
           </Heading>
           <p className="mt-1 text-sm text-muted-foreground">
-            {communityType === "interest" ? "Find people who share what you are into." : "Find your circle. Keep up with your neighbourhood."}
+            {communityType === "interest" ? "Discover clubs built around shared interests, activities and ideas." : "Find your circle. Keep up with your neighbourhood."}
           </p>
         </div>
         {profile?.phone_verified ? (
@@ -236,7 +236,7 @@ export function CommunityDirectory({
             className={communityPrimaryButton}
             onClick={() => setCreating(true)}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" /> Create {communityType === "interest" ? "group" : "community"}
+            <Plus className="h-4 w-4" aria-hidden="true" /> Create {communityType === "interest" ? "club" : "community"}
           </button>
         ) : (
           <a className={communityButton} href="/verify-phone">
@@ -249,7 +249,7 @@ export function CommunityDirectory({
           href="/community-review"
           className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
         >
-          Review community submissions
+          {communityType === "interest" ? "Review club submissions" : "Review community submissions"}
         </a>
       )}
       {!!error && !creating && (
@@ -347,7 +347,7 @@ export function CommunityDirectory({
             className={communityField + " pl-12"}
             aria-label="Search communities"
             placeholder={
-              tab === "mine" ? `Search your ${communityType === "interest" ? "groups" : "communities"}` : `Find ${communityType === "interest" ? "a group" : "a community"}`
+              tab === "mine" ? `Search your ${communityType === "interest" ? "clubs" : "communities"}` : `Find ${communityType === "interest" ? "a club" : "a community"}`
             }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -355,13 +355,13 @@ export function CommunityDirectory({
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <nav
-            aria-label="Community directory"
+            aria-label={communityType === "interest" ? "Club directory" : "Community directory"}
             className="flex w-full min-w-0 rounded-2xl border border-border bg-muted/50 p-1 sm:w-auto sm:flex-1 sm:max-w-md"
           >
             {(
               [
-                ["mine", "My communities"],
-                ["discover", "Explore"],
+                ["mine", communityType === "interest" ? "My Clubs" : "My communities"],
+                ["discover", communityType === "interest" ? "Discover Clubs" : "Explore"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -380,7 +380,7 @@ export function CommunityDirectory({
             ))}
           </nav>
           {tab === "discover" && !query.trim() && (
-            <div role="group" aria-label="Sort communities" className="flex items-center gap-1 rounded-xl border border-border p-1">
+            <div role="group" aria-label={communityType === "interest" ? "Sort clubs" : "Sort communities"} className="flex items-center gap-1 rounded-xl border border-border p-1">
               {(["popular", "active", "newest"] as const).map((value) => (
                 <button
                   key={value}
@@ -409,8 +409,8 @@ export function CommunityDirectory({
           {query
             ? "Search results"
             : tab === "mine"
-              ? `Your ${communityType === "interest" ? "groups" : "communities"}`
-              : communityType === "interest" ? "Find groups" : "Find your people"}
+              ? `Your ${communityType === "interest" ? "Clubs" : "communities"}`
+              : communityType === "interest" ? "Discover Clubs" : "Find your people"}
         </h2>
         {!loading && (
           <span className="text-xs text-muted-foreground">
@@ -424,17 +424,17 @@ export function CommunityDirectory({
         <div className="space-y-4 rounded-3xl border border-dashed border-border px-6 py-12 text-center">
           <p className="text-muted-foreground">
             {query
-              ? "No matching communities."
+              ? communityType === "interest" ? "No matching clubs." : "No matching communities."
               : tab === "mine"
-                ? `You haven’t joined any ${communityType === "interest" ? "groups" : "communities"} yet.`
-                : `No ${communityType === "interest" ? "groups" : "communities"} found.`}
+                ? `You haven’t joined any ${communityType === "interest" ? "clubs" : "communities"} yet.`
+                : `No ${communityType === "interest" ? "clubs" : "communities"} found.`}
           </p>
           {tab === "mine" && (
             <button
               className={communityButton}
               onClick={() => setTab("discover")}
             >
-              Browse communities
+              {communityType === "interest" ? "Browse Clubs" : "Browse communities"}
             </button>
           )}
         </div>
@@ -470,7 +470,7 @@ export function CommunityDirectory({
                         ? "Your neighbourhood"
                         : item.type === "lga"
                           ? "Your local area"
-                          : "Shared interest"}
+                           : communityType === "interest" ? "Club" : "Shared interest"}
                       {item.last_activity_at && Date.now() - new Date(item.last_activity_at).getTime() < 7 * 24 * 60 * 60 * 1000
                         ? " · Active"
                         : Date.now() - new Date(item.last_activity_at || item.created_at).getTime() >= 30 * 24 * 60 * 60 * 1000
@@ -500,7 +500,7 @@ export function CommunityDirectory({
                         ? "Invite only"
                         : item.privacy === "request"
                           ? "Request to join"
-                          : "Explore"}
+                           : communityType === "interest" ? "View Club" : "Explore"}
                     <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
                   </span>
                 </div>
@@ -515,7 +515,7 @@ export function CommunityDirectory({
           disabled={loadingMore}
           onClick={() => void loadMore()}
         >
-          {loadingMore ? "Loading…" : "Load more communities"}
+          {loadingMore ? "Loading…" : communityType === "interest" ? "Load more clubs" : "Load more communities"}
         </button>
       )}
       {creating && (
@@ -527,7 +527,7 @@ export function CommunityDirectory({
         >
           <DialogContent className={communityDialog}>
             <DialogTitle className="font-yrdly-display text-2xl">
-              Create a {communityType === "interest" ? "group" : "community"}
+              Create a {communityType === "interest" ? "Club" : "community"}
             </DialogTitle>
             <p className="text-sm text-muted-foreground">
               A YRDLY moderator reviews submissions before they go live.
