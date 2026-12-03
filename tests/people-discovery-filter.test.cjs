@@ -8,6 +8,7 @@ test("My Area is a distinct filter in both web and mobile people search", () => 
   const web = read("src/components/communities/PeopleDirectory.tsx");
   const mobile = read("src/components/people/PeopleDirectory.tsx");
   for (const [surface, source] of [["web", web], ["mobile", mobile]]) {
+    assert.match(source, /recommended/);
     assert.match(source, /neighbors/);
     assert.match(source, /My Area/);
     assert.match(source, /Mutual Connections/);
@@ -20,6 +21,8 @@ test("My Area is enforced by both server RPCs using home ward, LGA and state", (
   const migration = read("supabase/migrations/20261203090000_implement_people_my_area_filter.sql");
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.query_nearby_people/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION private\.search_discoverable_people/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.recommended_people/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.recommended_people/);
   assert.equal((migration.match(/p_filter = 'neighbors'/g) || []).length, 2);
   assert.equal((migration.match(/v_home_ward IS NOT NULL/g) || []).length, 2);
   assert.equal((migration.match(/v_home_lga IS NOT NULL/g) || []).length, 2);
