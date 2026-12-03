@@ -103,7 +103,7 @@ A post-edit source audit checked 63 implementation conditions across the migrati
 
 ## Test execution limitation
 
-Focused Node test files and `test:group-chat` commands were added in both repositories. The Node test commands, TypeScript checks, browser tests and mobile builds were **not run** in this environment. No repeated CI run was started. Phase 5 remains the runtime-validation gate; the source audit is not a substitute for execution against a test database and real web/mobile clients.
+Focused Node test files and `test:group-chat` commands were added in both repositories. The Node test commands, TypeScript checks, browser tests and mobile builds were **not run** in this environment. Phase 5 did apply the group-chat migrations to the isolated Supabase QA branch and passed a focused SQL behavior transaction; see `phase-5-validation-audit.md`. Web/mobile client runtime verification and automated Node/TypeScript execution remain outstanding.
 
 ## Phase 3 audit decision
 
