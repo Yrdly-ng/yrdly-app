@@ -1103,6 +1103,14 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM public.conversation_members
+    WHERE conversation_id = v_conversation.id AND user_id = v_user_id AND status = 'removed'
+  ) THEN
+    RAISE EXCEPTION 'You were removed from this group; ask an owner or admin to add you again'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.conversation_members
     WHERE conversation_id = v_conversation.id AND user_id = v_user_id AND status = 'active'
   ) THEN
     UPDATE public.conversations
