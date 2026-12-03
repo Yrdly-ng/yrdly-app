@@ -125,23 +125,9 @@ export class NotificationTriggers {
     }
   }
 
-  static async onGroupMessageSent(conversationId: string, senderId: string) {
+  static async onGroupMessageSent(conversationId: string, messageId: string) {
     try {
-      const [{ data: conversation }, { data: members }] = await Promise.all([
-        supabase.from("conversations").select("title").eq("id", conversationId).single(),
-        supabase.from("conversation_members").select("user_id, muted_until").eq("conversation_id", conversationId).eq("status", "active"),
-      ]);
-      const title = conversation?.title || "Group chat";
-      const now = Date.now();
-      await Promise.all(
-        (members || [])
-          .filter((member) => member.user_id !== senderId)
-          .filter((member) => !member.muted_until || new Date(member.muted_until).getTime() <= now)
-          .map((member) => NotificationService.createNotification({
-            userId: member.user_id, senderId, type: "message", relatedId: conversationId,
-            relatedType: "conversation", title, message: `New message in ${title}.`,
-          })),
-      );
+      await NotificationService.createGroupMessageNotifications(conversationId, messageId);
     } catch (error) {
       console.error("Error creating group message notifications:", error);
     }
