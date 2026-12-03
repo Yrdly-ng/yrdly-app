@@ -38,3 +38,15 @@ test('legacy prompt endpoint and both push dispatchers respect the shared schedu
   assert.match(cron,/not_the_selected_daily_activity/);
   assert.match(edge,/not_the_selected_daily_activity/);
 });
+
+test('challenge participation is one immutable submission per user per challenge',()=>{
+ const migration=fs.readFileSync('supabase/migrations/20261203200000_lock_daily_challenge_submissions.sql','utf8');
+ const api=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
+ const detail=fs.readFileSync('src/app/(app)/challenges/[id]/page.tsx','utf8');
+ assert.match(migration,/CREATE UNIQUE INDEX IF NOT EXISTS posts_daily_challenge_one_submission_per_user/);
+ assert.match(migration,/NEW\.text IS DISTINCT FROM OLD\.text/);
+ assert.match(migration,/NEW\.image_urls IS DISTINCT FROM OLD\.image_urls/);
+ assert.match(migration,/Challenge submission is locked after the first entry/);
+ assert.match(api,/own_submission: ownSubmission/);
+ assert.match(detail,/You’ve already joined this challenge/);
+});
