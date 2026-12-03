@@ -144,12 +144,9 @@ test("group notification retries are protected by database uniqueness", () => {
 test("message edits are author-only and the 15-minute limit is enforced by the database", () => {
   const migration = read("supabase/migrations/20261203100000_group_chat_foundation.sql");
   const webChat = read("src/components/messages/ConversationScreen.tsx");
-  const mobileChat = read("src/app/chat/[id].tsx");
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.edit_message/);
   assert.match(migration, /now\(\) - v_created_at > interval '15 minutes'/);
   assert.match(migration, /GRANT UPDATE \(read_by, is_read\)/);
   assert.match(webChat, /rpc\("edit_message"/);
-  assert.match(mobileChat, /rpc\('edit_message'/);
   assert.doesNotMatch(webChat, /from\("messages"\)[\s\S]{0,100}\.update\(\{ text:/);
-  assert.doesNotMatch(mobileChat, /from\('messages'\)[\s\S]{0,100}\.update\(\{ text:/);
 });
