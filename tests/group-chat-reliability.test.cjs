@@ -11,6 +11,7 @@ test('group members can acknowledge messages only while active members', () => {
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.acknowledge_messages/);
   assert.match(migration, /c\.type IS DISTINCT FROM 'group'[\s\S]*?cm\.status = 'active'/);
   assert.match(migration, /actor <> m\.sender_id/);
+  assert.match(migration, /notifications_type_check[\s\S]*?\{group_message\}/);
 });
 
 test('message inserts refresh the canonical group and direct conversation preview', () => {
