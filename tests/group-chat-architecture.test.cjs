@@ -118,3 +118,11 @@ test("group notification types route to the correct conversation on web", () => 
   assert.match(push, /group_update: "messages"/);
   assert.match(push, /group_mention: "messages"/);
 });
+
+test("web notifications include a Messages filter for group events", () => {
+  const screen = read("src/components/notifications/NotificationsScreen.tsx");
+  assert.match(screen, /"Messages"/);
+  assert.match(screen, /"group_invite"/);
+  assert.match(screen, /"group_update"/);
+  assert.match(screen, /"group_mention"/);
+});
