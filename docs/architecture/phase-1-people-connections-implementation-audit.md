@@ -84,6 +84,6 @@ This is a source/database-definition pass, not a production release approval. Th
 - No user records, friend relationships or location records were changed.
 - No production migration was applied.
 - Daily prompts were not touched.
-- No Vercel preview or deployment was created.
+- Feature-branch commits during this phase triggered **19 automatic Vercel preview deployment records** for `yrdly-app`. These were not intentionally requested; the cause was identified in the later deployment-quota audit. No production deployment was created for this phase.
 - No mobile build was created.
 - Existing route keys and the existing follower relationship model were preserved.
