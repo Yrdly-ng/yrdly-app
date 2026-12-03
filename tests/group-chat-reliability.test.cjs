@@ -29,7 +29,7 @@ test('reply targets are constrained to the same conversation', () => {
 test('group notification endpoint persists a distinct type and trusted group name', () => {
   assert.match(groupRoute, /type: 'group_message'/);
   assert.match(groupRoute, /groupName: title/);
-  assert.match(groupRoute, /\.eq\('type', 'group_message'\)/);
+  assert.match(groupRoute, /\.in\('type', \['message', 'group_message'\]\)/);
 });
 
 test('push formatting differentiates group messages from direct messages', () => {
