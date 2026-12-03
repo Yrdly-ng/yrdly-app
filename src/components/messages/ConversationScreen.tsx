@@ -1168,6 +1168,11 @@ export function ConversationScreen({
           messages.map((msg, index) => {
             const isOwn = msg.sender_id === user?.id;
             const sender = participants[msg.sender_id];
+            const ageMinutes = (Date.now() - new Date(msg.created_at).getTime()) / 60000;
+            const canDeleteForEveryone = !msg.deleted_for_everyone_at && (
+              (isOwn && ageMinutes <= 15) ||
+              (!isOwn && conversation.type === "group" && (groupRole === "owner" || groupRole === "admin") && ageMinutes <= 30)
+            );
 
             const currentMsgDate = new Date(msg.created_at);
             const prevMsgDate =
@@ -1200,6 +1205,15 @@ export function ConversationScreen({
                   })
                   .toUpperCase();
               }
+            }
+
+            if (msg.message_type === "system") {
+              return (
+                <div key={msg.id} className="flex flex-col items-center">
+                  {needsDateHeader && <span className="my-3 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] px-3 py-1 text-xs font-bold text-foreground/75">{dateText}</span>}
+                  <p className="max-w-[85%] rounded-full bg-[var(--yrdly-glass-bg)] px-4 py-2 text-center text-xs text-foreground/75">{msg.text}</p>
+                </div>
+              );
             }
 
             return (
@@ -1254,7 +1268,7 @@ export function ConversationScreen({
                           <Copy className="w-3.5 h-3.5 mr-2" /> Copy text
                         </DropdownMenuItem>
                       )}
-                      {isOwn && (msg.text || msg.content) && (
+                      {isOwn && !msg.deleted_for_everyone_at && (msg.text || msg.content) && (
                         <DropdownMenuItem
                           onClick={() => {
                             const val = msg.text || msg.content || "";
@@ -1274,10 +1288,7 @@ export function ConversationScreen({
                       >
                         <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete for me
                       </DropdownMenuItem>
-                      {isOwn &&
-                        (Date.now() - new Date(msg.created_at).getTime()) /
-                          60000 <=
-                          15 && (
+                      {canDeleteForEveryone && (
                           <DropdownMenuItem
                             onClick={() =>
                               handleDeleteMessageForEveryone(msg.id)
