@@ -32,7 +32,7 @@ test("group invite tokens are hashed, bounded, expiring and revocable", () => {
   assert.match(migration, /extensions\.digest\(v_token, 'sha256'\)/);
   assert.match(migration, /p_expires_at > now\(\) \+ interval '30 days'/);
   assert.match(migration, /p_max_uses NOT BETWEEN 1 AND 100/);
-  assert.match(migration, /p_max_uses integer\\n\\)/);
+  assert.match(migration, /p_max_uses integer\\s*\\)/);
   assert.match(migration, /v_creator_active/);
   assert.match(migration, /This group invite is no longer authorized/);
   assert.match(migration, /revoked_at IS NOT NULL/);
