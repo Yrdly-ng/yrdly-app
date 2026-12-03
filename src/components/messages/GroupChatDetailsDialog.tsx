@@ -60,13 +60,21 @@ export function GroupChatDetailsDialog({
     if (!open || !currentUserId) return;
     setLoading(true);
     try {
-      const [{ data: conversation, error: conversationError }, { data: memberRows, error: memberError }, { data: profile }] = await Promise.all([
+      const [
+        { data: conversation, error: conversationError },
+        { data: memberRows, error: memberError },
+        { data: following, error: followingError },
+        { data: followers, error: followersError },
+      ] = await Promise.all([
         supabase.from("conversations").select("title,description,members_can_invite").eq("id", conversationId).single(),
         supabase.from("conversation_members").select("user_id,role,status,muted_until").eq("conversation_id", conversationId).eq("status", "active"),
-        supabase.from("users").select("friends").eq("id", currentUserId).single(),
+        supabase.from("followers").select("following_id").eq("follower_id", currentUserId),
+        supabase.from("followers").select("follower_id").eq("following_id", currentUserId),
       ]);
       if (conversationError) throw conversationError;
       if (memberError) throw memberError;
+      if (followingError) throw followingError;
+      if (followersError) throw followersError;
       setTitle(conversation?.title || "");
       setDescription(conversation?.description || "");
       setMembersCanInvite(!!conversation?.members_can_invite);
@@ -87,7 +95,8 @@ export function GroupChatDetailsDialog({
       setRole(me?.role || null);
       setMutedUntil(me?.muted_until || null);
 
-      const friendIds = (profile?.friends || []).filter((id: string) => !ids.includes(id));
+      const followerIds = new Set((followers || []).map((row: any) => row.follower_id));
+      const friendIds = (following || []).map((row: any) => row.following_id).filter((id: string) => followerIds.has(id) && !ids.includes(id));
       const { data: friendProfiles } = friendIds.length
         ? await supabase.from("public_profiles").select("id,name,username,avatar_url").in("id", friendIds)
         : { data: [] as any[] };
