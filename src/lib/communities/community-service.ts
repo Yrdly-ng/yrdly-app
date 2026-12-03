@@ -262,7 +262,7 @@ export class CommunityService {
           row.name.trim().replace(/\s+/g, " ").toLowerCase() === normalizedName,
       )
     ) {
-      throw new Error("This community is already awaiting approval.");
+      throw new Error("This Club is already awaiting approval.");
     }
     const submissionId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const avatarUrl = input.avatarFile
@@ -305,7 +305,7 @@ export class CommunityService {
       .select("*")
       .single();
     if (error?.code === "23505")
-      throw new Error("This community is already awaiting approval.");
+      throw new Error("This Club is already awaiting approval.");
     if (error) throw error;
     return data as Community;
   }
