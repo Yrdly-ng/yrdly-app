@@ -15,6 +15,33 @@ ALTER TABLE public.messages
   ADD CONSTRAINT messages_message_type_check
   CHECK (message_type IN ('user', 'system'));
 
+-- Permit a dedicated notification type for users added to a group chat.
+ALTER TABLE public.notifications
+  DROP CONSTRAINT IF EXISTS notifications_type_check;
+ALTER TABLE public.notifications
+  ADD CONSTRAINT notifications_type_check CHECK (
+    (
+      type = ANY (ARRAY[
+        'friend_request'::text, 'friend_request_accepted'::text, 'friend_request_declined'::text,
+        'message'::text, 'message_reaction'::text, 'post_like'::text, 'post_comment'::text,
+        'post_share'::text, 'event_invite'::text, 'event_reminder'::text, 'event_cancelled'::text,
+        'event_updated'::text, 'marketplace_item_sold'::text, 'marketplace_item_interest'::text,
+        'marketplace_message'::text, 'community_update'::text, 'system_announcement'::text,
+        'welcome'::text, 'profile_view'::text, 'mention'::text, 'payment_successful'::text,
+        'item_shipped'::text, 'delivery_confirmed'::text, 'funds_released'::text, 'dispute_opened'::text,
+        'dispute_resolved'::text, 'payout_processed'::text, 'payout_failed'::text,
+        'catalog_item_inquiry'::text, 'business_review_received'::text, 'catalog_item_out_of_stock'::text,
+        'new_follower'::text
+      ])
+    )
+    OR type = 'event_team_invite'::text
+    OR type = 'ticket_purchase'::text
+    OR type = ANY ('{booking_requested,booking_confirmed,booking_cancelled,booking_no_show,quote_estimated,quote_converted,appeal_decided}'::text[])
+    OR type = 'ticket_confirmed'::text
+    OR type = 'daily_challenge_reward'::text
+    OR type = 'group_invite'::text
+  );
+
 CREATE TABLE IF NOT EXISTS public.conversation_members (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id uuid NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
