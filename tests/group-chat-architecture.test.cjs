@@ -170,3 +170,14 @@ test("group event notification requests are bound to the exact persisted action"
   assert.match(read("src/components/messages/GroupChatDetailsDialog.tsx"), /'member_left'/);
   assert.match(read("src/components/messages/CreateGroupChatDialog.tsx"), /'group_created'/);
 });
+
+test("group notification types resolve to authorized conversation targets", () => {
+  const routing = read("src/lib/notifications/notification-routing.ts");
+  const worker = read("public/notification-routing.js");
+  for (const type of ["group_invite", "group_update", "group_mention"]) {
+    assert.ok(routing.includes(type), "web routing must include " + type);
+    assert.ok(worker.includes(type), "service worker routing must include " + type);
+  }
+  assert.match(routing, /table: "conversations"/);
+  assert.match(worker, /table: "conversations"/);
+});
