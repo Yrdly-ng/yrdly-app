@@ -35,6 +35,7 @@ export class NotificationService extends BrowserNotificationService {
       // supplied payload. Only social messages need a visible lock-screen actor.
       const shouldNameSender = [
         "message",
+        "group_message",
         "message_reaction",
         "marketplace_message",
         "group_update",
@@ -68,7 +69,7 @@ export class NotificationService extends BrowserNotificationService {
             : `${notificationId}:${crypto.randomUUID()}`;
       const conversationId = resolvedConversationId;
       const messageCount =
-        (params.type === "message" || params.type === "marketplace_message") &&
+        (params.type === "message" || params.type === "group_message" || params.type === "marketplace_message") &&
         typeof conversationId === "string" &&
         params.senderId
           ? await supabaseAdmin
