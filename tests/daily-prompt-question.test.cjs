@@ -67,3 +67,9 @@ test('today lookup still uses Nigeria date and service errors do not leak a ques
   assert.equal(failed.result.status, 503);
   assert.equal(failed.result.body.prompt, undefined);
 });
+
+test('a current-day prompt deep link is hidden when the calendar selects a challenge', async () => {
+  const { result, calls } = await readQuestion({ id: ID, date: '2026-11-17', scheduleActivity: 'challenge' });
+  assert.equal(result.status, 404);
+  assert.ok(calls.some(([key]) => key === 'schedule-select'));
+});
