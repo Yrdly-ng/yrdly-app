@@ -600,7 +600,7 @@ RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $group_hide$
 DECLARE
   v_user_id uuid := auth.uid();
 BEGIN
@@ -617,7 +617,7 @@ BEGIN
   WHERE id = p_conversation_id AND type = 'group';
   RETURN true;
 END;
-$;
+$group_hide$;
 
 CREATE OR REPLACE FUNCTION public.set_group_chat_mute(
   p_conversation_id uuid,
