@@ -6,9 +6,8 @@ import { lagosPromptClock, DAILY_PROMPTS_ENABLED } from '@/lib/daily-prompts/dai
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
-  const { date, hour } = lagosPromptClock();
+  const { date } = lagosPromptClock();
   const empty = { date, activityType: null, prompt: null, challenge: null };
-  if (hour < 7) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
   const { data: slot, error } = await supabaseAdmin.from('daily_engagement_schedule')
     .select('activity_type,prompt_id,challenge_id')
     .eq('engagement_date',date).eq('status','scheduled').maybeSingle();
