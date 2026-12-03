@@ -45,7 +45,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid Nearby filter';
   END IF;
 
-  SELECT u.home_state, u.home_lga, u.home_ward
+  SELECT NULLIF(btrim(u.home_state), ''), NULLIF(btrim(u.home_lga), ''), NULLIF(btrim(u.home_ward), '')
     INTO v_home_state, v_home_lga, v_home_ward
   FROM public.users u
   WHERE u.id = v_user_id
@@ -183,7 +183,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid people search filter';
   END IF;
 
-  SELECT u.home_state, u.home_lga, u.home_ward
+  SELECT NULLIF(btrim(u.home_state), ''), NULLIF(btrim(u.home_lga), ''), NULLIF(btrim(u.home_ward), '')
     INTO v_home_state, v_home_lga, v_home_ward
   FROM public.users u
   WHERE u.id = v_user_id;
