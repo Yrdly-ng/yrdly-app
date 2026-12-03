@@ -37,7 +37,7 @@ export async function GET(request: Request) {
           (challenge.scope === 'ward' && challenge.lga === home.home_lga && challenge.ward === home.home_ward));
       if (!inScope) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
     }
-    const [{count},{data:reward},{data:ownSubmission}] = await Promise.all([
+    const [{count},{data:reward},{data:ownSubmission,error:ownSubmissionError}] = await Promise.all([
       supabaseAdmin.from('posts').select('id',{count:'exact',head:true})
         .eq('daily_challenge_id',challenge.id).eq('moderation_status','approved').eq('visibility','public'),
       supabaseAdmin.from('daily_challenge_rewards').select('reward_type,network,data_size_mb,value_kobo,winner_count,terms')
@@ -45,6 +45,7 @@ export async function GET(request: Request) {
       user ? supabaseAdmin.from('posts').select('id').eq('daily_challenge_id',challenge.id).eq('user_id',user.id).maybeSingle()
         : Promise.resolve({data:null}),
     ]);
+    if (ownSubmissionError) return NextResponse.json({error:'Daily engagement is temporarily unavailable'},{status:503});
     return NextResponse.json({date,activityType:'challenge',prompt:null,challenge:{
       ...challenge,participant_count:count??0,reward:reward??null,
       has_joined:!!ownSubmission,own_submission_id:ownSubmission?.id??null,
