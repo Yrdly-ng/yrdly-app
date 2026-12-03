@@ -27,7 +27,7 @@
 
 - Added `group_update` and `group_mention` notification types. Existing `group_invite` remains in use.
 - All three group notification types follow the user's global Messages notification preference.
-- Per-conversation mute suppresses group message and mention notifications for that conversation. Group membership/admin updates and invitations remain separate notifications, and muting one group does not suppress unrelated notification categories.
+- Per-conversation mute suppresses all notifications associated with that group, including messages, mentions, membership/admin updates and invitations. Muting one group does not affect other groups or unrelated notification categories.
 - Web and mobile notification routing opens the relevant group conversation for group invites, updates and mentions. Removed-member notices return to the Messages list instead.
 - Added a dedicated **Messages** filter to both notification screens.
 - Push payload allow-lists now retain the group identifiers and event metadata needed for routing. Group mention pushes use a short expiry and a privacy-safe body.
