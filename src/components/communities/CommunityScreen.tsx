@@ -27,9 +27,11 @@ type ConnectionTab = "friends" | "requests" | "sent";
 function UserActionButton({
   userId,
   onFriendAction,
+  allowRemove = false,
 }: {
   userId: string;
   onFriendAction?: () => void;
+  allowRemove?: boolean;
 }) {
   const friendship = useFriendshipGlobal(userId);
   const handle = async (action: () => Promise<void>) => {
@@ -43,7 +45,9 @@ function UserActionButton({
     case "request_sent":
       return <span className="rounded-full px-4 py-2 text-xs border border-[var(--yrdly-glass-border)] text-muted-foreground">Pending</span>;
     case "friends":
-      return <button onClick={() => void handle(friendship.removeFriend)} disabled={friendship.isLoading} className="rounded-full px-4 py-2 text-xs border border-[var(--yrdly-glass-border)] text-foreground hover:border-red-500/40 hover:text-red-500 disabled:opacity-50">{friendship.isLoading ? "…" : "✓ Connected"}</button>;
+      return allowRemove
+        ? <button onClick={() => { if (window.confirm("Remove this connection?")) void handle(friendship.removeFriend); }} disabled={friendship.isLoading} className="rounded-full px-3 py-2 text-xs border border-[var(--yrdly-glass-border)] text-muted-foreground hover:text-red-500 disabled:opacity-50">{friendship.isLoading ? "…" : "Remove"}</button>
+        : <span className="rounded-full px-4 py-2 text-xs border border-[var(--yrdly-glass-border)] text-muted-foreground">✓ Connected</span>;
     case "request_received":
       return <button onClick={() => void handle(friendship.acceptRequest)} disabled={friendship.isLoading} className="rounded-full px-4 py-2 text-xs font-semibold text-black disabled:opacity-50" style={{ background: GREEN }}>{friendship.isLoading ? "…" : "Accept"}</button>;
     default:
@@ -476,7 +480,7 @@ export function CommunityScreen({
                       <Avatar className="h-12 w-12 cursor-pointer" onClick={() => router.push(`/profile/${friend.user.id}`)}><AvatarImage src={friend.user.avatar_url} /><AvatarFallback>{friend.user.name?.charAt(0).toUpperCase()}</AvatarFallback></Avatar>
                       <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold cursor-pointer" onClick={() => router.push(`/profile/${friend.user.id}`)}>{friend.user.name}</p><p className="truncate text-xs text-muted-foreground">@{friend.user.username || "user"}</p></div>
                       <button onClick={() => void handleMessageFriend(friend.user.id)} aria-label={`Message ${friend.user.name}`} className="rounded-full p-2 bg-primary/10 text-primary"><MessageSquare className="h-4 w-4" /></button>
-                      <UserActionButton userId={friend.user.id} onFriendAction={refresh} />
+                      <UserActionButton userId={friend.user.id} onFriendAction={refresh} allowRemove />
                     </GlassCard>
                   ))}
                 </div>
