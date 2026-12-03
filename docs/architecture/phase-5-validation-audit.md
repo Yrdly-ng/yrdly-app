@@ -8,8 +8,8 @@
 
 Before any release PR is opened, the feature branches must be reconciled with the latest `main`:
 
-- Web: 219 commits ahead and 4 behind `main`.
-- Mobile: 99 commits ahead and 1 behind `main`.
+- Web: 233 commits ahead and 4 behind `main`.
+- Mobile: 108 commits ahead and 1 behind `main`.
 
 The work remains unmerged. The branch history should be reviewed and synchronized before release review; this report does not authorize a merge.
 
@@ -82,13 +82,13 @@ Feature-branch records attributable to this architecture work included:
 
 These previews were triggered automatically by Git-connected feature-branch commits. They were not intentionally requested. This was caused by the assistant's repeated branch updates, and the deployment restriction should have been enforced earlier.
 
-The latest inspected Phase 3/4 preview ran 275 pre-build tests: 274 passed and one failed. The failure was `notification-worker.test.cjs`: the generated service-worker router did not yet contain the three new group notification types. The generated artifact has since been updated to match the TypeScript source. The test suite has not yet been rerun after that correction.
+The latest inspected Phase 3/4 preview ran 275 pre-build tests: 274 passed and one failed. The failure was `notification-worker.test.cjs`: the TypeScript resolver routed `group_invite` to `/messages/<conversationId>`, but the generated service-worker bundle fell back to `/notifications`. The source resolver, generated `public/notification-routing.js` bundle and mobile conversation-target preflight have since been aligned for `group_invite`, `group_update` and `group_mention`. The Node suite has not been rerun after this correction.
 
 On 3 December 2026, automatic preview deployments were disabled on all three YRDLY Vercel projects: `yrdly-app`, `yrdly`, and `yrdly-app-qa`. This followed confirmation that Git-connected feature-branch commits from this work were triggering previews automatically. The assistant is responsible for the repeated branch updates that caused this avoidable deployment usage. After the setting change, the deployment history showed no new records from subsequent feature-branch commits. Existing production deployment records remained READY and the custom production domains remained configured. No production deployment was created as part of this architecture work. No preview or deployment will be initiated without the user's explicit approval.
 
 ## Latest source audit and cross-platform follow-up
 
-After the group-event notification correlation hardening, a fresh source audit passed **31 of 31** targeted checks across the SQL migrations, RLS guards, server-side message edit/deletion RPCs, group-event and group-message notification endpoints, web/mobile group screens, invite acceptance, notification routing and focused architecture-test coverage.
+After the group-event notification correlation hardening, a fresh source audit passed **33 of 33** targeted checks across the SQL migrations, RLS guards, server-side message edit/deletion RPCs, group-event and group-message notification endpoints, web/mobile group screens, invite acceptance, notification routing and focused architecture-test coverage.
 
 This is not a substitute for executing the Node, TypeScript or client runtime suites. Those remain outstanding.
 
