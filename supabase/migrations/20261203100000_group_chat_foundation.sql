@@ -1378,9 +1378,8 @@ CREATE POLICY "Participants can update messages"
   USING (public.is_messages_participant(conversation_id))
   WITH CHECK (public.is_messages_participant(conversation_id));
 
--- Keep direct client updates limited to message content and per-user receipts.
--- Identity, membership, system-event and global-deletion fields are writable only
--- by trusted database functions (e.g. acknowledge_messages and delete RPCs).
+-- Direct client updates are limited to per-user receipts. Message content edits,
+-- identity fields, system events and global deletion are handled by trusted RPCs.
 REVOKE UPDATE ON public.messages FROM authenticated;
 REVOKE UPDATE (
   id, conversation_id, sender_id, text, image_url, timestamp, is_read, read_by,
@@ -1426,12 +1425,22 @@ BEGIN
   ) AND NOT public.is_group_chat_member(v_message.conversation_id) THEN
     RAISE EXCEPTION 'You are no longer a member of this group' USING ERRCODE = '42501';
   END IF;
-  v_created_at := COALESCE(v_message.created_at, v_message.timestamp);
-  IF v_created_at IS NULL OR now() - v_created_at > interval '15 minutes' THEN
+  IF COALESCE(v_message.created_at, v_message.timestamp) IS NULL THEN
+    RAISE EXCEPTION 'Message timestamp is unavailable; edit cannot be authorized';
+  END IF;
+  v_created_at := LEAST(
+    COALESCE(v_message.created_at, v_message.timestamp),
+    COALESCE(v_message.timestamp, v_message.created_at),
+    now()
+  );
+  IF v_created_at < now() - interval '15 minutes' THEN
     RAISE EXCEPTION 'Messages can only be edited within 15 minutes of sending';
   END IF;
 
   UPDATE public.messages SET text = btrim(p_text) WHERE id = p_message_id;
+  UPDATE public.conversations
+  SET last_message_text = btrim(p_text), updated_at = now()
+  WHERE id = v_message.conversation_id AND last_message_id = p_message_id;
   RETURN true;
 END;
 $;
