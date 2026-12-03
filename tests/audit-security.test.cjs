@@ -602,9 +602,12 @@ test('Payluk mapping held by another Yrdly user is rejected', async () => {
 
 test('escrow transition refuses another seller', async () => {
   const { POST } = load('src/app/api/transactions/[id]/status/route.ts', {
-    '@/lib/server-notification-service':{ NotificationService:{} },
-    '@/lib/supabase-server': { getAuthenticatedUser: async () => ({ data: { user: { id: 'outsider' } } }) },
-    '@/lib/supabase-admin': { supabaseAdmin: { from: () => chain({ data: { buyer_id: 'buyer', seller_id: 'seller', status: 'paid' } }) } },
+    '@/lib/notifications/server-notification-service': { NotificationService: {} },
+    '@/lib/supabase/supabase-server': { getAuthenticatedUser: async () => ({ data: { user: { id: 'outsider' } } }) },
+    '@/lib/supabase/supabase-admin': { supabaseAdmin: { from: () => chain({ data: { buyer_id: 'buyer', seller_id: 'seller', status: 'paid' } }) } },
+    '@/lib/payments/payluk-service': { PaylukService: {} },
+    '@/lib/payments/escrow-payment': { applyEscrowPayment: async () => true },
+    '@/lib/payments/payment-state': { paylukAmountsMatch: () => true },
   });
   const result = await POST(new Request('http://localhost', { method: 'POST', body: JSON.stringify({ action: 'shipped' }) }), { params: Promise.resolve({ id: 'tx' }) });
   assert.equal(result.status, 403);

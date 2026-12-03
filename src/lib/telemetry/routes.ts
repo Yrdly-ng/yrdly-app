@@ -1,5 +1,6 @@
 // Only registered page templates leave the browser. IDs, usernames and query strings do not.
 export const pageRoutes = [
+  "/admin",
   "/events/team",
   "/events/[id]/team",
   "/profile/payouts/[payoutId]",
@@ -71,7 +72,6 @@ export const pageRoutes = [
   "/forgot-password",
   "/friend-requests",
   "/home",
-  "/group-invite/[token]",
   "/login",
   "/maintenance",
   "/map",
@@ -119,6 +119,8 @@ export const pageRoutes = [
   "/profile/[userId]",
   "/tickets/[id]",
   "/transactions/[transactionId]",
+  "/?$",
+  "/group-invite/[token]",
 ] as const;
 
 const matchers = pageRoutes.map((template) => ({
