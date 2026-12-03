@@ -1,29 +1,5 @@
 BEGIN;
 
--- The push endpoint now writes group_message records. Keep the database type
--- allow-list aligned so notification inserts are not rejected by the constraint.
-ALTER TABLE public.notifications
-  DROP CONSTRAINT IF EXISTS notifications_type_check;
-ALTER TABLE public.notifications
-  ADD CONSTRAINT notifications_type_check CHECK (
-    (
-      type = ANY (ARRAY[
-        'friend_request'::text, 'friend_request_accepted'::text, 'friend_request_declined'::text,
-        'message'::text, 'group_message'::text, 'message_reaction'::text,
-        'post_like'::text, 'post_comment'::text, 'post_share'::text,
-        'event_invite'::text, 'event_reminder'::text, 'event_cancelled'::text, 'event_updated'::text,
-        'marketplace_item_sold'::text, 'marketplace_item_interest'::text,
-        'marketplace_message'::text, 'community_update'::text, 'system_announcement'::text,
-        'welcome'::text, 'profile_view'::text, 'mention'::text, 'payment_successful'::text,
-        'item_shipped'::text, 'delivery_confirmed'::text, 'funds_released'::text,
-        'dispute_opened'::text, 'dispute_resolved'::text, 'payout_processed'::text, 'payout_failed'::text,
-        'catalog_item_inquiry'::text, 'business_review_received'::text,
-        'catalog_item_out_of_stock'::text, 'new_follower'::text
-      ])
-    )
-    OR type = ANY ('{event_team_invite,ticket_purchase,booking_requested,booking_confirmed,booking_cancelled,booking_no_show,quote_estimated,quote_converted,appeal_decided,ticket_confirmed,daily_challenge_reward,group_invite,group_update,group_mention}'::text[])
-  );
-
 -- Group photos are public display assets, but only active group owners/admins
 -- may upload or remove files for their own conversation.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
