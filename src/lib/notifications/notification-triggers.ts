@@ -133,9 +133,9 @@ export class NotificationTriggers {
     }
   }
 
-  static async onGroupEvent(conversationId: string) {
+  static async onGroupEvent(conversationId: string, action: string) {
     try {
-      await NotificationService.createGroupEventNotifications(conversationId);
+      await NotificationService.createGroupEventNotifications(conversationId, action);
     } catch (error) {
       console.error('Error creating group event notifications:', error);
     }
