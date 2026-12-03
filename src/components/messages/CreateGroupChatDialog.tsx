@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useAuth } from "@/hooks/use-supabase-auth";
+import { NotificationTriggers } from "@/lib/notifications/notification-triggers";
 import { supabase } from "@/lib/supabase/supabase";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ type Props = {
 };
 
 export function CreateGroupChatDialog({ open, onOpenChange, friends, onCreated }: Props) {
+  const { user } = useAuth();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -54,6 +57,10 @@ export function CreateGroupChatDialog({ open, onOpenChange, friends, onCreated }
       if (error) throw error;
       const conversationId = typeof data === "string" ? data : data?.id;
       if (!conversationId) throw new Error("The group could not be created.");
+      if (user?.id) {
+        await NotificationTriggers.onGroupMembersAdded(conversationId, selected, user.id);
+        await NotificationTriggers.onGroupEvent(conversationId, user.id);
+      }
       setTitle("");
       setDescription("");
       setSelected([]);
