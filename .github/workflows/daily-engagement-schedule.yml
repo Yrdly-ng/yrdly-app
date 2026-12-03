@@ -1,4 +1,4 @@
-name: Daily Engagement scheduling checks
+name: Daily Engagement and one-time challenge submission checks
 on:
   pull_request:
     branches: [main]
