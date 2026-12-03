@@ -1387,7 +1387,7 @@ REVOKE UPDATE (
   created_at, video_url, media_url, media_type, deleted_by, delivered_by,
   message_type, system_event, deleted_for_everyone_at, deleted_for_everyone_by
 ) ON public.messages FROM authenticated;
-GRANT UPDATE (read_by, deleted_by, is_read)
+GRANT UPDATE (read_by, is_read)
   ON public.messages TO authenticated;
 
 DROP POLICY IF EXISTS "Users can delete their own direct messages" ON public.messages;
