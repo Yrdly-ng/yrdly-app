@@ -152,7 +152,7 @@ export class NotificationTriggers {
       const { data: conversation } = await supabase.from("conversations").select("title").eq("id", conversationId).single();
       const title = conversation?.title || "a group chat";
       await Promise.all(memberIds.map((userId) => NotificationService.createNotification({
-        userId, senderId, type: "message", relatedId: conversationId, relatedType: "conversation",
+        userId, senderId, type: "group_invite", relatedId: conversationId, relatedType: "conversation",
         title: `Added to ${title}`, message: `You were added to ${title}.`,
       })));
     } catch (error) {
