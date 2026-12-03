@@ -11,7 +11,8 @@ test("group membership is the source of truth for group reads and writes", () =>
   assert.match(migration, /INSERT INTO public\.conversation_members \([\s\S]*?FROM public\.conversations c[\s\S]*?WHERE c\.type = 'group'[\s\S]*?ON CONFLICT \(conversation_id, user_id\) DO NOTHING/);
   assert.match(migration, /SET invite_code = NULL, is_invite_link_active = false[\s\S]*?WHERE type = 'group'/);
   assert.match(migration, /CREATE POLICY group_conversations_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(id\)/);
-  assert.match(migration, /CREATE POLICY group_messages_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(conversation_id\)/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.is_group_chat_conversation[\s\S]*?SECURITY DEFINER/);
+  assert.match(migration, /CREATE POLICY group_messages_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?NOT public\.is_group_chat_conversation\(conversation_id\)[\s\S]*?OR public\.is_group_chat_member\(conversation_id\)/);
   assert.match(migration, /CREATE POLICY conversation_members_select_active[\s\S]*?is_group_chat_member\(conversation_id\)/);
   assert.match(migration, /SELECT count\(\*\)::integer INTO v_active_count[\s\S]*?FROM public\.conversation_members[\s\S]*?status = 'active'/);
 });
