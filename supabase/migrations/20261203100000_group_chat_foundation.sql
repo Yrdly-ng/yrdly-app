@@ -117,7 +117,7 @@ $$;
 CREATE POLICY conversation_members_select_active
   ON public.conversation_members
   FOR SELECT TO authenticated
-  USING (public.is_messages_participant(conversation_id));
+  USING (public.is_group_chat_member(conversation_id));
 
 CREATE POLICY group_chat_invites_select_admins
   ON public.group_chat_invites
@@ -128,6 +128,33 @@ CREATE POLICY group_chat_audit_log_select_admins
   ON public.group_chat_audit_log
   FOR SELECT TO authenticated
   USING (public.is_group_chat_admin(conversation_id));
+
+-- Group membership is the source of truth. These restrictive guards prevent a
+-- stale legacy participant_ids array from granting access after a member leaves.
+CREATE POLICY group_conversations_active_member_guard
+  ON public.conversations
+  AS RESTRICTIVE
+  FOR SELECT TO authenticated
+  USING (type IS DISTINCT FROM 'group' OR public.is_group_chat_member(id));
+
+CREATE POLICY group_messages_active_member_guard
+  ON public.messages
+  AS RESTRICTIVE
+  FOR ALL TO authenticated
+  USING (
+    NOT EXISTS (
+      SELECT 1 FROM public.conversations c
+      WHERE c.id = messages.conversation_id AND c.type = 'group'
+    )
+    OR public.is_group_chat_member(conversation_id)
+  )
+  WITH CHECK (
+    NOT EXISTS (
+      SELECT 1 FROM public.conversations c
+      WHERE c.id = messages.conversation_id AND c.type = 'group'
+    )
+    OR public.is_group_chat_member(conversation_id)
+  );
 
 CREATE OR REPLACE FUNCTION private.insert_group_system_message(
   p_conversation_id uuid,
