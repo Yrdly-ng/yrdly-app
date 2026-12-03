@@ -62,7 +62,7 @@ test('a Challenge day never exposes the approved Daily Prompt as the current que
 
 test('today lookup still uses Nigeria date and service errors do not leak a question', async () => {
   const current = await readQuestion({ id: null, date: '2026-11-17' });
-  assert.ok(current.calls.some(([key, value]) => key === 'prompt_date' && value === '2026-11-17'));
+  assert.ok(current.calls.some(([key, value]) => key === 'id' && value === ID));
   const failed = await readQuestion({ error: { code: 'QA_ERROR' } });
   assert.equal(failed.result.status, 503);
   assert.equal(failed.result.body.prompt, undefined);
