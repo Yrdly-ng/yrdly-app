@@ -222,7 +222,7 @@ export function CommunityDirectory({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Your people, your place
+            {communityType === "interest" ? "Clubs & shared interests" : "Your people, your place"}
           </p>
           <Heading className="font-yrdly-display text-3xl font-bold tracking-tight sm:text-4xl">
             {directoryTitle}
@@ -240,7 +240,7 @@ export function CommunityDirectory({
           </button>
         ) : (
           <a className={communityButton} href="/verify-phone">
-            Verify to create
+            {communityType === "interest" ? "Verify to create a club" : "Verify to create"}
           </a>
         )}
       </header>
@@ -266,7 +266,7 @@ export function CommunityDirectory({
           className="space-y-3 rounded-xl border border-primary/30 p-4"
         >
           <h2 className="font-semibold">
-            Invitation: {invite.community?.name || "Community"}
+            Invitation: {invite.community?.name || (communityType === "interest" ? "Club" : "Community")}
           </h2>
           <p className="text-sm text-muted-foreground">
             {invite.community?.description} · Expires{" "}
@@ -345,7 +345,7 @@ export function CommunityDirectory({
           />
           <input
             className={communityField + " pl-12"}
-            aria-label="Search communities"
+            aria-label={communityType === "interest" ? "Search clubs" : "Search communities"}
             placeholder={
               tab === "mine" ? `Search your ${communityType === "interest" ? "clubs" : "communities"}` : `Find ${communityType === "interest" ? "a club" : "a community"}`
             }
@@ -397,7 +397,7 @@ export function CommunityDirectory({
           <button
             className={communityButton}
             onClick={() => void load()}
-            aria-label="Refresh communities"
+            aria-label={communityType === "interest" ? "Refresh clubs" : "Refresh communities"}
           >
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             <span className="hidden sm:inline">Refresh</span>
@@ -419,7 +419,7 @@ export function CommunityDirectory({
         )}
       </div>
       {loading ? (
-        <p role="status">Loading communities…</p>
+        <p role="status">Loading {communityType === "interest" ? "clubs" : "communities"}…</p>
       ) : !list.length ? (
         <div className="space-y-4 rounded-3xl border border-dashed border-border px-6 py-12 text-center">
           <p className="text-muted-foreground">
@@ -452,7 +452,7 @@ export function CommunityDirectory({
                   onError={(event) => {
                     event.currentTarget.style.display = "none";
                   }}
-                  alt=""
+                  alt={communityType === "interest" ? "Club banner" : "Community banner"}
                   loading="lazy"
                   className="h-32 w-full object-cover"
                 />
