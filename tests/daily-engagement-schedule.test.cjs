@@ -59,7 +59,7 @@ test('challenge participation is one immutable submission per user per challenge
  assert.match(migration,/guard_daily_challenge_submission_delete/);
  assert.match(migration,/A submitted challenge entry cannot be deleted/);
  assert.match(api,/daily_challenge_participations/);
- assert.match(api,/own_submission: participation/);
+ assert.match(api,/own_submission: participation \?/);
  assert.match(postApi,/daily_challenge_participations/);
  assert.match(postApi,/already_submitted:true/);
  assert.match(postApi,/eq\('daily_challenge_id',challenge\.id\)\.eq\('user_id',user\.id\)/);
