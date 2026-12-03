@@ -85,3 +85,36 @@ test("web message surfaces expose group creation and management", () => {
   assert.match(chat, /GroupChatDetailsDialog/);
   assert.match(chat, /delete_message_for_everyone/);
 });
+
+test("group event notifications are authorized by the persisted audit record", () => {
+  const migration = read("supabase/migrations/20261203130000_group_notifications.sql");
+  const route = read("src/app/api/notifications/group-event/route.ts");
+  assert.match(migration, /actor_id = auth\.uid\(\)/);
+  assert.match(route, /audit\.actor_id !== user\.id/);
+  assert.match(route, /MAX_EVENT_AGE_MS/);
+  assert.match(route, /contains\("data", \{ auditId: audit\.id \}\)/);
+  assert.match(route, /member_role_changed/);
+  assert.match(route, /ownership_transferred/);
+  assert.match(route, /member_removed/);
+});
+
+test("group message mentions notify only active, unmuted group members", () => {
+  const route = read("src/app/api/notifications/group-message/route.ts");
+  assert.match(route, /matchAll\(\/\(\?:\^\|\[\^a-zA-Z0-9_\.\-\]\)@/);
+  assert.match(route, /\.eq\('status', 'active'\)/);
+  assert.match(route, /muted_until/);
+  assert.match(route, /type: 'group_mention'/);
+  assert.match(route, /\.eq\('type', 'group_mention'\)/);
+});
+
+test("group notification types route to the correct conversation on web", () => {
+  const routing = read("src/lib/notifications/notification-routing.ts");
+  const service = read("src/lib/notifications/notification-service.ts");
+  const push = read("supabase/functions/send-push-notification/index.ts");
+  assert.match(service, /'group_update'/);
+  assert.match(service, /'group_mention'/);
+  assert.match(routing, /case "group_update"/);
+  assert.match(routing, /case "group_mention"/);
+  assert.match(push, /group_update: "messages"/);
+  assert.match(push, /group_mention: "messages"/);
+});
