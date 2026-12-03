@@ -219,7 +219,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
   const FILTERS: { key: FilterTab; label: string }[] = [
     { key: "all", label: "All" },
     { key: "friends", label: "Friends" },
-    { key: "groups", label: "Groups" },
+    { key: "groups", label: "Group chats" },
     { key: "marketplace", label: "Marketplace" },
     { key: "events", label: "Events" },
     { key: "business", label: "Business" },
@@ -610,6 +610,15 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                   <Search className="w-4 h-4" />
                 </button>
 
+                <button
+                  type="button"
+                  aria-label="Create group chat"
+                  title="Create group chat"
+                  onClick={() => setIsNewGroupOpen(true)}
+                  className="h-11 w-11 shrink-0 rounded-full bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center text-foreground hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <UsersRound className="h-4 w-4" />
+                </button>
                 <Dialog
                   open={isNewMessageOpen}
                   onOpenChange={setIsNewMessageOpen}
@@ -784,6 +793,15 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           </div>
         )}
       </div>
+      <CreateGroupChatDialog
+        open={isNewGroupOpen}
+        onOpenChange={setIsNewGroupOpen}
+        friends={friends}
+        onCreated={(conversationId) => {
+          void fetchConversations();
+          handleSelectConv(conversationId);
+        }}
+      />
     </div>
   );
 }
