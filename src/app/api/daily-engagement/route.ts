@@ -42,13 +42,13 @@ export async function GET(request: Request) {
         .eq('daily_challenge_id',challenge.id).eq('moderation_status','approved').eq('visibility','public'),
       supabaseAdmin.from('daily_challenge_rewards').select('reward_type,network,data_size_mb,value_kobo,winner_count,terms')
         .eq('challenge_id',challenge.id).in('status',['approved','locked','fulfilled']).maybeSingle(),
-      user ? supabaseAdmin.from('posts').select('id').eq('daily_challenge_id',challenge.id).eq('user_id',user.id).maybeSingle()
+      user ? supabaseAdmin.from('daily_challenge_participations').select('post_id').eq('challenge_id',challenge.id).eq('user_id',user.id).maybeSingle()
         : Promise.resolve({data:null}),
     ]);
     if (ownSubmissionError) return NextResponse.json({error:'Daily engagement is temporarily unavailable'},{status:503});
     return NextResponse.json({date,activityType:'challenge',prompt:null,challenge:{
       ...challenge,participant_count:count??0,reward:reward??null,
-      has_joined:!!ownSubmission,own_submission_id:ownSubmission?.id??null,
+      has_joined:!!ownSubmission,own_submission_id:ownSubmission?.post_id??null,
     }},{headers:{'Cache-Control':'no-store'}});
   }
   return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
