@@ -20,6 +20,9 @@ import {
   Trash2,
   Plus,
   Package,
+  ShoppingCart,
+  Minus,
+  X,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -61,6 +64,8 @@ import {
   shouldShowBusinessCatalog,
 } from "@/lib/businesses/presentation";
 import { GetDirectionsLink } from "@/components/location/GetDirectionsLink";
+import { useBusinessCart } from "@/hooks/use-business-cart";
+import { BusinessOrdersPanel } from "@/components/businesses/BusinessOrdersPanel";
 
 interface BusinessDetailScreenProps {
   business: Business;
@@ -105,6 +110,7 @@ export function BusinessDetailScreen({
   const [hasReviewed, setHasReviewed] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
+  const businessCart = useBusinessCart(business.id);
   const isOwner = user?.id === business.owner_id;
   const reviewCount = reviews.length;
   const averageRating =
@@ -386,6 +392,77 @@ export function BusinessDetailScreen({
       });
     } finally {
       setIsDeletingBusiness(false);
+    }
+  };
+
+  const handleAddToCart = async (item: CatalogItem) => {
+    if (!user) {
+      toast({ title: "Sign in required", description: "Log in to add products to your cart." });
+      return;
+    }
+    try {
+      await businessCart.add(item.id);
+      toast({ title: "Added to cart", description: item.title });
+    } catch (error: any) {
+      toast({ title: "Could not add item", description: error?.message || "Please try again.", variant: "destructive" });
+    }
+  };
+
+  const handleBusinessCartCheckout = async () => {
+    if (!user) {
+      toast({ title: "Sign in required", description: "Log in to check out." });
+      return;
+    }
+    if (!businessCart.cartId || !businessCart.count || businessCart.checkingOut) return;
+    businessCart.setCheckingOut(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Please sign in again.");
+      const response = await fetch("/api/business-cart/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ cartId: businessCart.cartId, deliveryDetails: { option: "face_to_face" } }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not start checkout.");
+      if (result.alreadyPaid) {
+        toast({ title: "Order already paid", description: "Opening your order details." });
+        router.push(`/transactions/${result.transactionId}`);
+        return;
+      }
+      const publicKey = process.env.NEXT_PUBLIC_PAYLUK_PUBLIC_KEY;
+      if (!publicKey || !result.paylukPaymentToken || !result.buyerPaylukId) throw new Error("Secure payment is not configured.");
+      const { initEscrowCheckout, pay } = await import("payluk-escrow-inline-checkout");
+      initEscrowCheckout({ publicKey });
+      await pay({
+        paymentToken: result.paylukPaymentToken,
+        reference: `yrdly-${result.transactionId}-${crypto.randomUUID()}`,
+        redirectUrl: `${window.location.origin}/transactions/${result.transactionId}`,
+        brand: "Yrdly",
+        customerId: result.buyerPaylukId,
+        callback: async (callbackResult: any) => {
+          const status = String(callbackResult?.status || callbackResult?.state || "").toLowerCase();
+          if (!["success", "paid", "completed", "ongoing", "opened"].includes(status)) return;
+          const verification = await fetch("/api/payment/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+            body: JSON.stringify({ txRef: result.transactionId }),
+          });
+          const verified = await verification.json();
+          if (verification.ok && verified.success) {
+            toast({ title: "Payment confirmed", description: "Your business order has been placed." });
+            router.push(`/transactions/${result.transactionId}`);
+          } else {
+            toast({ title: "Payment awaiting confirmation", description: "Your order is saved. Check its status before paying again.", variant: "destructive" });
+          }
+        },
+        onClose: () => {},
+      } as any);
+    } catch (error: any) {
+      toast({ title: "Checkout could not start", description: error?.message || "Please try again.", variant: "destructive" });
+      await businessCart.reload();
+    } finally {
+      businessCart.setCheckingOut(false);
     }
   };
 
@@ -774,6 +851,19 @@ export function BusinessDetailScreen({
                           )}
                         </div>
 
+                        {!isOwner && isCatalogItemAvailable(item) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2 w-full"
+                            disabled={businessCart.busyItemId === item.id}
+                            onClick={() => void handleAddToCart(item)}
+                          >
+                            <ShoppingCart className="mr-2 h-4 w-4" />
+                            {businessCart.busyItemId === item.id ? "Adding..." : "Add to Cart"}
+                          </Button>
+                        )}
+
                         {/* Stock Toggle for Owner */}
                         {isOwner && (
                           <div className="flex items-center justify-between pt-2 border-t">
@@ -818,6 +908,35 @@ export function BusinessDetailScreen({
                   )}
                 </div>
               )}
+
+              {!isOwner && businessCart.count > 0 && (
+                <div className="sticky bottom-4 z-20 mt-5 rounded-2xl border border-primary/30 bg-card/95 p-4 shadow-xl backdrop-blur">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> {businessCart.count} item{businessCart.count === 1 ? "" : "s"} in your cart</p>
+                      <p className="text-sm text-muted-foreground">₦{businessCart.subtotal.toLocaleString()} · this business only</p>
+                      <p className="text-xs text-muted-foreground">In-person handover; delivery is arranged separately.</p>
+                    </div>
+                    <Button onClick={() => void handleBusinessCartCheckout()} disabled={businessCart.checkingOut || !businessCart.cartId}>
+                      {businessCart.checkingOut ? "Starting..." : "Checkout"}
+                    </Button>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {businessCart.items.map((entry) => (
+                      <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
+                        <span className="min-w-0 truncate">{entry.catalog_items?.title} × {entry.quantity}</span>
+                        <div className="flex items-center gap-1">
+                          <button aria-label="Decrease quantity" className="rounded border p-1" onClick={() => void (entry.quantity <= 1 ? businessCart.remove(entry.catalog_item_id) : businessCart.changeQuantity(entry.catalog_item_id, entry.quantity - 1)).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><Minus className="h-3 w-3" /></button>
+                          <button aria-label="Increase quantity" className="rounded border p-1" onClick={() => void businessCart.changeQuantity(entry.catalog_item_id, entry.quantity + 1).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><Plus className="h-3 w-3" /></button>
+                          <button aria-label="Remove item" className="rounded border p-1" onClick={() => void businessCart.remove(entry.catalog_item_id).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><X className="h-3 w-3" /></button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {isOwner && <BusinessOrdersPanel businessId={business.id} />}
 
               {/* Delete Confirmation Dialog */}
               <AlertDialog

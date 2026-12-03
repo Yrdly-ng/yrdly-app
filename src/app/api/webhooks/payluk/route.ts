@@ -254,19 +254,32 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
 
   // Only confirmed marketplace purchases produce marketplace orders. Ticket
   // and service escrow events have their own verified fulfillment handlers.
-  if (!['post', 'catalog_item'].includes(tx.item_type)) return;
+  if (!['post', 'catalog_item', 'business_order'].includes(tx.item_type)) return;
   if (!tx.buyer_id || !tx.seller_id || !tx.item_id) {
     console.error('[PaylukWebhook] Confirmed marketplace transaction is missing ownership or item');
     return;
   }
   try {
-    const [{ data: buyer }, { data: item }] = await Promise.all([
-      supabaseAdmin.from('users').select('name').eq('id', tx.buyer_id).maybeSingle(),
-      supabaseAdmin.from(tx.item_type === 'catalog_item' ? 'catalog_items' : 'posts')
-        .select('title').eq('id', tx.item_id).maybeSingle(),
-    ]);
+    const { data: buyer } = await supabaseAdmin.from('users').select('name').eq('id', tx.buyer_id).maybeSingle();
+    let itemTitle = 'your item';
+    let orderItemCount = 0;
+    if (tx.item_type === 'business_order') {
+      const [{ data: order }, { data: lines }] = await Promise.all([
+        (supabaseAdmin as any).from('business_orders').select('business_id').eq('id', tx.item_id).maybeSingle(),
+        (supabaseAdmin as any).from('business_order_items').select('id').eq('order_id', tx.item_id),
+      ]);
+      const { data: business } = order
+        ? await supabaseAdmin.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
+        : { data: null };
+      orderItemCount = lines?.length || 0;
+      itemTitle = `${orderItemCount} products from ${business?.name || 'this business'}`;
+    } else {
+      const { data: item } = await supabaseAdmin.from(tx.item_type === 'catalog_item' ? 'catalog_items' : 'posts')
+        .select('title').eq('id', tx.item_id).maybeSingle();
+      itemTitle = item?.title || 'your item';
+    }
     const buyerName = (buyer?.name || 'A buyer').trim().slice(0, 80);
-    const itemTitle = (item?.title || 'your item').trim().slice(0, 100);
+    itemTitle = itemTitle.trim().slice(0, 100);
 
     // State change already passed Payluk verification + applyEscrowPayment.
     // A duplicate webhook is stopped by the "applied" guard above.
@@ -279,7 +292,7 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
         message: `${buyerName} bought ${itemTitle}. Arrange handover with the buyer.`,
         relatedId: tx.item_id,
         relatedType: 'marketplace_item',
-        data: { buyerName, itemTitle, itemId: tx.item_id, transactionId: tx.id },
+        data: { buyerName, itemTitle, itemId: tx.item_id, transactionId: tx.id, ...(tx.item_type === 'business_order' ? { businessOrderId: tx.item_id, itemCount: orderItemCount } : {}) },
       }),
       NotificationService.createNotification({
         userId: tx.buyer_id,
@@ -288,7 +301,7 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
         message: `Your payment for ${itemTitle} was confirmed. Arrange handover with the seller.`,
         relatedId: tx.id,
         relatedType: 'escrow_transaction',
-        data: { itemTitle, itemId: tx.item_id, transactionId: tx.id },
+        data: { itemTitle, itemId: tx.item_id, transactionId: tx.id, ...(tx.item_type === 'business_order' ? { businessOrderId: tx.item_id, itemCount: orderItemCount } : {}) },
       }),
     ];
     const outcomes = await Promise.allSettled(notifications);
@@ -313,7 +326,7 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
  * Never imply that the seller withdrew money to their bank account.
  */
 async function notifyReleasedFunds(tx: { id: string; seller_id: string | null; item_type?: string }) {
-  if (!tx.seller_id || !['post','catalog_item'].includes(tx.item_type || '')) return;
+  if (!tx.seller_id || !['post','catalog_item','business_order'].includes(tx.item_type || '')) return;
   try {
     await NotificationService.createNotification({
       userId: tx.seller_id,

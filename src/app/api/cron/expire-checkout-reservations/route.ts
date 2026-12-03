@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     const { data: localExpired, error: cleanupError } = await supabaseAdmin.rpc('expire_stale_checkout_reservations', { p_ttl_minutes: 10 });
     if (cleanupError) throw cleanupError;
     const { data, error } = await supabaseAdmin.from('escrow_transactions')
-      .select(RESERVATION_SELECT).in('item_type', ['post', 'catalog_item'])
+      .select(RESERVATION_SELECT).in('item_type', ['post', 'catalog_item', 'business_order'])
       .in('status', ['pending', 'creating_escrow', 'reconciling'])
       .not('payluk_tx_ref', 'is', null).not('payluk_escrow_id', 'is', null)
       .lte('created_at', new Date(Date.now() - CHECKOUT_RESERVATION_TTL_MS).toISOString())
