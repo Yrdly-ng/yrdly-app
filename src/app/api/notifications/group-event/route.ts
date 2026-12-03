@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
   switch (audit.action) {
     case "group_created":
     case "members_added":
-      recipientIds = activeIds.filter((id) => id !== user.id && !addedIds.includes(id));
+      recipientIds = activeIds.filter((id) => id !== user.id);
       break;
     case "member_removed":
       recipientIds = [...activeIds.filter((id) => id !== user.id), ...(audit.target_user_id ? [audit.target_user_id] : [])];
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
   const { data: existing, error: existingError } = await supabaseAdmin
     .from("notifications")
     .select("user_id")
-    .eq("type", "group_update")
+    .in("type", ["group_update", "group_invite"])
     .eq("related_id", conversation.id)
     .contains("data", { auditId: audit.id })
     .in("user_id", eligibleRecipients.map((recipient) => recipient.id));
@@ -139,9 +139,11 @@ export async function POST(request: NextRequest) {
   const role = typeof metadata.role === "string" ? metadata.role : "member";
 
   const results = await Promise.allSettled(pending.map((recipient) => {
+    const isNewMember = ["group_created", "members_added"].includes(audit.action) && addedIds.includes(recipient.id);
+    const notificationType = isNewMember ? "group_invite" : "group_update";
     let message = "";
-    if (audit.action === "members_added") message = "New members were added to " + groupName + ".";
-    if (audit.action === "group_created") message = "You were added to " + groupName + ".";
+    if (isNewMember) message = "You were added to " + groupName + ".";
+    if (audit.action === "members_added" && !isNewMember) message = "New members were added to " + groupName + ".";
     if (audit.action === "member_removed") {
       message = recipient.id === audit.target_user_id
         ? "You were removed from " + groupName + " by " + actorName + "."
@@ -163,11 +165,11 @@ export async function POST(request: NextRequest) {
 
     return NotificationService.createNotification({
       userId: recipient.id,
-      type: "group_update",
+      type: notificationType,
       senderId: audit.actor_id,
       relatedId: conversation.id,
       relatedType: "conversation",
-      title: "Group update",
+      title: isNewMember ? "Added to " + groupName : "Group update",
       message,
       data: {
         conversationId: conversation.id,
