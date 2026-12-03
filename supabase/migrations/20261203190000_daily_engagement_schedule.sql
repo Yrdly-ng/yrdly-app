@@ -39,7 +39,7 @@ INSERT INTO public.daily_engagement_schedule
   (engagement_date,activity_type,challenge_id,status)
 SELECT (starts_at AT TIME ZONE 'Africa/Lagos')::date,'challenge',id,'scheduled'
 FROM public.daily_challenges
-WHERE status IN ('scheduled','active')
+WHERE status IN ('scheduled','active') AND scope='national'
 ON CONFLICT (engagement_date) DO NOTHING;
 
 -- Once a Lagos calendar day has begun, its selected activity is immutable.
