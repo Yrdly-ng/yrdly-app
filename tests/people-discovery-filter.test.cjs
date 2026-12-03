@@ -28,6 +28,8 @@ test("My Area is enforced by both server RPCs using home ward, LGA and state", (
   assert.equal((migration.match(/v_home_lga IS NOT NULL/g) || []).length, 2);
   assert.equal((migration.match(/v_home_state IS NOT NULL/g) || []).length, 2);
   assert.match(migration, /public\.user_blocks/);
+  assert.match(migration, /candidate_follow/);
+  assert.match(migration, /candidate_back/);
   assert.match(migration, /u\.discoverable IS TRUE/);
   assert.match(migration, /u\.nearby_enabled IS TRUE/);
 });
