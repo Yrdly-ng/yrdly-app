@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { NotificationTriggers } from "@/lib/notifications/notification-triggers";
 import { supabase } from "@/lib/supabase/supabase";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
+
 import {
   Dialog,
   DialogContent,
@@ -36,6 +36,7 @@ type Props = {
 
 export function CreateGroupChatDialog({ open, onOpenChange, friends, onCreated }: Props) {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -66,7 +67,7 @@ export function CreateGroupChatDialog({ open, onOpenChange, friends, onCreated }
       onOpenChange(false);
       onCreated(conversationId);
     } catch (error: any) {
-      toast.error(error?.message || "Could not create the group chat.");
+      toast({ title: error?.message || "Could not create the group chat.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -109,7 +110,7 @@ export function CreateGroupChatDialog({ open, onOpenChange, friends, onCreated }
                 <p className="p-3 text-sm text-muted-foreground">You need mutual connections to start a group chat.</p>
               ) : friends.map((friend) => (
                 <label key={friend.id} className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-muted/60">
-                  <Checkbox checked={selected.includes(friend.id)} onCheckedChange={(checked) => toggleMember(friend.id, checked === true)} />
+                  <input type="checkbox" className="h-4 w-4 accent-primary" checked={selected.includes(friend.id)} onChange={(event) => toggleMember(friend.id, event.target.checked)} />
                   <Avatar className="h-9 w-9">
                     <AvatarImage src={friend.avatar_url || undefined} />
                     <AvatarFallback>{friend.name?.slice(0, 1)?.toUpperCase() || "?"}</AvatarFallback>
