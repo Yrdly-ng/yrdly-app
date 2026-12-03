@@ -595,6 +595,30 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.hide_group_conversation(p_conversation_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active()
+     OR NOT public.is_group_chat_member(p_conversation_id) THEN
+    RAISE EXCEPTION 'Only active group members can hide this conversation' USING ERRCODE = '42501';
+  END IF;
+  UPDATE public.conversations
+  SET deleted_by = CASE
+    WHEN v_user_id::text = ANY(COALESCE(deleted_by, '{}'::text[])) THEN COALESCE(deleted_by, '{}'::text[])
+    ELSE array_append(COALESCE(deleted_by, '{}'::text[]), v_user_id::text)
+  END,
+  updated_at = now()
+  WHERE id = p_conversation_id AND type = 'group';
+  RETURN true;
+END;
+$;
+
 CREATE OR REPLACE FUNCTION public.set_group_chat_mute(
   p_conversation_id uuid,
   p_muted_until timestamptz DEFAULT NULL
@@ -944,6 +968,7 @@ REVOKE ALL ON FUNCTION public.remove_group_member(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.change_group_member_role(uuid, uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.transfer_group_ownership(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.leave_group_conversation(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.hide_group_conversation(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.set_group_chat_mute(uuid, timestamptz) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.create_group_chat_invite(uuid, timestamptz, integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.join_group_chat_invite(text) FROM PUBLIC, anon;
@@ -960,6 +985,7 @@ GRANT EXECUTE ON FUNCTION public.remove_group_member(uuid, uuid) TO authenticate
 GRANT EXECUTE ON FUNCTION public.change_group_member_role(uuid, uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.transfer_group_ownership(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.leave_group_conversation(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.hide_group_conversation(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_group_chat_mute(uuid, timestamptz) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_group_chat_invite(uuid, timestamptz, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.join_group_chat_invite(text) TO authenticated;
