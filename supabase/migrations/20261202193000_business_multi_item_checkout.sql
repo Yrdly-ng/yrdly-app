@@ -448,8 +448,8 @@ BEGIN
      AND NEW.status IS DISTINCT FROM OLD.status THEN
     UPDATE public.business_orders
        SET status = CASE
-         WHEN NEW.status IN ('paid','processing','shipped','delivered','completed','disputed','cancelled','reconciling')
-           THEN NEW.status
+         WHEN NEW.status::text IN ('paid','processing','shipped','delivered','completed','disputed','cancelled','reconciling')
+           THEN NEW.status::text
          ELSE status
        END,
        updated_at = now()
