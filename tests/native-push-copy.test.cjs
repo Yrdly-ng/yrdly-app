@@ -141,3 +141,12 @@ test('native token ownership and user notification opt-outs remain enforced', ()
   assert.match(sender, /eligibleNativeTokenRows\.map/);
   assert.match(sender, /notification_type: type \?\? "unknown"/);
 });
+
+
+test('group messages use a distinct push type and name the group instead of saying sent you a message', () => {
+  assert.match(sender, /group_message: "messages"/);
+  assert.match(sender, /const isGroupMessage = type === "group_message"/);
+  assert.match(sender, /sent a message in \$\{typeof safeData\.groupName/);
+  assert.match(sender, /\? "New message in " \+ \(typeof safeData\.groupName/);
+  assert.match(service, /"group_message"/);
+});
