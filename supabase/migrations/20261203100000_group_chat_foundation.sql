@@ -1156,6 +1156,8 @@ SET search_path = ''
 AS $$
 DECLARE
   v_user_id uuid := auth.uid();
+  v_role text;
+  v_members_can_invite boolean;
 BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
@@ -1163,12 +1165,20 @@ BEGIN
   PERFORM 1 FROM public.conversations
   WHERE id = p_conversation_id AND type = 'group'
   FOR UPDATE;
-  IF NOT FOUND OR NOT public.is_group_chat_admin(p_conversation_id) THEN
-    RAISE EXCEPTION 'Only group owners and admins can revoke invite links' USING ERRCODE = '42501';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
+  SELECT cm.role, c.members_can_invite INTO v_role, v_members_can_invite
+  FROM public.conversation_members cm
+  JOIN public.conversations c ON c.id = cm.conversation_id
+  WHERE cm.conversation_id = p_conversation_id
+    AND cm.user_id = v_user_id AND cm.status = 'active';
+  IF v_role IS NULL OR (v_role NOT IN ('owner', 'admin') AND NOT COALESCE(v_members_can_invite, false)) THEN
+    RAISE EXCEPTION 'You do not have permission to revoke this invite link' USING ERRCODE = '42501';
   END IF;
   UPDATE public.group_chat_invites
   SET revoked_at = now()
-  WHERE id = p_invite_id AND conversation_id = p_conversation_id AND revoked_at IS NULL;
+  WHERE id = p_invite_id AND conversation_id = p_conversation_id
+    AND revoked_at IS NULL
+    AND (v_role IN ('owner', 'admin') OR created_by = v_user_id);
   IF NOT FOUND THEN RAISE EXCEPTION 'Invite link not found or already revoked'; END IF;
   INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action, metadata)
   VALUES (p_conversation_id, v_user_id, 'invite_revoked', jsonb_build_object('invite_id', p_invite_id));
