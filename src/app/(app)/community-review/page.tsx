@@ -29,7 +29,7 @@ export default function CommunityApprovalPage() {
     setLoading(true);
     const { data, error } = await supabase.from("communities")
       .select("*, creator:public_profiles!communities_created_by_fkey(name, phone_verified)")
-      .eq("approval_status", "pending").order("created_at", { ascending: true });
+      .eq("approval_status", "pending").eq("type", "interest").order("created_at", { ascending: true });
     if (error) toast({ title: "Could not load submissions", description: error.message, variant: "destructive" });
     setItems((data ?? []) as PendingCommunity[]);
     setLoading(false);
@@ -43,7 +43,7 @@ export default function CommunityApprovalPage() {
     try {
       await CommunityService.reviewCommunity(item.id, user.id, decision);
       setItems((current) => current.filter((row) => row.id !== item.id));
-      toast({ title: decision === "approved" ? "Community approved" : "Community rejected" });
+      toast({ title: decision === "approved" ? "Club approved" : "Club rejected" });
     } catch (error: any) {
       toast({ title: "Review failed", description: error.message || "Please try again.", variant: "destructive" });
     } finally {
@@ -55,13 +55,13 @@ export default function CommunityApprovalPage() {
     <main className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
       <div className="flex items-center gap-3">
         <Button variant="outline" size="icon" onClick={() => router.back()} aria-label="Back"><ArrowLeft className="h-4 w-4" /></Button>
-        <div><h1 className="text-2xl font-bold">Community submissions</h1><p className="text-sm text-muted-foreground">Review names, descriptions, images, and membership settings.</p></div>
+        <div><h1 className="text-2xl font-bold">Club submissions</h1><p className="text-sm text-muted-foreground">Review names, descriptions, images, and membership settings.</p></div>
       </div>
       {loading ? <p className="py-12 text-center text-muted-foreground">Loading submissions…</p> : items.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">No communities waiting for review.</div>
+        <div className="rounded-xl border border-border bg-card p-10 text-center text-muted-foreground">No Clubs waiting for review.</div>
       ) : items.map((item) => (
         <article key={item.id} className="overflow-hidden rounded-xl border border-border bg-card">
-          {item.banner_url && <img src={item.banner_url} alt={`${item.name} banner`} className="h-40 w-full object-cover" />}
+          {item.banner_url && <img src={item.banner_url} alt={`${item.name} club banner`} className="h-40 w-full object-cover" />}
           <div className="space-y-4 p-5">
             <div className="flex items-center gap-3">
               {item.avatar_url ? <img src={item.avatar_url} alt="" className="h-14 w-14 rounded-full object-cover" /> : <div className="h-14 w-14 rounded-full bg-muted" />}
