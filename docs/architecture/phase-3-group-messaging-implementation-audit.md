@@ -48,9 +48,9 @@ The migration backfills the existing group participants into `conversation_membe
 - Group reads and writes are guarded by active membership through restrictive RLS policies.
 - Authenticated clients cannot insert system messages.
 - The message insert trigger sets server timestamps and clears client-supplied read, delivery and deletion markers.
-- Direct client updates are limited to message content and per-user receipts. Identity fields, system-event fields, timestamps and global-deletion fields are not directly writable.
+- Direct client updates are limited to the caller's read receipts. Message edits use a SECURITY DEFINER RPC that verifies the sender, active conversation access, non-deleted user-message status and the 15-minute edit window. Per-user delete-for-me uses its own RPC; clients cannot directly change deletion markers. Identity fields, system-event fields, timestamps and global-deletion fields are not directly writable.
 - System messages are immutable and cannot be deleted for everyone.
-- The database enforces delete-for-everyone windows: the author has 15 minutes; a group owner/admin can delete another member's message within 30 minutes.
+- The database enforces message edit and delete-for-everyone windows: the author has 15 minutes to edit or delete their own message; a group owner/admin can delete another member's message within 30 minutes.
 - Group moderation deletions are written to the audit log.
 - Legacy timestamps are handled conservatively so a future or missing client timestamp cannot extend the deletion window.
 
@@ -125,3 +125,14 @@ Phase 4 will continue with cross-platform notification parity, including group m
 A subsequent review identified and corrected an RLS visibility edge case in the restrictive group-message policy. The policy now calls a SECURITY DEFINER helper to determine whether a conversation is a group, rather than relying on a conversation-row subquery that could itself be hidden by RLS. This ensures stale participant_ids cannot turn an inaccessible group row into a permissive “not a group” result.
 
 A targeted post-hardening source check passed **16 of 16** conditions across the group membership policy, server-authorized notification flow, message mentions, per-group mute enforcement, and web/mobile message integration. This targeted check supplements, but does not replace, Phase 5 runtime validation.
+
+
+## Follow-up message-integrity hardening (3 December 2026)
+
+- Removed direct authenticated-client UPDATE grants for message content and per-user deletion markers.
+- Added `edit_message`, a server-authorized RPC that verifies message ownership, active access, message type and the 15-minute edit window.
+- Updated both web and mobile message editors to use the RPC.
+- The `deleted_by` array is now changed only by the server-side delete-for-me RPC, preventing a participant from hiding messages on behalf of another user.
+- Updated the focused architecture tests to assert the restricted column grants and the edit RPC.
+
+These are source-level changes only; the migration has not been applied and the Node/TypeScript runtime tests remain deferred to Phase 5.
