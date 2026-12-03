@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+import { lagosPromptClock } from '@/lib/daily-prompts/daily-prompt-clock';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -43,6 +44,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.action !== 'string' || !validDate(body.date))
     return NextResponse.json({ error: 'Choose a valid Nigeria-local date and action' }, { status: 400 });
+  if (body.date < lagosPromptClock().date)
+    return NextResponse.json({ error: 'Past dates cannot be scheduled or changed' }, { status: 400 });
 
   if (body.action === 'cancel') {
     const { data, error } = await supabaseAdmin.from('daily_engagement_schedule')
