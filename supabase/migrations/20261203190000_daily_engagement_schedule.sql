@@ -66,3 +66,39 @@ CREATE TRIGGER guard_daily_engagement_schedule_update_trigger
 
 COMMENT ON TABLE public.daily_engagement_schedule IS
   'Admin-controlled national featured engagement calendar; at most one prompt or challenge per Africa/Lagos date.';
+
+-- Enforce the same one-activity-per-day rule for direct database writes.
+-- Historical prompt answers remain readable; only a new/current-day answer
+-- must match the admin-selected prompt slot.
+CREATE OR REPLACE FUNCTION public.validate_daily_prompt_post()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.daily_prompt_id IS NULL THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' AND NEW.daily_prompt_id IS NOT DISTINCT FROM OLD.daily_prompt_id THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.category::text <> 'General'
+     OR lower(COALESCE(NEW.visibility,'public')) <> 'public' THEN
+    RAISE EXCEPTION 'Daily prompt answers must be public General posts' USING ERRCODE='23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.daily_prompts p
+    JOIN public.daily_engagement_schedule s
+      ON s.engagement_date = p.prompt_date
+     AND s.activity_type = 'prompt'
+     AND s.prompt_id = p.id
+     AND s.status = 'scheduled'
+    WHERE p.id = NEW.daily_prompt_id AND p.status = 'approved'
+      AND p.prompt_date = (now() AT TIME ZONE 'Africa/Lagos')::date
+      AND (now() AT TIME ZONE 'Africa/Lagos')::time >= time '07:00:00'
+  ) THEN
+    RAISE EXCEPTION 'Daily prompt is unavailable or not the selected activity' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.validate_daily_prompt_post() FROM PUBLIC;
+DROP TRIGGER IF EXISTS validate_daily_prompt_post_trigger ON public.posts;
+CREATE TRIGGER validate_daily_prompt_post_trigger BEFORE INSERT OR UPDATE OF daily_prompt_id
+  ON public.posts FOR EACH ROW EXECUTE FUNCTION public.validate_daily_prompt_post();
