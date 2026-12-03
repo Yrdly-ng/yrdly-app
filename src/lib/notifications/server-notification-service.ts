@@ -37,6 +37,8 @@ export class NotificationService extends BrowserNotificationService {
         "message",
         "message_reaction",
         "marketplace_message",
+        "group_update",
+        "group_mention",
         "catalog_item_inquiry",
       ].includes(params.type);
       const { data: senderProfile } =
