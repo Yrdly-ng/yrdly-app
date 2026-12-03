@@ -540,6 +540,7 @@ serve(async (req) => {
         "message",
         "message_reaction",
         "marketplace_message",
+        "group_mention",
         "post_comment",
         "post_like",
         "mention",
