@@ -1401,6 +1401,7 @@ AS $
 DECLARE
   v_user_id uuid := auth.uid();
   v_message public.messages%ROWTYPE;
+  v_created_at timestamptz;
 BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
@@ -1424,6 +1425,10 @@ BEGIN
     WHERE c.id = v_message.conversation_id AND c.type = 'group'
   ) AND NOT public.is_group_chat_member(v_message.conversation_id) THEN
     RAISE EXCEPTION 'You are no longer a member of this group' USING ERRCODE = '42501';
+  END IF;
+  v_created_at := COALESCE(v_message.created_at, v_message.timestamp);
+  IF v_created_at IS NULL OR now() - v_created_at > interval '15 minutes' THEN
+    RAISE EXCEPTION 'Messages can only be edited within 15 minutes of sending';
   END IF;
 
   UPDATE public.messages SET text = btrim(p_text) WHERE id = p_message_id;
