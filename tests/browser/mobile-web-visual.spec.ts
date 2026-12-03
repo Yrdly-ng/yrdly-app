@@ -91,7 +91,7 @@ test("Explore Communities exposes one People, Businesses and Clubs hub on mobile
       }
       if (label === "Clubs") {
         const groupDirectory = page.getByRole("region", { name: "clubs directory" });
-        await groupDirectory.getByRole("navigation", { name: "Community directory" }).getByRole("button", { name: "Explore", exact: true }).click();
+        await groupDirectory.getByRole("navigation", { name: "Club directory" }).getByRole("button", { name: "Discover Clubs", exact: true }).click();
         await expect(groupDirectory.getByRole("heading", { name: "Clubs", exact: true })).toBeVisible({ timeout: 30000 });
       }
     }
