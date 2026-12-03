@@ -4,6 +4,15 @@
 **Status:** Database QA validation PASS; full web/mobile runtime validation PENDING  
 **Implementation branches:** `feat/group-messaging-phase-3` in `yrdly-app` and `yrdly-mobile`
 
+## Branch synchronization
+
+Before any release PR is opened, the feature branches must be reconciled with the latest `main`:
+
+- Web: 208 commits ahead and 4 behind `main`.
+- Mobile: 90 commits ahead and 1 behind `main`.
+
+The work remains unmerged. The branch history should be reviewed and synchronized before release review; this report does not authorize a merge.
+
 ## Validation environment
 
 The production Supabase project was not modified. Phase 5 database validation used the existing isolated QA branch:
