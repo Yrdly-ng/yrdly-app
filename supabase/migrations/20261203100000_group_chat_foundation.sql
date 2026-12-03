@@ -1,0 +1,961 @@
+-- Secure group-chat foundation. This migration deliberately replaces the disabled
+-- group-chat write paths with server-authorized membership and message operations.
+
+ALTER TABLE public.conversations
+  ADD COLUMN IF NOT EXISTS description text,
+  ADD COLUMN IF NOT EXISTS members_can_invite boolean NOT NULL DEFAULT false;
+
+ALTER TABLE public.messages
+  ADD COLUMN IF NOT EXISTS message_type text NOT NULL DEFAULT 'user',
+  ADD COLUMN IF NOT EXISTS system_event jsonb,
+  ADD COLUMN IF NOT EXISTS deleted_for_everyone_at timestamptz,
+  ADD COLUMN IF NOT EXISTS deleted_for_everyone_by uuid REFERENCES public.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.messages
+  ADD CONSTRAINT messages_message_type_check
+  CHECK (message_type IN ('user', 'system'));
+
+CREATE TABLE IF NOT EXISTS public.conversation_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id uuid NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  role text NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member')),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'left', 'removed')),
+  added_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  left_at timestamptz,
+  removed_at timestamptz,
+  removed_by uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  muted_until timestamptz,
+  UNIQUE (conversation_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS conversation_members_user_status_idx
+  ON public.conversation_members(user_id, status, conversation_id);
+CREATE INDEX IF NOT EXISTS conversation_members_conversation_status_idx
+  ON public.conversation_members(conversation_id, status, role);
+
+CREATE TABLE IF NOT EXISTS public.group_chat_invites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id uuid NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  created_by uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  max_uses integer,
+  use_count integer NOT NULL DEFAULT 0,
+  revoked_at timestamptz,
+  CONSTRAINT group_chat_invites_max_uses_check CHECK (max_uses IS NULL OR max_uses BETWEEN 1 AND 100),
+  CONSTRAINT group_chat_invites_use_count_check CHECK (use_count >= 0)
+);
+CREATE INDEX IF NOT EXISTS group_chat_invites_conversation_idx
+  ON public.group_chat_invites(conversation_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.group_chat_audit_log (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id uuid NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
+  actor_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  target_user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
+  message_id uuid REFERENCES public.messages(id) ON DELETE SET NULL,
+  action text NOT NULL,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS group_chat_audit_log_conversation_idx
+  ON public.group_chat_audit_log(conversation_id, created_at DESC);
+
+ALTER TABLE public.conversation_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.group_chat_invites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.group_chat_audit_log ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.conversation_members FROM anon, authenticated;
+REVOKE ALL ON public.group_chat_invites FROM anon, authenticated;
+REVOKE ALL ON public.group_chat_audit_log FROM anon, authenticated;
+GRANT SELECT ON public.conversation_members TO authenticated;
+GRANT SELECT ON public.group_chat_invites TO authenticated;
+GRANT SELECT ON public.group_chat_audit_log TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.is_group_chat_member(p_conversation_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT public.is_current_session_active()
+    AND EXISTS (
+      SELECT 1
+      FROM public.conversation_members cm
+      JOIN public.conversations c ON c.id = cm.conversation_id
+      WHERE cm.conversation_id = p_conversation_id
+        AND cm.user_id = auth.uid()
+        AND cm.status = 'active'
+        AND c.type = 'group'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_group_chat_admin(p_conversation_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT public.is_current_session_active()
+    AND EXISTS (
+      SELECT 1
+      FROM public.conversation_members cm
+      JOIN public.conversations c ON c.id = cm.conversation_id
+      WHERE cm.conversation_id = p_conversation_id
+        AND cm.user_id = auth.uid()
+        AND cm.status = 'active'
+        AND cm.role IN ('owner', 'admin')
+        AND c.type = 'group'
+    );
+$$;
+
+CREATE POLICY conversation_members_select_active
+  ON public.conversation_members
+  FOR SELECT TO authenticated
+  USING (public.is_messages_participant(conversation_id));
+
+CREATE POLICY group_chat_invites_select_admins
+  ON public.group_chat_invites
+  FOR SELECT TO authenticated
+  USING (public.is_group_chat_admin(conversation_id));
+
+CREATE POLICY group_chat_audit_log_select_admins
+  ON public.group_chat_audit_log
+  FOR SELECT TO authenticated
+  USING (public.is_group_chat_admin(conversation_id));
+
+CREATE OR REPLACE FUNCTION private.insert_group_system_message(
+  p_conversation_id uuid,
+  p_actor_id uuid,
+  p_event text,
+  p_text text,
+  p_target_user_id uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_message_id uuid;
+BEGIN
+  INSERT INTO public.messages (
+    conversation_id, sender_id, text, created_at, timestamp,
+    message_type, system_event
+  )
+  VALUES (
+    p_conversation_id, p_actor_id, p_text, now(), now(),
+    'system',
+    jsonb_build_object('event', p_event, 'target_user_id', p_target_user_id)
+  )
+  RETURNING id INTO v_message_id;
+  RETURN v_message_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.create_group_conversation(
+  p_title text,
+  p_description text DEFAULT NULL,
+  p_member_ids uuid[] DEFAULT '{}'::uuid[]
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_members uuid[];
+  v_participants uuid[];
+  v_conversation_id uuid;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  IF length(btrim(coalesce(p_title, ''))) < 2 OR length(btrim(p_title)) > 60 THEN
+    RAISE EXCEPTION 'Group name must be between 2 and 60 characters';
+  END IF;
+  IF length(btrim(coalesce(p_description, ''))) > 300 THEN
+    RAISE EXCEPTION 'Group description cannot exceed 300 characters';
+  END IF;
+
+  SELECT ARRAY(
+    SELECT DISTINCT x
+    FROM unnest(COALESCE(p_member_ids, '{}'::uuid[])) AS ids(x)
+    WHERE x IS NOT NULL AND x <> v_user_id
+    ORDER BY x
+  ) INTO v_members;
+
+  IF cardinality(v_members) < 1 THEN
+    RAISE EXCEPTION 'Select at least one friend to create a group';
+  END IF;
+  IF cardinality(v_members) > 99 THEN
+    RAISE EXCEPTION 'A group can have at most 100 members';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM unnest(v_members) AS ids(member_id)
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM public.followers f1
+      JOIN public.followers f2
+        ON f2.follower_id = ids.member_id AND f2.following_id = v_user_id
+      WHERE f1.follower_id = v_user_id AND f1.following_id = ids.member_id
+    )
+  ) THEN
+    RAISE EXCEPTION 'You can add only mutual connections to a new group';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(v_members) AS ids(member_id)
+    JOIN public.users u ON u.id = ids.member_id
+    WHERE COALESCE(u.is_banned, false)
+       OR COALESCE(u.is_suspended, false)
+       OR COALESCE(u.status, 'active') <> 'active'
+  ) THEN
+    RAISE EXCEPTION 'One or more selected people cannot join a group';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(v_members) AS ids(member_id)
+    JOIN public.user_blocks b
+      ON (b.blocker_id = v_user_id AND b.blocked_id = ids.member_id)
+      OR (b.blocker_id = ids.member_id AND b.blocked_id = v_user_id)
+  ) THEN
+    RAISE EXCEPTION 'A blocked relationship prevents this group invitation';
+  END IF;
+
+  v_participants := ARRAY[v_user_id] || v_members;
+
+  INSERT INTO public.conversations (
+    type, participant_ids, title, description, created_by, admin_ids,
+    members_can_invite, created_at, updated_at, deleted_by
+  )
+  VALUES (
+    'group', v_participants, btrim(p_title), NULLIF(btrim(coalesce(p_description, '')), ''),
+    v_user_id, '{}'::text[], false, now(), now(), '{}'::text[]
+  )
+  RETURNING id INTO v_conversation_id;
+
+  INSERT INTO public.conversation_members(conversation_id, user_id, role, status, added_by)
+  VALUES (v_conversation_id, v_user_id, 'owner', 'active', NULL);
+
+  INSERT INTO public.conversation_members(conversation_id, user_id, role, status, added_by)
+  SELECT v_conversation_id, member_id, 'member', 'active', v_user_id
+  FROM unnest(v_members) AS ids(member_id);
+
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action, metadata)
+  VALUES (v_conversation_id, v_user_id, 'group_created', jsonb_build_object('member_count', cardinality(v_participants)));
+
+  PERFORM private.insert_group_system_message(v_conversation_id, v_user_id, 'group_created', 'Group created.');
+  RETURN v_conversation_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.update_group_conversation(
+  p_conversation_id uuid,
+  p_title text DEFAULT NULL,
+  p_description text DEFAULT NULL,
+  p_members_can_invite boolean DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_role text;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT role INTO v_role
+  FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
+  IF v_role NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Only group owners and admins can update group details' USING ERRCODE = '42501';
+  END IF;
+  IF p_title IS NOT NULL AND (length(btrim(p_title)) < 2 OR length(btrim(p_title)) > 60) THEN
+    RAISE EXCEPTION 'Group name must be between 2 and 60 characters';
+  END IF;
+  IF p_description IS NOT NULL AND length(btrim(p_description)) > 300 THEN
+    RAISE EXCEPTION 'Group description cannot exceed 300 characters';
+  END IF;
+  IF p_members_can_invite IS NOT NULL AND v_role <> 'owner' THEN
+    RAISE EXCEPTION 'Only the group owner can change member invitation permissions' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.conversations
+  SET title = COALESCE(NULLIF(btrim(p_title), ''), title),
+      description = CASE WHEN p_description IS NULL THEN description ELSE NULLIF(btrim(p_description), '') END,
+      members_can_invite = COALESCE(p_members_can_invite, members_can_invite),
+      updated_at = now()
+  WHERE id = p_conversation_id AND type = 'group';
+
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action, metadata)
+  VALUES (p_conversation_id, v_user_id, 'group_updated',
+    jsonb_build_object('title_changed', p_title IS NOT NULL, 'description_changed', p_description IS NOT NULL, 'member_invites_changed', p_members_can_invite IS NOT NULL));
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.add_group_members(
+  p_conversation_id uuid,
+  p_member_ids uuid[]
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_role text;
+  v_members_can_invite boolean;
+  v_participants uuid[];
+  v_new_members uuid[];
+  v_added integer := 0;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT c.members_can_invite, c.participant_ids
+    INTO v_members_can_invite, v_participants
+  FROM public.conversations c
+  WHERE c.id = p_conversation_id AND c.type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
+
+  SELECT role INTO v_role
+  FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
+  IF v_role IS NULL OR (v_role NOT IN ('owner', 'admin') AND NOT COALESCE(v_members_can_invite, false)) THEN
+    RAISE EXCEPTION 'You do not have permission to add members' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT ARRAY(
+    SELECT DISTINCT x
+    FROM unnest(COALESCE(p_member_ids, '{}'::uuid[])) AS ids(x)
+    WHERE x IS NOT NULL
+      AND x <> v_user_id
+      AND NOT (x = ANY(COALESCE(v_participants, '{}'::uuid[])))
+    ORDER BY x
+  ) INTO v_new_members;
+
+  IF cardinality(v_new_members) = 0 THEN RETURN 0; END IF;
+  IF cardinality(v_new_members) > 50 OR cardinality(v_participants) + cardinality(v_new_members) > 100 THEN
+    RAISE EXCEPTION 'A group can have at most 100 members; add fewer people';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM unnest(v_new_members) AS ids(member_id)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.followers f1
+      JOIN public.followers f2
+        ON f2.follower_id = ids.member_id AND f2.following_id = v_user_id
+      WHERE f1.follower_id = v_user_id AND f1.following_id = ids.member_id
+    )
+  ) THEN
+    RAISE EXCEPTION 'You can add only your mutual connections';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(v_new_members) AS ids(member_id)
+    JOIN public.users u ON u.id = ids.member_id
+    WHERE COALESCE(u.is_banned, false)
+       OR COALESCE(u.is_suspended, false)
+       OR COALESCE(u.status, 'active') <> 'active'
+  ) THEN
+    RAISE EXCEPTION 'One or more selected people cannot join this group';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(v_new_members) AS ids(new_member)
+    JOIN public.conversation_members cm ON cm.conversation_id = p_conversation_id AND cm.status = 'active'
+    JOIN public.user_blocks b
+      ON (b.blocker_id = cm.user_id AND b.blocked_id = ids.new_member)
+      OR (b.blocker_id = ids.new_member AND b.blocked_id = cm.user_id)
+  ) THEN
+    RAISE EXCEPTION 'A block between group members prevents this invitation';
+  END IF;
+
+  INSERT INTO public.conversation_members(conversation_id, user_id, role, status, added_by)
+  SELECT p_conversation_id, member_id, 'member', 'active', v_user_id
+  FROM unnest(v_new_members) AS ids(member_id)
+  ON CONFLICT (conversation_id, user_id)
+  DO UPDATE SET role = 'member', status = 'active', added_by = EXCLUDED.added_by,
+                joined_at = now(), left_at = NULL, removed_at = NULL, removed_by = NULL, muted_until = NULL;
+
+  UPDATE public.conversations
+  SET participant_ids = ARRAY(
+        SELECT DISTINCT x
+        FROM unnest(COALESCE(participant_ids, '{}'::uuid[]) || v_new_members) AS ids(x)
+        ORDER BY x
+      ),
+      updated_at = now()
+  WHERE id = p_conversation_id;
+
+  v_added := cardinality(v_new_members);
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action, metadata)
+  VALUES (p_conversation_id, v_user_id, 'members_added', jsonb_build_object('member_ids', to_jsonb(v_new_members)));
+  PERFORM private.insert_group_system_message(p_conversation_id, v_user_id, 'members_added', 'New members were added to the group.');
+  RETURN v_added;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.remove_group_member(
+  p_conversation_id uuid,
+  p_member_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_actor_role text;
+  v_target_role text;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT role INTO v_actor_role FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
+  SELECT role INTO v_target_role FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = p_member_id AND status = 'active';
+  IF v_actor_role NOT IN ('owner', 'admin') OR v_target_role IS NULL THEN
+    RAISE EXCEPTION 'You do not have permission to remove this member' USING ERRCODE = '42501';
+  END IF;
+  IF p_member_id = v_user_id OR v_target_role = 'owner' THEN
+    RAISE EXCEPTION 'The group owner cannot be removed; transfer ownership first';
+  END IF;
+  IF v_actor_role <> 'owner' AND v_target_role <> 'member' THEN
+    RAISE EXCEPTION 'Only the owner can remove another admin' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.conversation_members
+  SET status = 'removed', removed_at = now(), removed_by = v_user_id
+  WHERE conversation_id = p_conversation_id AND user_id = p_member_id;
+
+  UPDATE public.conversations
+  SET participant_ids = array_remove(participant_ids, p_member_id),
+      admin_ids = array_remove(admin_ids, p_member_id::text),
+      updated_at = now()
+  WHERE id = p_conversation_id;
+
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, target_user_id, action)
+  VALUES (p_conversation_id, v_user_id, p_member_id, 'member_removed');
+  PERFORM private.insert_group_system_message(p_conversation_id, v_user_id, 'member_removed', 'A member was removed from the group.', p_member_id);
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.change_group_member_role(
+  p_conversation_id uuid,
+  p_member_id uuid,
+  p_role text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_actor_role text;
+  v_target_role text;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT role INTO v_actor_role FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
+  SELECT role INTO v_target_role FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = p_member_id AND status = 'active';
+  IF v_actor_role <> 'owner' OR v_target_role IS NULL OR v_target_role = 'owner' THEN
+    RAISE EXCEPTION 'Only the owner can change another member role' USING ERRCODE = '42501';
+  END IF;
+  IF p_role NOT IN ('admin', 'member') THEN
+    RAISE EXCEPTION 'A member role must be admin or member';
+  END IF;
+
+  UPDATE public.conversation_members SET role = p_role
+  WHERE conversation_id = p_conversation_id AND user_id = p_member_id;
+
+  UPDATE public.conversations
+  SET admin_ids = CASE
+    WHEN p_role = 'admin' AND NOT (p_member_id::text = ANY(COALESCE(admin_ids, '{}'::text[])))
+      THEN array_append(COALESCE(admin_ids, '{}'::text[]), p_member_id::text)
+    WHEN p_role = 'member' THEN array_remove(COALESCE(admin_ids, '{}'::text[]), p_member_id::text)
+    ELSE COALESCE(admin_ids, '{}'::text[])
+  END,
+  updated_at = now()
+  WHERE id = p_conversation_id;
+
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, target_user_id, action, metadata)
+  VALUES (p_conversation_id, v_user_id, p_member_id, 'member_role_changed', jsonb_build_object('role', p_role));
+  PERFORM private.insert_group_system_message(p_conversation_id, v_user_id, 'member_role_changed',
+    CASE WHEN p_role = 'admin' THEN 'A member was promoted to admin.' ELSE 'An admin role was removed.' END, p_member_id);
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.transfer_group_ownership(
+  p_conversation_id uuid,
+  p_new_owner_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_role text;
+  v_new_role text;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT role INTO v_role FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
+  SELECT role INTO v_new_role FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = p_new_owner_id AND status = 'active';
+  IF v_role <> 'owner' OR v_new_role IS NULL OR p_new_owner_id = v_user_id THEN
+    RAISE EXCEPTION 'Only the owner can transfer ownership to another active member' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.conversation_members SET role = 'admin'
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id;
+  UPDATE public.conversation_members SET role = 'owner'
+  WHERE conversation_id = p_conversation_id AND user_id = p_new_owner_id;
+
+  UPDATE public.conversations
+  SET created_by = p_new_owner_id,
+      admin_ids = ARRAY(
+        SELECT DISTINCT x FROM unnest(COALESCE(admin_ids, '{}'::text[]) || ARRAY[v_user_id::text]) AS ids(x)
+        WHERE x <> p_new_owner_id::text ORDER BY x
+      ),
+      updated_at = now()
+  WHERE id = p_conversation_id;
+
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, target_user_id, action)
+  VALUES (p_conversation_id, v_user_id, p_new_owner_id, 'ownership_transferred');
+  PERFORM private.insert_group_system_message(p_conversation_id, v_user_id, 'ownership_transferred', 'Group ownership was transferred.', p_new_owner_id);
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.leave_group_conversation(p_conversation_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_role text;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT role INTO v_role FROM public.conversation_members
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
+  IF v_role IS NULL THEN RAISE EXCEPTION 'You are not an active group member'; END IF;
+  IF v_role = 'owner' THEN
+    RAISE EXCEPTION 'Transfer group ownership before leaving';
+  END IF;
+
+  UPDATE public.conversation_members
+  SET status = 'left', left_at = now()
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id;
+
+  UPDATE public.conversations
+  SET participant_ids = array_remove(participant_ids, v_user_id),
+      admin_ids = array_remove(admin_ids, v_user_id::text),
+      deleted_by = array_remove(COALESCE(deleted_by, '{}'::text[]), v_user_id::text),
+      updated_at = now()
+  WHERE id = p_conversation_id;
+
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action)
+  VALUES (p_conversation_id, v_user_id, 'member_left');
+  PERFORM private.insert_group_system_message(p_conversation_id, v_user_id, 'member_left', 'A member left the group.');
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.set_group_chat_mute(
+  p_conversation_id uuid,
+  p_muted_until timestamptz DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active()
+     OR NOT public.is_group_chat_member(p_conversation_id) THEN
+    RAISE EXCEPTION 'Only active group members can change their mute settings' USING ERRCODE = '42501';
+  END IF;
+  IF p_muted_until IS NOT NULL AND (p_muted_until <= now() OR p_muted_until > now() + interval '365 days') THEN
+    RAISE EXCEPTION 'Mute expiry must be in the future and within one year';
+  END IF;
+  UPDATE public.conversation_members
+  SET muted_until = p_muted_until
+  WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.create_group_chat_invite(
+  p_conversation_id uuid,
+  p_expires_at timestamptz,
+  p_max_uses integer DEFAULT NULL
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_role text;
+  v_members_can_invite boolean;
+  v_token text;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT cm.role, c.members_can_invite INTO v_role, v_members_can_invite
+  FROM public.conversation_members cm
+  JOIN public.conversations c ON c.id = cm.conversation_id
+  WHERE cm.conversation_id = p_conversation_id AND cm.user_id = v_user_id
+    AND cm.status = 'active' AND c.type = 'group';
+  IF v_role IS NULL OR (v_role NOT IN ('owner', 'admin') AND NOT COALESCE(v_members_can_invite, false)) THEN
+    RAISE EXCEPTION 'You do not have permission to create an invite link' USING ERRCODE = '42501';
+  END IF;
+  IF p_expires_at IS NULL OR p_expires_at < now() + interval '1 minute' OR p_expires_at > now() + interval '30 days' THEN
+    RAISE EXCEPTION 'Invite links must expire within 30 days';
+  END IF;
+  IF p_max_uses IS NOT NULL AND p_max_uses NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'Invite use limit must be between 1 and 100';
+  END IF;
+
+  v_token := encode(extensions.gen_random_bytes(32), 'hex');
+  INSERT INTO public.group_chat_invites(conversation_id, token_hash, created_by, expires_at, max_uses)
+  VALUES (p_conversation_id, encode(extensions.digest(v_token, 'sha256'), 'hex'), v_user_id, p_expires_at, p_max_uses);
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action, metadata)
+  VALUES (p_conversation_id, v_user_id, 'invite_created', jsonb_build_object('expires_at', p_expires_at, 'max_uses', p_max_uses));
+  RETURN v_token;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.join_group_chat_invite(p_token text)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_invite public.group_chat_invites%ROWTYPE;
+  v_conversation public.conversations%ROWTYPE;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  IF length(coalesce(p_token, '')) < 32 OR length(p_token) > 128 THEN
+    RAISE EXCEPTION 'Invalid invite link';
+  END IF;
+
+  SELECT * INTO v_invite
+  FROM public.group_chat_invites
+  WHERE token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+  FOR UPDATE;
+  IF NOT FOUND OR v_invite.revoked_at IS NOT NULL OR v_invite.expires_at <= now()
+     OR (v_invite.max_uses IS NOT NULL AND v_invite.use_count >= v_invite.max_uses) THEN
+    RAISE EXCEPTION 'This group invite link is invalid or expired';
+  END IF;
+
+  SELECT * INTO v_conversation
+  FROM public.conversations
+  WHERE id = v_invite.conversation_id AND type = 'group'
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.conversation_members
+    WHERE conversation_id = v_conversation.id AND user_id = v_user_id AND status = 'active'
+  ) THEN
+    RETURN v_conversation.id;
+  END IF;
+  IF cardinality(v_conversation.participant_ids) >= 100 THEN
+    RAISE EXCEPTION 'This group has reached its 100-member limit';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM public.conversation_members cm
+    JOIN public.user_blocks b
+      ON (b.blocker_id = cm.user_id AND b.blocked_id = v_user_id)
+      OR (b.blocker_id = v_user_id AND b.blocked_id = cm.user_id)
+    WHERE cm.conversation_id = v_conversation.id AND cm.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'A block between you and a group member prevents joining';
+  END IF;
+
+  INSERT INTO public.conversation_members(conversation_id, user_id, role, status, added_by)
+  VALUES (v_conversation.id, v_user_id, 'member', 'active', v_invite.created_by)
+  ON CONFLICT (conversation_id, user_id)
+  DO UPDATE SET role = 'member', status = 'active', joined_at = now(), left_at = NULL,
+                removed_at = NULL, removed_by = NULL, muted_until = NULL;
+
+  UPDATE public.conversations
+  SET participant_ids = ARRAY(
+        SELECT DISTINCT x
+        FROM unnest(COALESCE(participant_ids, '{}'::uuid[]) || ARRAY[v_user_id]) AS ids(x)
+        ORDER BY x
+      ),
+      updated_at = now()
+  WHERE id = v_conversation.id;
+
+  UPDATE public.group_chat_invites SET use_count = use_count + 1 WHERE id = v_invite.id;
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action)
+  VALUES (v_conversation.id, v_user_id, 'member_joined_by_invite');
+  PERFORM private.insert_group_system_message(v_conversation.id, v_user_id, 'member_joined', 'A member joined the group.');
+  RETURN v_conversation.id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.revoke_group_chat_invite(
+  p_conversation_id uuid,
+  p_invite_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active()
+     OR NOT public.is_group_chat_admin(p_conversation_id) THEN
+    RAISE EXCEPTION 'Only group owners and admins can revoke invite links' USING ERRCODE = '42501';
+  END IF;
+  UPDATE public.group_chat_invites
+  SET revoked_at = now()
+  WHERE id = p_invite_id AND conversation_id = p_conversation_id AND revoked_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invite link not found or already revoked'; END IF;
+  INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action, metadata)
+  VALUES (p_conversation_id, v_user_id, 'invite_revoked', jsonb_build_object('invite_id', p_invite_id));
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.delete_message_for_me(p_message_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_conversation_id uuid;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  SELECT conversation_id INTO v_conversation_id
+  FROM public.messages WHERE id = p_message_id;
+  IF NOT FOUND OR NOT public.is_messages_participant(v_conversation_id) THEN
+    RAISE EXCEPTION 'Message not found';
+  END IF;
+  UPDATE public.messages
+  SET deleted_by = CASE
+    WHEN v_user_id::text = ANY(COALESCE(deleted_by, '{}'::text[])) THEN COALESCE(deleted_by, '{}'::text[])
+    ELSE array_append(COALESCE(deleted_by, '{}'::text[]), v_user_id::text)
+  END
+  WHERE id = p_message_id;
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.delete_message_for_everyone(p_message_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_message public.messages%ROWTYPE;
+  v_conversation_type text;
+  v_role text;
+  v_created_at timestamptz;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT m, c.type INTO v_message, v_conversation_type
+  FROM public.messages m
+  JOIN public.conversations c ON c.id = m.conversation_id
+  WHERE m.id = p_message_id
+  FOR UPDATE OF m;
+
+  IF NOT FOUND OR NOT public.is_messages_participant(v_message.conversation_id) THEN
+    RAISE EXCEPTION 'Message not found';
+  END IF;
+  IF v_message.deleted_for_everyone_at IS NOT NULL THEN
+    RETURN true;
+  END IF;
+  IF COALESCE(v_message.message_type, 'user') = 'system' THEN
+    RAISE EXCEPTION 'System messages cannot be deleted';
+  END IF;
+
+  v_created_at := COALESCE(v_message.created_at, v_message.timestamp);
+  IF v_message.sender_id = v_user_id THEN
+    IF v_created_at < now() - interval '15 minutes' THEN
+      RAISE EXCEPTION 'You can only delete your own message for everyone within 15 minutes';
+    END IF;
+  ELSE
+    IF v_conversation_type <> 'group' THEN
+      RAISE EXCEPTION 'You can only delete your own messages';
+    END IF;
+    SELECT role INTO v_role
+    FROM public.conversation_members
+    WHERE conversation_id = v_message.conversation_id
+      AND user_id = v_user_id AND status = 'active';
+    IF v_role NOT IN ('owner', 'admin') THEN
+      RAISE EXCEPTION 'Only group admins can delete another member message';
+    END IF;
+    IF v_created_at < now() - interval '30 minutes' THEN
+      RAISE EXCEPTION 'Group admins can only remove messages within 30 minutes';
+    END IF;
+  END IF;
+
+  UPDATE public.messages
+  SET text = 'This message was deleted',
+      image_url = NULL,
+      video_url = NULL,
+      media_url = NULL,
+      media_type = NULL,
+      deleted_for_everyone_at = now(),
+      deleted_for_everyone_by = v_user_id
+  WHERE id = p_message_id;
+
+  IF v_conversation_type = 'group' THEN
+    INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, target_user_id, message_id, action)
+    VALUES (v_message.conversation_id, v_user_id, v_message.sender_id, p_message_id, 'message_deleted_for_everyone');
+  END IF;
+
+  UPDATE public.conversations c
+  SET last_message_id = (
+        SELECT m.id FROM public.messages m
+        WHERE m.conversation_id = v_message.conversation_id
+          AND m.deleted_for_everyone_at IS NULL
+        ORDER BY COALESCE(m.created_at, m.timestamp) DESC, m.id DESC LIMIT 1
+      ),
+      last_message_text = (
+        SELECT COALESCE(NULLIF(m.text, ''), CASE WHEN m.media_url IS NOT NULL OR m.image_url IS NOT NULL OR m.video_url IS NOT NULL THEN 'Media' END)
+        FROM public.messages m
+        WHERE m.conversation_id = v_message.conversation_id
+          AND m.deleted_for_everyone_at IS NULL
+        ORDER BY COALESCE(m.created_at, m.timestamp) DESC, m.id DESC LIMIT 1
+      ),
+      last_message_timestamp = (
+        SELECT COALESCE(m.created_at, m.timestamp) FROM public.messages m
+        WHERE m.conversation_id = v_message.conversation_id
+          AND m.deleted_for_everyone_at IS NULL
+        ORDER BY COALESCE(m.created_at, m.timestamp) DESC, m.id DESC LIMIT 1
+      ),
+      last_message_sender_id = (
+        SELECT m.sender_id FROM public.messages m
+        WHERE m.conversation_id = v_message.conversation_id
+          AND m.deleted_for_everyone_at IS NULL
+        ORDER BY COALESCE(m.created_at, m.timestamp) DESC, m.id DESC LIMIT 1
+      ),
+      updated_at = now()
+  WHERE c.id = v_message.conversation_id AND c.last_message_id = p_message_id;
+
+  RETURN true;
+END;
+$$;
+
+DROP POLICY IF EXISTS "Participants can send direct messages" ON public.messages;
+CREATE POLICY "Participants can send messages"
+  ON public.messages
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    sender_id = auth.uid()
+    AND public.is_messages_participant(conversation_id)
+    AND EXISTS (
+      SELECT 1
+      FROM public.conversations c
+      WHERE c.id = messages.conversation_id
+        AND (
+          c.type IS DISTINCT FROM 'group'
+          OR EXISTS (
+            SELECT 1 FROM public.conversation_members cm
+            WHERE cm.conversation_id = c.id
+              AND cm.user_id = auth.uid()
+              AND cm.status = 'active'
+          )
+        )
+    )
+  );
+
+DROP POLICY IF EXISTS "Participants can update direct messages" ON public.messages;
+CREATE POLICY "Participants can update messages"
+  ON public.messages
+  FOR UPDATE TO authenticated
+  USING (public.is_messages_participant(conversation_id))
+  WITH CHECK (public.is_messages_participant(conversation_id));
+
+DROP POLICY IF EXISTS "Users can delete their own direct messages" ON public.messages;
+
+REVOKE ALL ON FUNCTION private.insert_group_system_message(uuid, uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_group_chat_member(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_group_chat_admin(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.create_group_conversation(text, text, uuid[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.update_group_conversation(uuid, text, text, boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.add_group_members(uuid, uuid[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.remove_group_member(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.change_group_member_role(uuid, uuid, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.transfer_group_ownership(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.leave_group_conversation(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_group_chat_mute(uuid, timestamptz) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.create_group_chat_invite(uuid, timestamptz, integer) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.join_group_chat_invite(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.revoke_group_chat_invite(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.delete_message_for_me(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.delete_message_for_everyone(uuid) FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.is_group_chat_member(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_group_chat_admin(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_group_conversation(text, text, uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_group_conversation(uuid, text, text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.add_group_members(uuid, uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.remove_group_member(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.change_group_member_role(uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.transfer_group_ownership(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.leave_group_conversation(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_group_chat_mute(uuid, timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_group_chat_invite(uuid, timestamptz, integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.join_group_chat_invite(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.revoke_group_chat_invite(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_message_for_me(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.delete_message_for_everyone(uuid) TO authenticated;
