@@ -813,6 +813,7 @@ export function CommunityWorkspace({
       {composer && (
         <CommunityComposer
           communityId={id}
+          communityType={community?.type}
           {...composer}
           canAnnounce={["staff", "owner", "admin"].includes(role)}
           onClose={() => setComposer(null)}
