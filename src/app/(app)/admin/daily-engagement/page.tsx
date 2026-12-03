@@ -5,7 +5,7 @@ import {authenticatedFetch} from '@/lib/auth/authenticated-fetch';
 import {ArrowLeft,CalendarDays,CheckCircle2,Clock3,XCircle} from 'lucide-react';
 
 type Prompt={id:string;prompt_date:string;question:string;status:string};
-type Challenge={id:string;title:string;prompt:string;starts_at:string;ends_at:string;status:string};
+type Challenge={id:string;title:string;prompt:string;starts_at:string;ends_at:string;status:string;scope:string};
 type Slot={id:string;engagement_date:string;activity_type:'prompt'|'challenge';prompt_id:string|null;challenge_id:string|null;status:string};
 type Data={schedule:Slot[];prompts:Prompt[];challenges:Challenge[]};
 function lagosToday(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return [p.find(x=>x.type==='year')?.value,p.find(x=>x.type==='month')?.value,p.find(x=>x.type==='day')?.value].join('-')}
@@ -16,7 +16,7 @@ export default function DailyEngagementAdminPage(){
  const [error,setError]=useState('');const [message,setMessage]=useState('');
  const refresh=useCallback(async()=>{const next=await authenticatedFetch<Data>('/api/daily-engagement/admin',null,'GET');setData(next);},[]);
  useEffect(()=>{let alive=true;void refresh().catch(e=>{if(alive)setError(e instanceof Error?e.message:'Could not load calendar')}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[refresh]);
- const candidates=activityType==='prompt'?data.prompts.filter(p=>p.status==='approved'&&p.prompt_date===date):data.challenges.filter(c=>['scheduled','active'].includes(c.status)&&new Date(c.starts_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})<=date&&new Date(c.ends_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})>=date);
+ const candidates=activityType==='prompt'?data.prompts.filter(p=>p.status==='approved'&&p.prompt_date===date):data.challenges.filter(c=>c.scope==='national'&&['scheduled','active'].includes(c.status)&&new Date(c.starts_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})<=date&&new Date(c.ends_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})>=date);
  useEffect(()=>{setContentId(candidates[0]?.id??'')},[activityType,date,data.prompts,data.challenges]);
  const save=async()=>{if(!contentId||busy)return;setBusy(true);setError('');setMessage('');try{await authenticatedFetch('/api/daily-engagement/admin',{action:'schedule',date,activityType,contentId});await refresh();setMessage(activityType==='prompt'?'Daily Prompt scheduled for this date.':'Daily Challenge scheduled for this date.')}catch(e){setError(e instanceof Error?e.message:'Could not save schedule')}finally{setBusy(false)}};
  const cancel=async(slot:Slot)=>{if(busy)return;setBusy(true);setError('');setMessage('');try{await authenticatedFetch('/api/daily-engagement/admin',{action:'cancel',date:slot.engagement_date});await refresh();setMessage('Schedule cancelled. No featured activity will appear on that date.')}catch(e){setError(e instanceof Error?e.message:'Could not cancel schedule')}finally{setBusy(false)}};
@@ -32,7 +32,7 @@ export default function DailyEngagementAdminPage(){
     <label className="text-sm space-y-2">Featured activity<select value={activityType} onChange={e=>setActivityType(e.target.value as 'prompt'|'challenge')} className="block w-full rounded-xl border bg-background px-3 py-3 text-foreground"><option value="prompt">Daily Prompt</option><option value="challenge">Daily Challenge</option></select></label>
     <label className="text-sm space-y-2">Approved content<select value={contentId} onChange={e=>setContentId(e.target.value)} className="block w-full rounded-xl border bg-background px-3 py-3 text-foreground"><option value="">Select content</option>{candidates.map(item=><option key={item.id} value={item.id}>{activityType==='prompt'?(item as Prompt).question:(item as Challenge).title}</option>)}</select></label>
    </div>
-   {candidates.length===0&&<p className="text-sm text-amber-600">{activityType==='prompt'?'No approved prompt exists for this exact date. Create and approve one in Manage prompts.':'No scheduled/active challenge covers this date. Create and approve one in Manage challenges.'}</p>}
+   {candidates.length===0&&<p className="text-sm text-amber-600">{activityType==='prompt'?'No approved prompt exists for this exact date. Create and approve one in Manage prompts.':'No nationwide scheduled/active challenge covers this date. Create and approve a nationwide challenge in Manage challenges.'}</p>}
    <button disabled={busy||!contentId||!date} onClick={()=>void save()} className="min-h-11 rounded-full bg-primary px-5 py-2 font-semibold text-primary-foreground disabled:opacity-40">{busy?'Saving…':'Save daily activity'}</button>
    <p className="text-xs text-muted-foreground">Saving replaces the selected activity for that date. The database guarantees one schedule row per date; the other activity is not shown as the featured card.</p>
   </section>
