@@ -104,6 +104,18 @@ This remains a source-level audit only. No Node, TypeScript, browser, Expo, push
 - It resolves the persisted event using the authenticated actor, conversation, exact action and freshness window. This prevents a notification request for one kind of change from being attributed to a different, more recent group action.
 - Web and mobile group creation, detail updates, member additions/removals, role changes, ownership transfers, leaving and invite acceptance now pass the expected action.
 - Added focused web and mobile architecture assertions for this contract.
-- A fresh cross-platform source audit passed **31 of 31** targeted checks across the Phase 3/4 migration, RLS, message RPCs, notification endpoints, web/mobile UI integration and routing.
+- A fresh cross-platform source audit passed **33 of 33** targeted checks across the Phase 3/4 migration, RLS, message RPCs, notification endpoints, web/mobile UI integration and routing.
 
 This is still source-level verification. Node tests, TypeScript checks, browser/E2E, Expo runtime and push-delivery checks remain outstanding.
+
+
+## Follow-up service-worker notification parity (3 December 2026)
+
+The last inspected automatic preview build exposed a notification-worker regression: the TypeScript resolver routed group_invite to /messages/<conversationId>, while the generated service-worker bundle fell back to /notifications. The generated bundle had not kept pace with the group notification types.
+
+- Added group_invite, group_update and group_mention to the web conversation-target preflight.
+- Updated the generated public/notification-routing.js bundle to match the TypeScript resolver.
+- Added the same conversation-target preflight handling to mobile routing.
+- Added web and mobile architecture assertions for the group notification targets.
+
+A fresh source audit now passes **33 of 33** targeted checks. The failed preview's Node suite has not been rerun; no new preview was created to rerun it.
