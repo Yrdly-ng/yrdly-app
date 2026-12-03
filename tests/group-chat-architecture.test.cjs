@@ -90,7 +90,7 @@ test("web message surfaces expose group creation and management", () => {
 test("group event notifications are authorized by the persisted audit record", () => {
   const migration = read("supabase/migrations/20261203130000_group_notifications.sql");
   const route = read("src/app/api/notifications/group-event/route.ts");
-  assert.match(migration, /actor_id = auth\.uid\(\)/);
+  assert.match(route, /\.eq\("actor_id", user\.id\)/);
   assert.match(route, /audit\.actor_id !== user\.id/);
   assert.match(route, /MAX_EVENT_AGE_MS/);
   assert.match(route, /contains\("data", \{ auditId: audit\.id \}\)/);
