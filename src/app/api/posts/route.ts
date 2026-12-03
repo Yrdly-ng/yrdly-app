@@ -137,7 +137,7 @@ async function save(request: NextRequest, editing: boolean) {
         .eq('challenge_id',challengeId).eq('user_id',user.id).maybeSingle();
       if (priorEntry) return NextResponse.json({
         error:'You have already submitted an entry for this challenge. Your first entry is locked.',
-        already_submitted:true,post_id:priorEntry.id,
+        already_submitted:true,post_id:priorEntry.post_id,
       },{status:409});
     }
     return NextResponse.json({ error: 'Could not save post' }, { status: 500 });
