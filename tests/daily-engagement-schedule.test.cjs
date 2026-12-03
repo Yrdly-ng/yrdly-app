@@ -9,6 +9,8 @@ test('daily engagement schedule enforces one national activity per date and exac
   assert.match(sql,/activity_type = 'prompt' AND prompt_id IS NOT NULL AND challenge_id IS NULL/);
   assert.match(sql,/activity_type = 'challenge' AND challenge_id IS NOT NULL AND prompt_id IS NULL/);
   assert.match(sql,/AT TIME ZONE 'Africa\/Lagos'/);
+  assert.match(sql,/guard_daily_engagement_schedule_update/);
+  assert.match(sql,/OLD\\.engagement_date <=/);
 });
 
 test('admin scheduler validates admin identity and content date/type before writing', () => {
