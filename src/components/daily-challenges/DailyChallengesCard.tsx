@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Clock3, Flame, Gift, MoreHorizontal, Users } from 'lucide-react';
+import { Clock3, Flame, MoreHorizontal, Users } from 'lucide-react';
 
 type Reward = {
   reward_type: string;
@@ -113,7 +113,6 @@ export default function DailyChallengesCard() {
         <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full bg-[#176b51] text-6xl sm:h-36 sm:w-36 sm:text-7xl" aria-hidden>
           🎁
         </div>
-        <Link href="/challenges" aria-label="More Daily Challenges" className="absolute sr-only">More challenges</Link>
       </div>
 
       <div className="space-y-5 px-5 py-6 sm:px-7 sm:py-7">
