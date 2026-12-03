@@ -205,7 +205,7 @@ export function PeopleDirectory() {
       {!loading && searched && !error && people.length === 0 && (
         <div className="rounded-2xl border border-dashed border-border px-5 py-8 text-center">
           <p className="text-sm font-medium">No people found</p>
-          <p className="mt-1 text-xs text-muted-foreground">Try another name or spelling.</p>
+          <p className="mt-1 text-xs text-muted-foreground">{filter === "neighbors" ? "Set your home state, LGA and ward in your profile to find people in your area." : "Try another name or spelling."}</p>
         </div>
       )}
       {!loading && people.length > 0 && (
