@@ -20,11 +20,7 @@ CREATE INDEX IF NOT EXISTS daily_engagement_schedule_date_status_idx
   ON public.daily_engagement_schedule(engagement_date,status);
 ALTER TABLE public.daily_engagement_schedule ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.daily_engagement_schedule FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.daily_engagement_schedule TO anon, authenticated;
 GRANT ALL ON public.daily_engagement_schedule TO service_role;
-DROP POLICY IF EXISTS daily_engagement_schedule_public_read ON public.daily_engagement_schedule;
-CREATE POLICY daily_engagement_schedule_public_read ON public.daily_engagement_schedule
-  FOR SELECT TO anon, authenticated USING (status = 'scheduled');
 
 -- Preserve existing editorial calendars. Prompt rows are seeded first; a same-day
 -- conflict is intentionally left for an admin to resolve in the new calendar.
