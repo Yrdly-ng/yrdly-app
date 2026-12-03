@@ -41,7 +41,7 @@ export default function GroupInvitePage() {
         setStatus("error");
         return;
       }
-      await NotificationTriggers.onGroupEvent(data);
+      await NotificationTriggers.onGroupEvent(data, 'member_joined_by_invite');
       router.replace(`/messages/${data}`);
     })();
   }, [authLoading, token, user, router]);
