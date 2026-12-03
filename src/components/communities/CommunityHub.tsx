@@ -13,11 +13,11 @@ const CommunityDirectory = lazy(() =>
   })),
 );
 
-type Section = "people" | "businesses" | "groups";
+type Section = "people" | "businesses" | "clubs";
 const SECTIONS: { key: Section; label: string; icon: typeof Users }[] = [
   { key: "people", label: "People", icon: Users },
   { key: "businesses", label: "Businesses", icon: Store },
-  { key: "groups", label: "Groups", icon: UsersRound },
+  { key: "clubs", label: "Clubs", icon: UsersRound },
 ];
 
 export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
@@ -26,12 +26,12 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get("section");
   const [section, setSection] = useState<Section>(
-    requestedSection === "businesses" || requestedSection === "groups" ? requestedSection : "people",
+    requestedSection === "businesses" ? "businesses" : requestedSection === "clubs" || requestedSection === "groups" ? "clubs" : "people",
   );
 
   useEffect(() => {
-    if (requestedSection === "people" || requestedSection === "businesses" || requestedSection === "groups") {
-      setSection(requestedSection);
+    if (requestedSection === "people" || requestedSection === "businesses" || requestedSection === "clubs" || requestedSection === "groups") {
+      setSection(requestedSection === "groups" ? "clubs" : requestedSection);
     }
   }, [requestedSection]);
 
@@ -53,7 +53,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">YRDLY network</p>
           <h1 className="font-yrdly-display text-3xl font-bold tracking-tight sm:text-4xl">Community</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Discover people, businesses and groups across YRDLY.
+            Discover people, businesses and clubs across YRDLY.
           </p>
         </header>
       )}
@@ -76,7 +76,7 @@ export function CommunityHub({ showHeader = true }: { showHeader?: boolean }) {
       <section aria-label={`${section} directory`}>
         {section === "people" && <PeopleDirectory />}
         {section === "businesses" && <BusinessesScreen backTarget={businessBackTarget} />}
-        {section === "groups" && (
+        {section === "clubs" && (
           <Suspense fallback={<div className="space-y-3"><Skeleton className="h-24 w-full rounded-2xl" /><Skeleton className="h-24 w-full rounded-2xl" /></div>}>
             <CommunityDirectory embedded communityType="interest" />
           </Suspense>
