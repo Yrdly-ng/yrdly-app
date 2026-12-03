@@ -97,7 +97,7 @@ test("group event notifications are authorized by the persisted audit record", (
   assert.match(route, /member_role_changed/);
   assert.match(route, /ownership_transferred/);
   assert.match(route, /member_removed/);
-  assert.match(route, /membershipPreferences/);
+  assert.match(route, /\.select\("user_id,added_by,muted_until"\)/);
   assert.match(route, /muted_until/);
 });
 
