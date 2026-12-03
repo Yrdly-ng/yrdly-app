@@ -609,6 +609,15 @@ BEGIN
   IF p_role NOT IN ('admin', 'member') THEN
     RAISE EXCEPTION 'A member role must be admin or member';
   END IF;
+  IF p_role = 'admin' AND NOT EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = p_member_id
+      AND NOT COALESCE(u.is_banned, false)
+      AND NOT COALESCE(u.is_suspended, false)
+      AND COALESCE(u.status, 'active') = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Only active accounts can become group admins';
+  END IF;
 
   UPDATE public.conversation_members SET role = p_role
   WHERE conversation_id = p_conversation_id AND user_id = p_member_id;
@@ -654,6 +663,15 @@ BEGIN
   WHERE conversation_id = p_conversation_id AND user_id = p_new_owner_id AND status = 'active';
   IF v_role IS DISTINCT FROM 'owner' OR v_new_role IS NULL OR p_new_owner_id = v_user_id THEN
     RAISE EXCEPTION 'Only the owner can transfer ownership to another active member' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = p_new_owner_id
+      AND NOT COALESCE(u.is_banned, false)
+      AND NOT COALESCE(u.is_suspended, false)
+      AND COALESCE(u.status, 'active') = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Only an active account can become group owner';
   END IF;
 
   UPDATE public.conversation_members SET role = 'admin'
