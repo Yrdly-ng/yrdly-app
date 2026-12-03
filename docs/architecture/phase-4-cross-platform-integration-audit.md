@@ -1,0 +1,88 @@
+# YRDLY Phase 4 — Cross-platform integration audit
+
+**Date:** 3 December 2026  
+**Status:** Source implementation and independent source audit PASS; runtime verification deferred to Phase 5  
+**Implementation branches:** `feat/group-messaging-phase-3` in `yrdly-app` and `yrdly-mobile`
+
+## What changed
+
+### Group membership and administration notifications
+
+- Added a server-side group-event notification endpoint at `/api/notifications/group-event`.
+- The endpoint does not trust a client-supplied action or recipient list. It verifies the persisted `group_chat_audit_log` row, checks that the authenticated user is its actor, enforces a short event age, and derives recipients from current group membership and the audit metadata.
+- New members receive `group_invite` notifications. Existing members receive `group_update` notifications.
+- Notifications cover group creation/member additions, removals, role changes, ownership transfers, members leaving, invite-link joins, and group detail changes.
+- A removed member is notified, but the notification does not deep-link them into a conversation they are no longer authorized to read.
+- Web and mobile trigger the same endpoint after the relevant successful group actions and after invite acceptance.
+
+### Group-message mentions
+
+- Group messages now recognize manually typed `@username` mentions.
+- Mention matching is restricted to active, unmuted members of that group. Non-members, the sender and muted members do not receive mention notifications.
+- Mentioned members receive one `group_mention` notification instead of a duplicate generic message notification for the same message.
+- The message text is not copied into the lock-screen push body; the push says that the user was mentioned in a group chat.
+- Both web and mobile composers now hint that `@username` can be used to mention a member.
+
+### Notification preferences, navigation and reliability
+
+- Added `group_update` and `group_mention` notification types. Existing `group_invite` remains in use.
+- All three group notification types follow the user's global Messages notification preference.
+- Per-conversation mute suppresses group message and mention notifications for that conversation. Group membership/admin updates and invitations remain separate notifications, and muting one group does not suppress unrelated notification categories.
+- Web and mobile notification routing opens the relevant group conversation for group invites, updates and mentions. Removed-member notices return to the Messages list instead.
+- Added a dedicated **Messages** filter to both notification screens.
+- Push payload allow-lists now retain the group identifiers and event metadata needed for routing. Group mention pushes use a short expiry and a privacy-safe body.
+- Added database uniqueness constraints for per-user group message/mention delivery and per-user group event/invite delivery. API retry handling treats unique-key conflicts as already delivered.
+
+## Main implementation files
+
+### Web — `Yrdly-ng/yrdly-app`
+
+- `supabase/migrations/20261203130000_group_notifications.sql`
+- `src/app/api/notifications/group-event/route.ts`
+- `src/app/api/notifications/group-message/route.ts`
+- `src/lib/notifications/notification-service.ts`
+- `src/lib/notifications/notification-triggers.ts`
+- `src/lib/notifications/notification-routing.ts`
+- `src/lib/notifications/server-notification-service.ts`
+- `src/components/notifications/NotificationsScreen.tsx`
+- `src/components/messages/CreateGroupChatDialog.tsx`
+- `src/components/messages/GroupChatDetailsDialog.tsx`
+- `src/components/messages/ConversationScreen.tsx`
+- `supabase/functions/send-push-notification/index.ts`
+- `tests/group-chat-architecture.test.cjs`
+
+### Mobile — `Yrdly-ng/yrdly-mobile`
+
+- `src/lib/notifications/notification-service.ts`
+- `src/lib/notifications/notification-triggers.ts`
+- `src/lib/notifications/notification-routing.ts`
+- `src/app/notifications.tsx`
+- `src/app/(tabs)/messages.tsx`
+- `src/app/chat/[id].tsx`
+- `src/app/group-invite/[token].tsx`
+- `src/components/messages/GroupChatDetailsSheet.tsx`
+- `tests/group-chat-architecture.test.cjs`
+
+## Independent Phase 4 source audit
+
+A post-edit source audit checked 62 implementation conditions across the new migration, event and message notification endpoints, web/mobile triggers, notification routing and filters, push preference handling, and group UI call sites. **62 of 62 checks passed.**
+
+Read-only database verification before adding the migration found no existing notification rows using the new `messageId` or `auditId` deduplication keys, so the proposed partial unique indexes do not conflict with existing rows.
+
+## Test execution limitation
+
+The focused Node architecture tests and `test:group-chat` scripts are present in both repositories. They have not been executed, and no TypeScript, browser, Expo or push-delivery runtime test has been run in this environment. Phase 5 remains the execution and production-readiness gate.
+
+## Phase 4 audit decision
+
+**PASS — Group notifications and mention handling are implemented at source level across web and mobile, and the independent source audit passed.**
+
+This is not a production release approval:
+- The Phase 3 and Phase 4 SQL migrations remain committed to the feature branch and have **not** been applied to the live database.
+- No production data or schema was changed.
+- No PR was opened or merged.
+- No Vercel preview or deployment was created.
+- No mobile build was created.
+- Daily prompts were not touched.
+
+Phase 5 will focus on executing the focused architecture tests, validating SQL and RLS behavior against a disposable/test database, checking web/mobile integration, and recording any remaining production-readiness blockers.
