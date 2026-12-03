@@ -173,10 +173,10 @@ export function ConversationScreen({
   const handleEditMessage = async (msgId: string, newText: string) => {
     if (!user || !newText.trim()) return;
     try {
-      const { error } = await supabase
-        .from("messages")
-        .update({ text: newText.trim() })
-        .eq("id", msgId);
+      const { error } = await supabase.rpc("edit_message", {
+        p_message_id: msgId,
+        p_text: newText.trim(),
+      });
       if (error) throw error;
       setMessages((prev) =>
         prev.map((m) => (m.id === msgId ? { ...m, text: newText.trim() } : m)),
