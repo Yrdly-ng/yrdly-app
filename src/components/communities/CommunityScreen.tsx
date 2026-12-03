@@ -133,6 +133,7 @@ export function CommunityScreen({
   const [pendingRequests, setPendingRequests] = useState<
     { id: string; from_user: PublicPerson }[]
   >([]);
+  const [sentRequests, setSentRequests] = useState<{ id: string; user: PublicPerson }[]>([]);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [allDiscovered, setAllDiscovered] = useState<PublicPerson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -229,6 +230,7 @@ export function CommunityScreen({
     let disposed = false;
     setFriends([]);
     setPendingRequests([]);
+    setSentRequests([]);
     setFollowingIds([]);
     setCircleError(false);
     if (!userId || authLoading) {
@@ -282,12 +284,21 @@ export function CommunityScreen({
           ? [{ id: row.follower_id, from_user: person }]
           : [];
       });
-      return { friends, requests, outgoing: [...outgoing] };
+      const sent = following.data.flatMap((row) => {
+        const person = publicPerson(
+          Array.isArray(row.following) ? row.following[0] : row.following,
+        );
+        return person && !incoming.has(row.following_id)
+          ? [{ id: row.following_id, user: person }]
+          : [];
+      });
+      return { friends, requests, sent, outgoing: [...outgoing] };
     })
       .then((result) => {
         if (disposed) return;
         setFriends(result.friends);
         setPendingRequests(result.requests);
+        setSentRequests(result.sent);
         setFollowingIds(result.outgoing);
       })
       .catch(() => {
@@ -360,6 +371,20 @@ export function CommunityScreen({
       supabase.removeChannel(channel);
     };
   }, [currentUser, fetchData]);
+
+  const handleCancelSentRequest = async (targetId: string) => {
+    if (!currentUser) return;
+    const { error } = await supabase
+      .from("followers")
+      .delete()
+      .eq("follower_id", currentUser.id)
+      .eq("following_id", targetId);
+    if (error) {
+      toast({ title: "Could not cancel request", description: error.message, variant: "destructive" });
+      return;
+    }
+    fetchData();
+  };
 
   const handleMessageFriend = async (friendId: string) => {
     if (!currentUser) return;
@@ -616,6 +641,29 @@ export function CommunityScreen({
                       </GlassCard>
                     );
                   })}
+                </div>
+              </section>
+            )}
+
+            {sentRequests.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="text-sm font-bold text-foreground tracking-wide uppercase font-yrdly-display">
+                  Sent Requests ({sentRequests.length})
+                </h2>
+                <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-2">
+                  {sentRequests.map(({ id, user }) => (
+                    <GlassCard key={id} className="rounded-2xl" contentClassName="flex items-center justify-between gap-3 p-3.5 w-full">
+                      <Avatar className="w-11 h-11 cursor-pointer" onClick={() => router.push(`/profile/${user.id}`)}>
+                        <AvatarImage src={user.avatar_url} />
+                        <AvatarFallback>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{user.name}</p>
+                        <p className="text-xs text-muted-foreground">Request pending</p>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => void handleCancelSentRequest(id)}>Cancel</Button>
+                    </GlassCard>
+                  ))}
                 </div>
               </section>
             )}
