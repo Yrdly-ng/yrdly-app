@@ -18,12 +18,12 @@ test("Explore Discover preserves Nearby, Communities and My circle as the outer 
   assert.ok(explore.includes('params.set("mode", mode)'));
 });
 
-test("the unified Community destination exposes People, Businesses, and Groups", () => {
+test("the unified Community destination exposes People, Businesses, and Clubs", () => {
   const hub = read("src/components/communities/CommunityHub.tsx");
   for (const expected of [
     'key: "people", label: "People"',
     'key: "businesses", label: "Businesses"',
-    'key: "groups", label: "Groups"',
+    'key: "clubs", label: "Clubs"',
     "<PeopleDirectory />",
     "<BusinessesScreen",
     "<CommunityDirectory embedded communityType=\"interest\" />",
@@ -45,7 +45,7 @@ test("people search uses the shared privacy-safe server RPC and supports the sam
     'p_filter: filter',
     'p_limit: PAGE_SIZE',
     'p_offset: nextPage * PAGE_SIZE',
-    'type PeopleFilter = "all" | "neighbors" | "mutuals"',
+    'type PeopleFilter = "recommended" | "all" | "neighbors" | "mutuals"',
     'router.push(`/profile/${person.id}`)',
   ]) {
     assert.ok(people.includes(expected), `People search should include ${expected}`);
