@@ -38,7 +38,10 @@ function getNotificationDestination(input) {
             return profileId ? `/profile/${profileId}` : "/community";
         }
         case "message":
-        case "message_reaction": {
+        case "message_reaction":
+        case "group_invite":
+        case "group_update":
+        case "group_mention": {
             const conversationId = firstId(data?.conversationId, data?.conversation_id, relatedId);
             return conversationId ? `/messages/${conversationId}` : "/messages";
         }
