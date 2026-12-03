@@ -10,6 +10,8 @@ on:
       - 'src/components/daily-challenges/DailyChallengesCard.tsx'
       - 'supabase/functions/dispatch-daily-prompts/**'
       - 'supabase/migrations/*daily_engagement_schedule.sql'
+      - 'supabase/migrations/*lock_daily_challenge_submissions.sql'
+      - 'src/app/(app)/challenges/[id]/page.tsx'
       - 'tests/daily-engagement-schedule.test.cjs'
       - '.github/workflows/daily-engagement-schedule.yml'
 permissions:
