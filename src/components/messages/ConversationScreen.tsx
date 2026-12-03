@@ -336,6 +336,24 @@ export function ConversationScreen({
     };
   }, [conversation?.id]);
 
+  useEffect(() => {
+    if (!user?.id || conversation?.type !== "group") {
+      setGroupRole(null);
+      return;
+    }
+    let active = true;
+    void supabase.from("conversation_members")
+      .select("role")
+      .eq("conversation_id", conversation.id)
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setGroupRole((data?.role as "owner" | "admin" | "member" | undefined) || null);
+      });
+    return () => { active = false; };
+  }, [user?.id, conversation?.id, conversation?.type]);
+
   /* ── Load messages ── */
   useEffect(() => {
     if (!conversation) return;
