@@ -43,7 +43,7 @@ test('web people discovery uses the shared privacy-safe server RPC', () => {
   assert.match(people, /p_filter: filter/);
   assert.match(people, /p_limit: PAGE_SIZE/);
   assert.match(people, /p_offset: nextPage \* PAGE_SIZE/);
-  assert.match(people, /type PeopleFilter = "all" \| "mutuals" \| "sellers"/);
+  assert.match(people, /type PeopleFilter = "recommended" \| "all" \| "neighbors" \| "mutuals"/);
   assert.doesNotMatch(people, /\.from\("public_profiles"\)/);
   assert.doesNotMatch(people, /profile\?\.blocked_users/);
 });
