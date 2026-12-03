@@ -212,7 +212,7 @@ export function CommunityDirectory({
   );
   return (
     <Container
-      aria-label={embedded ? "Community directory" : undefined}
+      aria-label={embedded ? (communityType === "interest" ? "Club directory" : "Community directory") : undefined}
       className={
         embedded
           ? "w-full min-w-0 space-y-6 pb-8 font-yrdly-body"
