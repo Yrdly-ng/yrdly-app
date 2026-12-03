@@ -45,6 +45,7 @@ test('challenge participation is one immutable submission per user per challenge
  const migration=fs.readFileSync('supabase/migrations/20261203200000_lock_daily_challenge_submissions.sql','utf8');
  const api=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
  const detail=fs.readFileSync('src/app/(app)/challenges/[id]/page.tsx','utf8');
+ const postApi=fs.readFileSync('src/app/api/posts/route.ts','utf8');
  assert.match(migration,/CREATE UNIQUE INDEX IF NOT EXISTS posts_daily_challenge_one_submission_per_user/);
  assert.match(migration,/NEW\.text IS DISTINCT FROM OLD\.text/);
  assert.match(migration,/NEW\.image_urls IS DISTINCT FROM OLD\.image_urls/);
@@ -52,5 +53,7 @@ test('challenge participation is one immutable submission per user per challenge
  assert.match(migration,/guard_daily_challenge_submission_delete/);
  assert.match(migration,/A submitted challenge entry cannot be deleted/);
  assert.match(api,/own_submission: ownSubmission/);
+ assert.match(postApi,/already_submitted:true/);
+ assert.match(postApi,/eq\('daily_challenge_id',challenge\.id\)\.eq\('user_id',user\.id\)/);
  assert.match(detail,/You’ve already joined this challenge/);
 });
