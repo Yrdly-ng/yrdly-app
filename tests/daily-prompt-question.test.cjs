@@ -14,10 +14,11 @@ async function readQuestion({ id = ID, status = 'approved', date = '2026-11-16',
   const calls = [];
   const clock = compile('src/lib/daily-prompts/daily-prompt-clock.ts', () => {}, { env: { DAILY_PROMPTS_ENABLED: String(enabled) } });
   const query = { select(value) { calls.push(['select', value]); return this; }, eq(key, value) { calls.push([key, value]); return this; }, async maybeSingle() { return { data: { id: ID, status, prompt_date: date, question: 'What is your favourite restaurant in your area?', category: 'food' }, error }; } };
+  const scheduleQuery = { select(value) { calls.push(['schedule-select', value]); return this; }, eq(key, value) { calls.push(['schedule-' + key, value]); return this; }, async maybeSingle() { return { data: { activity_type: 'prompt', prompt_id: ID }, error: null }; } };
   const route = compile('src/app/api/daily-prompts/route.ts', name => {
     if (name === 'next/server') return { NextResponse: { json: (body, options = {}) => ({ body, status: options.status || 200 }) } };
     if (name.endsWith('supabase-server')) return { getAuthenticatedUser: async () => ({ data: { user: null }, error: null }) };
-    if (name.endsWith('supabase-admin')) return { supabaseAdmin: { from: () => query } };
+    if (name.endsWith('supabase-admin')) return { supabaseAdmin: { from: table => table === 'daily_engagement_schedule' ? scheduleQuery : query } };
     if (name.endsWith('daily-prompt-clock')) return { ...clock, lagosPromptClock: () => clock.lagosPromptClock(now), isVisiblePrompt: prompt => clock.isVisiblePrompt(prompt, now) };
     throw new Error(name);
   });
