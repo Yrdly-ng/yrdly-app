@@ -126,3 +126,14 @@ test("web notifications include a Messages filter for group events", () => {
   assert.match(screen, /"group_update"/);
   assert.match(screen, /"group_mention"/);
 });
+
+test("group notification retries are protected by database uniqueness", () => {
+  const migration = read("supabase/migrations/20261203130000_group_notifications.sql");
+  const groupEvent = read("src/app/api/notifications/group-event/route.ts");
+  const groupMessage = read("src/app/api/notifications/group-message/route.ts");
+  assert.match(migration, /notifications_group_message_delivery_unique/);
+  assert.match(migration, /notifications_group_event_delivery_unique/);
+  assert.match(groupEvent, /code\?: string/);
+  assert.match(groupMessage, /code\?: string/);
+  assert.match(groupEvent, /group_invite/);
+});
