@@ -34,7 +34,7 @@ export default function DailyEngagementAdminPage(){
    </div>
    {candidates.length===0&&<p className="text-sm text-amber-600">{activityType==='prompt'?'No approved prompt exists for this exact date. Create and approve one in Manage prompts.':'No nationwide scheduled/active challenge covers this date. Create and approve a nationwide challenge in Manage challenges.'}</p>}
    <button disabled={busy||!selectedContentId||!date} onClick={()=>void save()} className="min-h-11 rounded-full bg-primary px-5 py-2 font-semibold text-primary-foreground disabled:opacity-40">{busy?'Saving…':'Save daily activity'}</button>
-   <p className="text-xs text-muted-foreground">Saving replaces the selected activity for that date. The database guarantees one schedule row per date; the other activity is not shown as the featured card.</p>
+   <p className="text-xs text-muted-foreground">Saving replaces the selected activity for future dates. Once a Nigeria-local day begins, its activity choice is locked; admins can still cancel that day as an emergency stop. Only the selected activity is shown as the featured card.</p>
   </section>
   {error&&<p role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm text-red-500">{error}</p>}
   {message&&<p role="status" className="text-sm text-primary">{message}</p>}
