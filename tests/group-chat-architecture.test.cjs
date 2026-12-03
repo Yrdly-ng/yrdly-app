@@ -16,7 +16,9 @@ test("group membership is the source of truth for group reads and writes", () =>
 test("clients cannot create system messages or directly mutate protected message metadata", () => {
   assert.match(migration, /COALESCE\(message_type, 'user'\) = 'user'[\s\S]*?system_event IS NULL/);
   assert.match(migration, /REVOKE UPDATE ON public\.messages FROM authenticated/);
+  assert.match(migration, /REVOKE UPDATE \([\s\S]*?deleted_for_everyone_by[\s\S]*?\) ON public\.messages FROM authenticated/);
   assert.match(migration, /GRANT UPDATE \(text, image_url, video_url, media_url, media_type, read_by, deleted_by, is_read\)/);
+  assert.match(migration, /System messages are immutable/);
   assert.match(migration, /deleted_for_everyone_at/);
 });
 
