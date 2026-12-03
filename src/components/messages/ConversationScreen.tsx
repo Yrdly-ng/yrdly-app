@@ -705,11 +705,12 @@ export function ConversationScreen({
       if (message.local_video && message.video_url)
         URL.revokeObjectURL(message.video_url);
       if (result.data && conversation) {
-        void import("@/lib/notifications/notification-triggers").then(({ NotificationTriggers }) => {
+        void import("@/lib/notifications/notification-triggers").then(async ({ NotificationTriggers }) => {
           if (conversation.type === "group") {
-            return NotificationTriggers.onGroupMessageSent(message.conversation_id, message.id);
+            await NotificationTriggers.onGroupMessageSent(message.conversation_id, message.id);
+            return;
           }
-          return Promise.all(conversation.participant_ids.filter((id) => id !== owner).map((recipient) =>
+          await Promise.all(conversation.participant_ids.filter((id) => id !== owner).map((recipient) =>
             NotificationTriggers.onMessageSent(recipient, message.conversation_id),
           ));
         }).catch(() => {});
