@@ -1540,7 +1540,7 @@ export function ConversationScreen({
             <input
               type="text"
               aria-label="Message"
-              placeholder="Message..."
+              placeholder={conversation?.type === "group" ? "Message… use @username to mention" : "Message..."}
               value={newMessage}
               onChange={(e) => {
                 setNewMessage(e.target.value);
