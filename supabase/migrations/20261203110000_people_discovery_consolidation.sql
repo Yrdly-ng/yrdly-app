@@ -154,6 +154,32 @@ AS $search_people_public$
   );
 $search_people_public$;
 
+CREATE OR REPLACE FUNCTION public.nearby_people(
+  p_latitude double precision,
+  p_longitude double precision,
+  p_radius_meters integer DEFAULT 10000,
+  p_filter text DEFAULT 'all',
+  p_search text DEFAULT NULL,
+  p_limit integer DEFAULT 20,
+  p_offset integer DEFAULT 0
+)
+RETURNS TABLE(
+  id uuid,
+  name text,
+  avatar_url text,
+  username text,
+  phone_verified boolean,
+  distance_band text
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $nearby_people_public$
+  SELECT * FROM private.query_nearby_people(
+    p_latitude, p_longitude, p_radius_meters, p_filter, p_search, p_limit, p_offset
+  );
+$nearby_people_public$;
+
 CREATE OR REPLACE FUNCTION private.query_nearby_people(
   p_latitude double precision,
   p_longitude double precision,
