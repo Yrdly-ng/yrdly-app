@@ -341,6 +341,7 @@ export function ConversationScreen({
       setGroupRole(null);
       return;
     }
+    void supabase.rpc("unhide_group_conversation", { p_conversation_id: conversation.id }).then(() => {});
     let active = true;
     void supabase.from("conversation_members")
       .select("role")
