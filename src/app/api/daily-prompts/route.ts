@@ -15,6 +15,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid question' }, { status: 400 });
   if (promptId === null && hour < 7)
     return NextResponse.json({ date, prompt: null, hasAnswered: false }, { headers: { 'Cache-Control': 'no-store' } });
+
+  // Current-day prompts are visible only when the admin calendar selects Prompt.
+  // Explicit promptId links remain available for historical answers and old notifications.
+  if (promptId === null) {
+    const { data: slot, error: slotError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,prompt_id').eq('engagement_date',date).eq('status','scheduled').maybeSingle();
+    if (slotError) return NextResponse.json({ error:'Question unavailable' },{status:503});
+    if (slot?.activity_type !== 'prompt' || !slot.prompt_id)
+      return NextResponse.json({ date, prompt:null, hasAnswered:false },{headers:{'Cache-Control':'no-store'}});
+  }
+
   let query = supabaseAdmin.from('daily_prompts')
     .select('id,prompt_date,question,category,status').eq('status', 'approved');
   query = promptId === null ? query.eq('prompt_date', date) : query.eq('id', promptId);
