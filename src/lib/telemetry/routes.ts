@@ -1,5 +1,6 @@
 // Only registered page templates leave the browser. IDs, usernames and query strings do not.
 export const pageRoutes = [
+  "/admin",
   "/events/team",
   "/events/[id]/team",
   "/profile/payouts/[payoutId]",
