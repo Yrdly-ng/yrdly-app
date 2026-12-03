@@ -13,7 +13,23 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null);
-  if (!body || typeof body.conversationId !== "string" || !UUID.test(body.conversationId)) {
+  const allowedActions = new Set([
+    "group_created",
+    "members_added",
+    "member_removed",
+    "member_role_changed",
+    "ownership_transferred",
+    "member_left",
+    "member_joined_by_invite",
+    "group_updated",
+  ]);
+  if (
+    !body ||
+    typeof body.conversationId !== "string" ||
+    !UUID.test(body.conversationId) ||
+    typeof body.action !== "string" ||
+    !allowedActions.has(body.action)
+  ) {
     return NextResponse.json({ error: "Invalid group event" }, { status: 400 });
   }
 
@@ -32,6 +48,7 @@ export async function POST(request: NextRequest) {
     .select("id,conversation_id,actor_id,target_user_id,action,metadata,created_at")
     .eq("conversation_id", body.conversationId)
     .eq("actor_id", user.id)
+    .eq("action", body.action)
     .gte("created_at", new Date(Date.now() - MAX_EVENT_AGE_MS).toISOString())
     .order("created_at", { ascending: false })
     .limit(1)
