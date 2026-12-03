@@ -133,20 +133,9 @@ export class NotificationTriggers {
     }
   }
 
-  static async onGroupEvent(conversationId: string, actorId: string) {
+  static async onGroupEvent(conversationId: string) {
     try {
-      const { data: event, error } = await supabase
-        .from('group_chat_audit_log')
-        .select('id')
-        .eq('conversation_id', conversationId)
-        .eq('actor_id', actorId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) throw error;
-      if (event?.id) {
-        await NotificationService.createGroupEventNotifications(conversationId, event.id);
-      }
+      await NotificationService.createGroupEventNotifications(conversationId);
     } catch (error) {
       console.error('Error creating group event notifications:', error);
     }
