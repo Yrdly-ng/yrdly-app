@@ -16,7 +16,7 @@ Phase 5 is the final validation gate for the People, Communities/Clubs and Group
 - Mobile group-chat integration source checks: **10/10 passed**.
 - The web and mobile `test:group-chat` scripts are present.
 - Every file path referenced by the two focused architecture test files exists on its respective feature branch.
-- The web architecture test file contains 14 focused test cases; the mobile architecture test file contains its focused group-chat and notification tests.
+- The web architecture test file contains 14 focused test cases; the mobile architecture test file contains 8 focused group-chat and notification test cases.
 - The message editor on both platforms now calls the server-authorized `edit_message` RPC. The migration enforces author ownership, active conversation access, non-deleted user-message status and a 15-minute edit window.
 - Direct authenticated UPDATE grants on messages are limited to read receipts. Per-user message deletion is handled by the protected RPC, not by a client-controlled `deleted_by` update.
 - Group event notifications are derived from a recent persisted audit event on the server. The route honours per-group mute settings and does not expose the audit table to ordinary members.
