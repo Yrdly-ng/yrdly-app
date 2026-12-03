@@ -161,7 +161,6 @@ export function GroupChatDetailsDialog({
         p_conversation_id: conversationId, p_member_ids: selected,
       });
       if (error) throw error;
-      await NotificationTriggers.onGroupMembersAdded(conversationId, selected, currentUserId);
       await NotificationTriggers.onGroupEvent(conversationId, currentUserId);
       setSelected([]);
       toast.success("Members added");
