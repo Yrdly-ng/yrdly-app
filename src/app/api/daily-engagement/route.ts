@@ -6,7 +6,7 @@ import { lagosPromptClock, DAILY_PROMPTS_ENABLED } from '@/lib/daily-prompts/dai
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
-  const { date } = lagosPromptClock();
+  const { date, hour } = lagosPromptClock();
   const empty = { date, activityType: null, prompt: null, challenge: null };
   const { data: slot, error } = await supabaseAdmin.from('daily_engagement_schedule')
     .select('activity_type,prompt_id,challenge_id')
@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   if (error) return NextResponse.json({error:'Daily engagement is temporarily unavailable'},{status:503});
   if (!slot) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
   if (slot.activity_type === 'prompt') {
+    if (hour < 7) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
     if (!DAILY_PROMPTS_ENABLED() || !slot.prompt_id) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
     const {data:prompt,error:promptError}=await supabaseAdmin.from('daily_prompts')
       .select('id,prompt_date,question,category,status').eq('id',slot.prompt_id).eq('status','approved').maybeSingle();
