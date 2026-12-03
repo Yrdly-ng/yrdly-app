@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     const mentionNames = typeof message?.text === 'string'
       ? Array.from(
           new Set(
-            Array.from(message.text.matchAll(/(?:^|[^a-zA-Z0-9_.-])@([a-zA-Z0-9_.-]+)/g))
+            Array.from(message.text.matchAll(/(?:^|\s)@([a-zA-Z0-9_.-]+)/g))
               .map((match) => match[1].toLowerCase())
           )
         )
