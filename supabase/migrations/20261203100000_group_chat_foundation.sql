@@ -912,7 +912,7 @@ BEGIN
   IF p_expires_at IS NULL OR p_expires_at < now() + interval '1 minute' OR p_expires_at > now() + interval '30 days' THEN
     RAISE EXCEPTION 'Invite links must expire within 30 days';
   END IF;
-  IF p_max_uses NOT BETWEEN 1 AND 100 THEN
+  IF p_max_uses IS NULL OR p_max_uses NOT BETWEEN 1 AND 100 THEN
     RAISE EXCEPTION 'Invite use limit must be between 1 and 100';
   END IF;
 
