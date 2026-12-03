@@ -99,5 +99,5 @@ This is a source and live-policy pass, not a production release approval. The im
 - Legacy `groups` route parameters continue to resolve.
 - Official ward/LGA community creation remains separate from user-submitted Clubs.
 - Daily prompts were not touched.
-- No Vercel preview or deployment was created.
+- Feature-branch commits during this phase triggered **9 automatic Vercel preview deployment records** for `yrdly-app`. These were not intentionally requested; the cause was identified in the later deployment-quota audit. No production deployment was created for this phase.
 - No mobile build was created.
