@@ -26,7 +26,7 @@ test('web community member queries default to active memberships and expose bann
   assert.match(hub, /CommunityDirectory embedded communityType="interest"/);
   assert.match(directory, /communityType/);
   assert.match(directory, /Discover Clubs/);
-  assert.match(workspace, /This group is just getting started/);
+  assert.match(workspace, /This club is just getting started/);
   assert.match(directory, /visibleInvitations/);
   assert.match(directory, /visibleSubmissions/);
   assert.match(directory, /Quiet lately/);
