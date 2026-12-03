@@ -48,6 +48,8 @@ test('challenge participation is one immutable submission per user per challenge
  assert.match(migration,/NEW\.text IS DISTINCT FROM OLD\.text/);
  assert.match(migration,/NEW\.image_urls IS DISTINCT FROM OLD\.image_urls/);
  assert.match(migration,/Challenge submission is locked after the first entry/);
+ assert.match(migration,/guard_daily_challenge_submission_delete/);
+ assert.match(migration,/A submitted challenge entry cannot be deleted/);
  assert.match(api,/own_submission: ownSubmission/);
  assert.match(detail,/You’ve already joined this challenge/);
 });
