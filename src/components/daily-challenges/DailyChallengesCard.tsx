@@ -107,7 +107,7 @@ export default function DailyChallengesCard() {
             <Flame className="h-8 w-8 shrink-0 text-[#f7cf70]" strokeWidth={2.2} />
             <span className="text-base font-extrabold tracking-wide sm:text-xl">YRDLY DAILY CHALLENGE</span>
           </div>
-          <p className="text-base text-[#c5e3d7] sm:text-lg">Today's reward</p>
+          <p className="text-base text-[#c5e3d7] sm:text-lg">Today&apos;s reward</p>
           <p className="mt-1 text-4xl font-black leading-tight tracking-tight sm:text-5xl">{reward.amount}</p>
           <p className="mt-2 text-sm text-[#c5e3d7] sm:text-lg">{reward.detail}</p>
         </div>
