@@ -6,6 +6,7 @@ on:
       - 'src/app/(app)/admin/daily-engagement/**'
       - 'src/app/api/daily-engagement/**'
       - 'src/app/api/daily-prompts/route.ts'
+      - 'src/app/api/posts/route.ts'
       - 'src/app/api/cron/daily-prompts/route.ts'
       - 'src/components/daily-challenges/DailyChallengesCard.tsx'
       - 'supabase/functions/dispatch-daily-prompts/**'
