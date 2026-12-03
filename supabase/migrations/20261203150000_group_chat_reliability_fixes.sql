@@ -136,5 +136,32 @@ BEFORE INSERT OR UPDATE OF reply_to_message_id, conversation_id ON public.messag
 FOR EACH ROW
 EXECUTE FUNCTION public.guard_message_reply_target();
 
+-- The notification type is guarded by a database allowlist. Preserve the
+-- deployed expression and add the new group_message type without weakening it.
+DO $migration$
+DECLARE
+  existing_expression text;
+BEGIN
+  SELECT pg_get_expr(conbin, conrelid) INTO existing_expression
+  FROM pg_constraint
+  WHERE conrelid = 'public.notifications'::regclass
+    AND conname = 'notifications_type_check'
+    AND contype = 'c';
+
+  IF existing_expression IS NULL THEN
+    RAISE EXCEPTION 'Expected notifications_type_check constraint is missing';
+  END IF;
+
+  ALTER TABLE public.notifications DROP CONSTRAINT notifications_type_check;
+  EXECUTE format(
+    'ALTER TABLE public.notifications ADD CONSTRAINT notifications_type_check CHECK ((%s) OR type = ANY(%L::text[])) NOT VALID',
+    existing_expression,
+    '{group_message}'
+  );
+END;
+$migration$;
+
+ALTER TABLE public.notifications VALIDATE CONSTRAINT notifications_type_check;
+
 COMMIT;
 NOTIFY pgrst, 'reload schema';
