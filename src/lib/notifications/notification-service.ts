@@ -103,8 +103,8 @@ export class NotificationService {
     await authenticatedFetch('/api/notifications/group-message', { conversationId, messageId });
   }
 
-  static async createGroupEventNotifications(conversationId: string): Promise<void> {
-    await authenticatedFetch('/api/notifications/group-event', { conversationId });
+  static async createGroupEventNotifications(conversationId: string, action: string): Promise<void> {
+    await authenticatedFetch('/api/notifications/group-event', { conversationId, action });
   }
 
   /**
