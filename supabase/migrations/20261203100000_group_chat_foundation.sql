@@ -530,7 +530,16 @@ BEGIN
     ORDER BY x
   ) INTO v_new_members;
 
-  IF cardinality(v_new_members) = 0 THEN RETURN 0; END IF;
+  IF cardinality(v_new_members) = 0 THEN
+    UPDATE public.conversations
+    SET participant_ids = ARRAY(
+      SELECT cm.user_id FROM public.conversation_members cm
+      WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active'
+      ORDER BY cm.user_id
+    )
+    WHERE id = p_conversation_id;
+    RETURN 0;
+  END IF;
   IF cardinality(v_new_members) > 50 OR v_active_count + cardinality(v_new_members) > 100 THEN
     RAISE EXCEPTION 'A group can have at most 100 members; add fewer people';
   END IF;
@@ -590,9 +599,9 @@ BEGIN
 
   UPDATE public.conversations
   SET participant_ids = ARRAY(
-        SELECT DISTINCT x
-        FROM unnest(COALESCE(participant_ids, '{}'::uuid[]) || v_new_members) AS ids(x)
-        ORDER BY x
+        SELECT cm.user_id FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active'
+        ORDER BY cm.user_id
       ),
       updated_at = now()
   WHERE id = p_conversation_id;
@@ -651,8 +660,16 @@ BEGIN
     AND revoked_at IS NULL;
 
   UPDATE public.conversations
-  SET participant_ids = array_remove(COALESCE(participant_ids, '{}'::uuid[]), p_member_id),
-      admin_ids = array_remove(COALESCE(admin_ids, '{}'::text[]), p_member_id::text),
+  SET participant_ids = ARRAY(
+        SELECT cm.user_id FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active'
+        ORDER BY cm.user_id
+      ),
+      admin_ids = ARRAY(
+        SELECT cm.user_id::text FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active' AND cm.role = 'admin'
+        ORDER BY cm.user_id
+      ),
       updated_at = now()
   WHERE id = p_conversation_id;
 
@@ -721,13 +738,12 @@ BEGIN
   END IF;
 
   UPDATE public.conversations
-  SET admin_ids = CASE
-    WHEN p_role = 'admin' AND NOT (p_member_id::text = ANY(COALESCE(admin_ids, '{}'::text[])))
-      THEN array_append(COALESCE(admin_ids, '{}'::text[]), p_member_id::text)
-    WHEN p_role = 'member' THEN array_remove(COALESCE(admin_ids, '{}'::text[]), p_member_id::text)
-    ELSE COALESCE(admin_ids, '{}'::text[])
-  END,
-  updated_at = now()
+  SET admin_ids = ARRAY(
+        SELECT cm.user_id::text FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active' AND cm.role = 'admin'
+        ORDER BY cm.user_id
+      ),
+      updated_at = now()
   WHERE id = p_conversation_id;
 
   INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, target_user_id, action, metadata)
@@ -783,9 +799,15 @@ BEGIN
 
   UPDATE public.conversations
   SET created_by = p_new_owner_id,
+      participant_ids = ARRAY(
+        SELECT cm.user_id FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active'
+        ORDER BY cm.user_id
+      ),
       admin_ids = ARRAY(
-        SELECT DISTINCT x FROM unnest(COALESCE(admin_ids, '{}'::text[]) || ARRAY[v_user_id::text]) AS ids(x)
-        WHERE x <> p_new_owner_id::text ORDER BY x
+        SELECT cm.user_id::text FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active' AND cm.role = 'admin'
+        ORDER BY cm.user_id
       ),
       updated_at = now()
   WHERE id = p_conversation_id;
@@ -832,8 +854,16 @@ BEGIN
     AND revoked_at IS NULL;
 
   UPDATE public.conversations
-  SET participant_ids = array_remove(COALESCE(participant_ids, '{}'::uuid[]), v_user_id),
-      admin_ids = array_remove(COALESCE(admin_ids, '{}'::text[]), v_user_id::text),
+  SET participant_ids = ARRAY(
+        SELECT cm.user_id FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active'
+        ORDER BY cm.user_id
+      ),
+      admin_ids = ARRAY(
+        SELECT cm.user_id::text FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id AND cm.status = 'active' AND cm.role = 'admin'
+        ORDER BY cm.user_id
+      ),
       deleted_by = array_remove(COALESCE(deleted_by, '{}'::text[]), v_user_id::text),
       updated_at = now()
   WHERE id = p_conversation_id;
@@ -1039,6 +1069,13 @@ BEGIN
     SELECT 1 FROM public.conversation_members
     WHERE conversation_id = v_conversation.id AND user_id = v_user_id AND status = 'active'
   ) THEN
+    UPDATE public.conversations
+    SET participant_ids = ARRAY(
+      SELECT cm.user_id FROM public.conversation_members cm
+      WHERE cm.conversation_id = v_conversation.id AND cm.status = 'active'
+      ORDER BY cm.user_id
+    )
+    WHERE id = v_conversation.id;
     RETURN v_conversation.id;
   END IF;
   SELECT count(*)::integer INTO v_active_count
@@ -1066,9 +1103,9 @@ BEGIN
 
   UPDATE public.conversations
   SET participant_ids = ARRAY(
-        SELECT DISTINCT x
-        FROM unnest(COALESCE(participant_ids, '{}'::uuid[]) || ARRAY[v_user_id]) AS ids(x)
-        ORDER BY x
+        SELECT cm.user_id FROM public.conversation_members cm
+        WHERE cm.conversation_id = v_conversation.id AND cm.status = 'active'
+        ORDER BY cm.user_id
       ),
       updated_at = now()
   WHERE id = v_conversation.id;
