@@ -962,7 +962,14 @@ export function ConversationScreen({
           >
             <ArrowLeft className="w-4 h-4 text-foreground" />
           </button>
-          <div className="flex min-w-0 items-center gap-[10px]">
+          <div
+            className={cn("flex min-w-0 items-center gap-[10px]", conversation.type === "group" && "cursor-pointer")}
+            role={conversation.type === "group" ? "button" : undefined}
+            tabIndex={conversation.type === "group" ? 0 : undefined}
+            aria-label={conversation.type === "group" ? "Open group details" : undefined}
+            onClick={() => conversation.type === "group" && setShowGroupDetails(true)}
+            onKeyDown={(event) => { if (conversation.type === "group" && (event.key === "Enter" || event.key === " ")) setShowGroupDetails(true); }}
+          >
             <div className="relative">
               <Avatar className="w-[36px] h-[36px] border border-[var(--yrdly-glass-border)]">
                 {avatarSrc ? (
@@ -989,7 +996,7 @@ export function ConversationScreen({
                 )}
               </div>
               <p className="truncate text-xs text-foreground/75 font-yrdly-body">
-                {`@${(otherParticipant as any)?.username || otherParticipant.name || "user"}`}
+                {conversation.type === "group" ? `${conversation.participant_ids.length} members · Group chat` : `@${(otherParticipant as any)?.username || otherParticipant?.name || "user"}`}
               </p>
             </div>
           </div>
@@ -1010,22 +1017,20 @@ export function ConversationScreen({
           </button>
 
           <GlassCard className="options-menu hidden absolute right-0 top-11 w-48 py-1.5 z-40 rounded-xl p-0 shadow-xl border border-[var(--yrdly-glass-border)]">
-            <button
-              className="w-full text-left px-4 py-2.5 text-xs text-foreground/75 hover:text-foreground hover:bg-white/5 transition-colors font-yrdly-body"
-              onClick={async () => {
-                if (confirm("Report this user?")) {
-                  alert("User reported successfully.");
-                }
-              }}
-            >
-              Report User
-            </button>
+            {otherParticipant ? (
+              <button
+                className="w-full text-left px-4 py-2.5 text-xs text-foreground/75 hover:text-foreground hover:bg-white/5 transition-colors font-yrdly-body"
+                onClick={async () => { if (confirm("Report this user?")) alert("User reported successfully."); }}
+              >Report User</button>
+            ) : (
+              <button className="w-full text-left px-4 py-2.5 text-xs text-foreground/75 hover:text-foreground hover:bg-white/5 transition-colors font-yrdly-body" onClick={() => setShowGroupDetails(true)}>Group details</button>
+            )}
             <button
               className="w-full text-left px-4 py-2.5 text-xs text-red-500 hover:bg-red-500/10 transition-colors flex items-center gap-2 font-yrdly-body"
               onClick={handleDeleteConversation}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Delete Conversation
+              {conversation.type === "group" ? "Hide group chat" : "Delete Conversation"}
             </button>
             {otherParticipant && (
               <button
