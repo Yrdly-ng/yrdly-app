@@ -86,3 +86,13 @@ This is not a production release approval:
 - Daily prompts were not touched.
 
 Phase 5 will focus on executing the focused architecture tests, validating SQL and RLS behavior against a disposable/test database, checking web/mobile integration, and recording any remaining production-readiness blockers.
+
+
+## Follow-up notification hardening (3 December 2026)
+
+- Group event notification clients now send only the conversation ID. The server resolves the caller's recent persisted audit event and verifies the authenticated actor; clients no longer query the audit table directly.
+- Audit history remains restricted to group admins; the notification integration does not broaden member access to audit records.
+- Per-conversation mute now suppresses membership/admin event notifications and invitations for that muted group as well as message/mention notifications. Other groups and unrelated notification categories remain unaffected.
+- A targeted post-hardening source check passed **16 of 16** conditions across the event endpoint, message mentions, mute enforcement, notification routing, and web/mobile integration.
+
+This remains a source-level audit only. No Node, TypeScript, browser, Expo, push-delivery, or test-database runtime checks have been run.
