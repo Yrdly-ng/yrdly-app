@@ -68,7 +68,9 @@ export function getNotificationDestination(
     }
     case "message":
     case "message_reaction":
-    case "group_invite": {
+    case "group_invite":
+    case "group_update":
+    case "group_mention": {
       const conversationId = firstId(
         data?.conversationId,
         data?.conversation_id,
