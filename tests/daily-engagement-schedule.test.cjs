@@ -72,3 +72,9 @@ test('Admin Centre exposes the shared Daily Engagement calendar',()=>{
  assert.match(admin,/Daily Engagement Calendar/);
  assert.match(admin,/href: "\/admin\/daily-engagement"/);
 });
+
+test('prompt submission API checks the selected daily activity',()=>{
+ const route=fs.readFileSync('src/app/api/posts/route.ts','utf8');
+ assert.match(route,/selectedActivity\?\.activity_type !== 'prompt'/);
+ assert.match(route,/Today’s question has expired/);
+});
