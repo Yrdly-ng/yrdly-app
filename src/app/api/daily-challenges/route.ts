@@ -62,6 +62,12 @@ export async function GET(request: NextRequest) {
         .order('created_at', { ascending: false }).range((submissionsPage - 1) * 30, submissionsPage * 30 - 1),
     ]);
     if (countError || postsError) return NextResponse.json({ error: 'Challenge responses are unavailable' }, { status: 503 });
+    const { data: { user: viewer } } = await getAuthenticatedUser(request);
+    const { data: ownSubmission, error: ownSubmissionError } = viewer
+      ? await supabaseAdmin.from('posts').select('id,title,text,image_url,image_urls,video_urls,created_at,moderation_status')
+          .eq('daily_challenge_id',id).eq('user_id',viewer.id).maybeSingle()
+      : { data: null, error: null };
+    if (ownSubmissionError) return NextResponse.json({ error: 'Your challenge participation is unavailable' }, { status: 503 });
     const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('reward_type,network,data_size_mb,value_kobo,winner_count,terms,status')
       .eq('challenge_id', id).in('status', ['approved','locked','fulfilled']).maybeSingle();
@@ -87,7 +93,7 @@ export async function GET(request: NextRequest) {
           delivery_status: winner.delivery_status === 'delivered' ? 'delivered' : winner.delivery_status === 'verified' ? 'verified' : 'processing',
         }))
       : [];
-    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], submissions_page: submissionsPage, submissions_has_more: submissionsPage * 30 < (count ?? 0), leaderboard, winners },
+    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], own_submission: ownSubmission ?? null, submissions_page: submissionsPage, submissions_has_more: submissionsPage * 30 < (count ?? 0), leaderboard, winners },
       { headers: { 'Cache-Control': 'no-store' } });
   }
   let visible = Array.isArray(data) ? data : data ? [data] : [];
