@@ -42,7 +42,7 @@ interface Notification {
   related_type?: string;
 }
 
-const FILTER_TABS = ["All", "Alerts", "Community", "Unread", "Marketplace", "Events"];
+const FILTER_TABS = ["All", "Messages", "Alerts", "Community", "Unread", "Marketplace", "Events"];
 
 function timeAgo(dateString: string): string {
   try {
@@ -265,6 +265,7 @@ export function NotificationsScreen() {
     return notifications.filter((n) => {
       const t = n.type || "";
       if (activeFilter === "Unread") return !n.is_read;
+      if (activeFilter === "Messages") return ["message", "message_reaction", "marketplace_message", "catalog_item_inquiry", "group_invite", "group_update", "group_mention"].includes(t);
       if (activeFilter === "Alerts") return t.includes("alert") || t.includes("safety");
       if (activeFilter === "Community")
         return [
