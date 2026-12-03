@@ -299,7 +299,6 @@ export function ConversationScreen({
         .from("conversations")
         .select("*")
         .contains("participant_ids", [user.id])
-        .neq("type", "group")
         .eq("id", conversationId)
         .maybeSingle();
       const conv = data || null;
@@ -584,10 +583,8 @@ export function ConversationScreen({
   }, [conversation?.id, user?.id]);
 
   // The protected app layout owns the shared activity heartbeat.
-  const otherParticipant = conversation
-    ? participants[
-        conversation.participant_ids.find((id) => id !== user?.id) || ""
-      ]
+  const otherParticipant = conversation && conversation.type !== "group"
+    ? participants[conversation.participant_ids.find((id) => id !== user?.id) || ""]
     : null;
 
   const deliverMessage = async (message: ChatMessage) => {
@@ -907,7 +904,7 @@ export function ConversationScreen({
     );
   }
 
-  if (!conversation || !otherParticipant) {
+  if (!conversation || (conversation.type !== "group" && !otherParticipant)) {
     return (
       <div className="flex flex-col h-full items-center justify-center bg-[var(--yrdly-dark)] text-foreground font-yrdly-body">
         <MessageCircle className="w-12 h-12 mb-4 text-primary opacity-40" />
@@ -924,8 +921,8 @@ export function ConversationScreen({
     );
   }
 
-  const titleName = otherParticipant.name || "Neighbour";
-  const avatarSrc = otherParticipant.avatar_url;
+  const titleName = conversation.type === "group" ? conversation.title || "Group chat" : otherParticipant?.name || "Neighbour";
+  const avatarSrc = conversation.type === "group" ? conversation.avatar_url || null : otherParticipant?.avatar_url || null;
 
   return (
     <div className="w-full h-full flex-1 flex flex-col min-h-0 min-w-0 bg-[var(--yrdly-dark)] text-foreground font-yrdly-body relative">
