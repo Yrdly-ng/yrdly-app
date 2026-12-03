@@ -157,7 +157,7 @@ export function CommunityDirectory({
       setBanner(null);
       await load();
     } catch (e: any) {
-      setError(e.message || "Could not submit community.");
+      setError(e.message || "Could not submit club.");
     } finally {
       inFlight.current = false;
       setBusy(false);
