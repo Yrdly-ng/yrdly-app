@@ -17,9 +17,9 @@ const GREEN = "hsl(var(--primary))";
 type ExploreTab = "discover" | "marketplace" | "events" | "businesses";
 
 const DISCOVER_MODES: { key: PeopleMode; label: string }[] = [
-  { key: "nearby", label: "Nearby" },
+  { key: "nearby", label: "Discover" },
   { key: "communities", label: "Communities" },
-  { key: "circle", label: "My circle" },
+  { key: "circle", label: "My Connections" },
 ];
 
 const TABS: { key: ExploreTab; label: string; icon: any }[] = [
