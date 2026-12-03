@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
   },{onConflict:'engagement_date'}).select('id,engagement_date,activity_type,prompt_id,challenge_id,status').single();
   if (error) {
     console.error('[daily-engagement-admin] schedule write failed',error.code);
-    return NextResponse.json({error:error.code==='23503'?'Selected content no longer exists':'Could not save the daily schedule'},{status:error.code==='23503'?409:503});
+    return NextResponse.json({error:error.code==='23503'?'Selected content no longer exists':error.code==='23514'?'This date is locked. Its featured activity cannot be changed after the Nigeria-local day begins.':'Could not save the daily schedule'},{status:['23503','23514'].includes(error.code??'')?409:503});
   }
   return NextResponse.json({schedule:data});
 }
