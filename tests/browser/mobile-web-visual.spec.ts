@@ -78,7 +78,7 @@ test("Explore Communities exposes one People, Businesses and Groups hub on mobil
     const outerModes = page.getByRole("tablist", { name: "Discover modes" });
     await expect(outerModes.getByRole("tab", { name: "Communities" })).toHaveAttribute("aria-selected", "true");
     const sections = page.getByRole("navigation", { name: "Community sections" });
-    for (const label of ["People", "Businesses", "Groups"]) {
+    for (const label of ["People", "Businesses", "Clubs"]) {
       const tab = sections.getByRole("button", { name: label, exact: true });
       await expect(tab).toBeVisible();
       await tab.click();
