@@ -10,7 +10,7 @@ import { useAuth } from "@/hooks/use-supabase-auth";
 import { useFriendshipGlobal } from "@/hooks/use-friendship-global";
 import { supabase } from "@/lib/supabase/supabase";
 
-type PeopleFilter = "all" | "mutuals" | "sellers";
+type PeopleFilter = "all" | "neighbors" | "mutuals";
 type Person = {
   id: string;
   name: string | null;
@@ -150,9 +150,9 @@ export function PeopleDirectory() {
   }, [fetchPage, searchTerm, user?.id]);
 
   const filters: { key: PeopleFilter; label: string }[] = [
-    { key: "all", label: "All" },
-    { key: "mutuals", label: "Mutuals" },
-    { key: "sellers", label: "Sellers" },
+    { key: "all", label: "All People" },
+    { key: "neighbors", label: "My Area" },
+    { key: "mutuals", label: "Mutual Connections" },
   ];
 
   return (
