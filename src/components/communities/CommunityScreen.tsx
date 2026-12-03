@@ -442,7 +442,7 @@ export function CommunityScreen({
                 : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"
             }`}
           >
-            Nearby
+            Discover
           </button>
           {showCommunitiesMode && (
             <button
@@ -462,7 +462,7 @@ export function CommunityScreen({
                 : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"
             }`}
           >
-            My circle
+            My Connections
             <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" />
             {friends.length > 0 && <span>({friends.length})</span>}
           </button>
@@ -474,10 +474,9 @@ export function CommunityScreen({
           <div className="space-y-2">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
               {[
-                { key: "all", label: "All" },
-                { key: "neighbors", label: "Neighbors" },
-                { key: "mutuals", label: "Mutuals" },
-                { key: "sellers", label: "Sellers" },
+                { key: "all", label: "Everyone Nearby" },
+                { key: "neighbors", label: "My Area" },
+                { key: "mutuals", label: "Mutual Connections" },
               ].map((f) => {
                 const active = discoverFilter === f.key;
                 return (
@@ -624,7 +623,7 @@ export function CommunityScreen({
             {/* Friends List */}
             <section className="space-y-3">
               <h2 className="text-sm font-bold text-foreground tracking-wide uppercase font-yrdly-display">
-                My Friends ({filteredFriends.length})
+                Friends ({filteredFriends.length})
               </h2>
 
               {filteredFriends.length === 0 ? (
