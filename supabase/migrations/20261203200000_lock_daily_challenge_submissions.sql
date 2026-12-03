@@ -21,9 +21,11 @@ BEGIN
        OR NEW.ward IS DISTINCT FROM OLD.ward
        OR NEW.title IS DISTINCT FROM OLD.title
        OR NEW.text IS DISTINCT FROM OLD.text
+       OR NEW.description IS DISTINCT FROM OLD.description
        OR NEW.image_url IS DISTINCT FROM OLD.image_url
        OR NEW.image_urls IS DISTINCT FROM OLD.image_urls
-       OR NEW.video_urls IS DISTINCT FROM OLD.video_urls THEN
+       OR NEW.video_urls IS DISTINCT FROM OLD.video_urls
+       OR NEW.video_thumbnail_url IS DISTINCT FROM OLD.video_thumbnail_url THEN
       RAISE EXCEPTION 'Challenge submission is locked after the first entry'
         USING ERRCODE='23514';
     END IF;
@@ -55,7 +57,7 @@ $$;
 REVOKE ALL ON FUNCTION public.validate_daily_challenge_post() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS validate_daily_challenge_post_trigger ON public.posts;
 CREATE TRIGGER validate_daily_challenge_post_trigger
-  BEFORE INSERT OR UPDATE OF title,text,image_url,image_urls,video_urls,
+  BEFORE INSERT OR UPDATE OF title,text,description,image_url,image_urls,video_urls,video_thumbnail_url,
     daily_challenge_id,user_id,category,visibility,state,lga,ward
   ON public.posts FOR EACH ROW EXECUTE FUNCTION public.validate_daily_challenge_post();
 
