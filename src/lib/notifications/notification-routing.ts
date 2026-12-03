@@ -67,7 +67,8 @@ export function getNotificationDestination(
       return profileId ? `/profile/${profileId}` : "/community";
     }
     case "message":
-    case "message_reaction": {
+    case "message_reaction":
+    case "group_invite": {
       const conversationId = firstId(
         data?.conversationId,
         data?.conversation_id,
