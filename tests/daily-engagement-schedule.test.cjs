@@ -27,3 +27,12 @@ test('daily engagement public resolver only returns the selected activity', () =
   assert.match(api,/challenge_id/);
   assert.match(api,/Africa\/Lagos/);
 });
+
+test('legacy prompt endpoint and both push dispatchers respect the shared schedule', () => {
+  const prompt = fs.readFileSync('src/app/api/daily-prompts/route.ts','utf8');
+  const cron = fs.readFileSync('src/app/api/cron/daily-prompts/route.ts','utf8');
+  const edge = fs.readFileSync('supabase/functions/dispatch-daily-prompts/index.ts','utf8');
+  assert.match(prompt,/slot\?\.activity_type !== 'prompt'/);
+  assert.match(cron,/not_the_selected_daily_activity/);
+  assert.match(edge,/not_the_selected_daily_activity/);
+});
