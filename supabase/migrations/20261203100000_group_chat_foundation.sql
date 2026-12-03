@@ -158,6 +158,12 @@ CROSS JOIN LATERAL unnest(COALESCE(c.participant_ids, '{}'::uuid[])) AS particip
 WHERE c.type = 'group'
 ON CONFLICT (conversation_id, user_id) DO NOTHING;
 
+-- Retire legacy short invite codes; only hashed, expiring, capped invite tokens
+-- are valid for the restored group-chat experience.
+UPDATE public.conversations
+SET invite_code = NULL, is_invite_link_active = false
+WHERE type = 'group';
+
 CREATE INDEX IF NOT EXISTS conversation_members_user_status_idx
   ON public.conversation_members(user_id, status, conversation_id);
 CREATE INDEX IF NOT EXISTS conversation_members_conversation_status_idx
