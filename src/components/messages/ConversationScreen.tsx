@@ -190,22 +190,22 @@ export function ConversationScreen({
   const handleDeleteConversation = async () => {
     if (!user || !conversation) return;
     try {
-      const { data: currentData } = await supabase
-        .from("conversations")
-        .select("deleted_by")
-        .eq("id", conversation.id)
-        .single();
-      const newDeletedBy = Array.from(
-        new Set([...(currentData?.deleted_by || []), user.id]),
-      );
-      await supabase
-        .from("conversations")
-        .update({ deleted_by: newDeletedBy })
-        .eq("id", conversation.id);
-      toast({ title: "Conversation deleted" });
+      if (conversation.type === "group") {
+        const { error } = await supabase.rpc("hide_group_conversation", { p_conversation_id: conversation.id });
+        if (error) throw error;
+        toast({ title: "Group chat hidden" });
+      } else {
+        const { data: currentData, error: readError } = await supabase
+          .from("conversations").select("deleted_by").eq("id", conversation.id).single();
+        if (readError) throw readError;
+        const newDeletedBy = Array.from(new Set([...(currentData?.deleted_by || []), user.id]));
+        const { error } = await supabase.from("conversations").update({ deleted_by: newDeletedBy }).eq("id", conversation.id);
+        if (error) throw error;
+        toast({ title: "Conversation deleted" });
+      }
       router.push("/messages");
-    } catch (e) {
-      toast({ title: "Error deleting conversation", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Could not hide conversation", description: error?.message, variant: "destructive" });
     }
   };
 
