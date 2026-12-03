@@ -26,6 +26,7 @@ import {
   Trash2,
   Edit,
   Copy,
+  UsersRound,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ActivityIndicator } from "@/components/feed/ActivityIndicator";
@@ -55,6 +56,7 @@ import {
   type GiphyGif,
 } from "@/lib/messages/giphy";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { GroupChatDetailsDialog } from "@/components/messages/GroupChatDetailsDialog";
 
 const GiphyPicker = dynamic(
   () => import("./GiphyPicker").then((module) => module.GiphyPicker),
@@ -72,7 +74,13 @@ interface ConversationRow {
   created_at: string;
   updated_at: string;
   context?: any;
-  type?: "friend" | "marketplace" | "briefcase" | "business" | "event";
+  type?: "friend" | "marketplace" | "briefcase" | "business" | "event" | "group";
+  title?: string | null;
+  description?: string | null;
+  avatar_url?: string | null;
+  created_by?: string | null;
+  admin_ids?: string[];
+  members_can_invite?: boolean;
   business_id?: string;
   item_id?: string;
   item_title?: string;
@@ -95,6 +103,11 @@ interface ChatMessage {
   is_read: boolean;
   read_by?: string[];
   delivered_by?: string[];
+  deleted_by?: string[];
+  message_type?: "user" | "system";
+  system_event?: Record<string, unknown> | null;
+  deleted_for_everyone_at?: string | null;
+  deleted_for_everyone_by?: string | null;
   local_status?: "sending" | "sent" | "failed";
   local_gif_url?: string;
   local_image?: File;
@@ -197,6 +210,8 @@ export function ConversationScreen({
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [participants, setParticipants] = useState<Record<string, User>>({});
+  const [groupRole, setGroupRole] = useState<"owner" | "admin" | "member" | null>(null);
+  const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [newMessage, setNewMessage] = useState("");
   const [gifPickerVisible, setGifPickerVisible] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
