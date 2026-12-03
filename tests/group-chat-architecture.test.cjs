@@ -100,7 +100,7 @@ test("group event notifications are authorized by the persisted audit record", (
 
 test("group message mentions notify only active, unmuted group members", () => {
   const route = read("src/app/api/notifications/group-message/route.ts");
-  assert.match(route, /matchAll\(\/\(\?:\^\|\[\^a-zA-Z0-9_\.\-\]\)@/);
+  assert.ok(route.includes("matchAll(/(?:^|\\s)@"));
   assert.match(route, /\.eq\('status', 'active'\)/);
   assert.match(route, /muted_until/);
   assert.match(route, /type: 'group_mention'/);
