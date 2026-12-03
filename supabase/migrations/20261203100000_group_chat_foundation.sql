@@ -280,7 +280,7 @@ BEGIN
   SELECT role INTO v_role
   FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
-  IF v_role NOT IN ('owner', 'admin') THEN
+  IF v_role IS NULL OR v_role NOT IN ('owner', 'admin') THEN
     RAISE EXCEPTION 'Only group owners and admins can update group details' USING ERRCODE = '42501';
   END IF;
   IF p_title IS NOT NULL AND (length(btrim(p_title)) < 2 OR length(btrim(p_title)) > 60) THEN
@@ -434,7 +434,7 @@ BEGIN
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
   SELECT role INTO v_target_role FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = p_member_id AND status = 'active';
-  IF v_actor_role NOT IN ('owner', 'admin') OR v_target_role IS NULL THEN
+  IF v_actor_role IS NULL OR v_actor_role NOT IN ('owner', 'admin') OR v_target_role IS NULL THEN
     RAISE EXCEPTION 'You do not have permission to remove this member' USING ERRCODE = '42501';
   END IF;
   IF p_member_id = v_user_id OR v_target_role = 'owner' THEN
@@ -483,7 +483,7 @@ BEGIN
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
   SELECT role INTO v_target_role FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = p_member_id AND status = 'active';
-  IF v_actor_role <> 'owner' OR v_target_role IS NULL OR v_target_role = 'owner' THEN
+  IF v_actor_role IS DISTINCT FROM 'owner' OR v_target_role IS NULL OR v_target_role = 'owner' THEN
     RAISE EXCEPTION 'Only the owner can change another member role' USING ERRCODE = '42501';
   END IF;
   IF p_role NOT IN ('admin', 'member') THEN
@@ -532,7 +532,7 @@ BEGIN
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id AND status = 'active';
   SELECT role INTO v_new_role FROM public.conversation_members
   WHERE conversation_id = p_conversation_id AND user_id = p_new_owner_id AND status = 'active';
-  IF v_role <> 'owner' OR v_new_role IS NULL OR p_new_owner_id = v_user_id THEN
+  IF v_role IS DISTINCT FROM 'owner' OR v_new_role IS NULL OR p_new_owner_id = v_user_id THEN
     RAISE EXCEPTION 'Only the owner can transfer ownership to another active member' USING ERRCODE = '42501';
   END IF;
 
@@ -702,7 +702,7 @@ BEGIN
   ) THEN
     RETURN v_conversation.id;
   END IF;
-  IF cardinality(v_conversation.participant_ids) >= 100 THEN
+  IF cardinality(COALESCE(v_conversation.participant_ids, '{}'::uuid[])) >= 100 THEN
     RAISE EXCEPTION 'This group has reached its 100-member limit';
   END IF;
   IF EXISTS (
@@ -839,7 +839,7 @@ BEGIN
     FROM public.conversation_members
     WHERE conversation_id = v_message.conversation_id
       AND user_id = v_user_id AND status = 'active';
-    IF v_role NOT IN ('owner', 'admin') THEN
+    IF v_role IS NULL OR v_role NOT IN ('owner', 'admin') THEN
       RAISE EXCEPTION 'Only group admins can delete another member message';
     END IF;
     IF v_created_at < now() - interval '30 minutes' THEN
