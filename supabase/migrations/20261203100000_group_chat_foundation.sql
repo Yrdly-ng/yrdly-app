@@ -977,7 +977,7 @@ BEGIN
     AND conversation_id = v_invite_conversation_id
   FOR UPDATE;
   IF NOT FOUND OR v_invite.revoked_at IS NOT NULL OR v_invite.expires_at <= now()
-     OR v_invite.use_count >= v_invite.max_uses THEN
+     OR v_invite.max_uses IS NULL OR v_invite.use_count >= v_invite.max_uses THEN
     RAISE EXCEPTION 'This group invite link is invalid or expired';
   END IF;
 
