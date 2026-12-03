@@ -71,6 +71,7 @@ export const pageRoutes = [
   "/forgot-password",
   "/friend-requests",
   "/home",
+  "/group-invite/[token]",
   "/login",
   "/maintenance",
   "/map",
