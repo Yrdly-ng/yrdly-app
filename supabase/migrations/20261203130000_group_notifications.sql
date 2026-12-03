@@ -38,3 +38,12 @@ CREATE POLICY group_chat_audit_log_select_actor_or_admin
     (actor_id = auth.uid() AND public.is_current_session_active())
     OR public.is_group_chat_admin(conversation_id)
   );
+
+-- Enforce idempotency under concurrent notification retries, not just in API code.
+CREATE UNIQUE INDEX IF NOT EXISTS notifications_group_message_delivery_unique
+  ON public.notifications (user_id, (data ->> 'messageId'))
+  WHERE type IN ('message', 'group_mention') AND data ? 'messageId';
+
+CREATE UNIQUE INDEX IF NOT EXISTS notifications_group_event_delivery_unique
+  ON public.notifications (user_id, (data ->> 'auditId'))
+  WHERE type IN ('group_invite', 'group_update') AND data ? 'auditId';
