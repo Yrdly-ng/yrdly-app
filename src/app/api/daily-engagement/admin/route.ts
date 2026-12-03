@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       .order('engagement_date',{ascending:true}).limit(120),
     supabaseAdmin.from('daily_prompts').select('id,prompt_date,question,status')
       .in('status',['draft','approved']).order('prompt_date',{ascending:true}).limit(120),
-    supabaseAdmin.from('daily_challenges').select('id,title,prompt,starts_at,ends_at,status')
+    supabaseAdmin.from('daily_challenges').select('id,title,prompt,starts_at,ends_at,status,scope')
       .in('status',['draft','scheduled','active','paused']).order('starts_at',{ascending:true}).limit(120),
   ]);
   if (scheduleError || promptError || challengeError)
@@ -71,12 +71,12 @@ export async function POST(request: NextRequest) {
     promptId = data.id;
   } else {
     const { data, error } = await supabaseAdmin.from('daily_challenges')
-      .select('id,status,starts_at,ends_at').eq('id',body.contentId).maybeSingle();
+      .select('id,status,starts_at,ends_at,scope').eq('id',body.contentId).maybeSingle();
     if (error) return NextResponse.json({error:'Could not verify the challenge'},{status:503});
     const startDate = data?.starts_at ? new Date(data.starts_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'}) : '';
     const endDate = data?.ends_at ? new Date(data.ends_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'}) : '';
-    if (!data || !['scheduled','active'].includes(data.status) || startDate > body.date || endDate < body.date)
-      return NextResponse.json({error:'Choose a scheduled or active challenge whose active window includes this calendar date'},{status:409});
+    if (!data || data.scope !== 'national' || !['scheduled','active'].includes(data.status) || startDate > body.date || endDate < body.date)
+      return NextResponse.json({error:'Choose a nationwide scheduled or active challenge whose active window includes this calendar date'},{status:409});
     challengeId = data.id;
   }
 
