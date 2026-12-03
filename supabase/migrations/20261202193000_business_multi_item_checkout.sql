@@ -467,5 +467,22 @@ EXECUTE FUNCTION public.sync_business_order_escrow_status();
 
 REVOKE ALL ON FUNCTION public.sync_business_order_escrow_status() FROM PUBLIC, anon, authenticated;
 
+-- Checkout lifecycle functions are service-role only. In particular, clients
+-- must never be able to expire another buyer's escrow reservation or restore
+-- inventory by calling the SECURITY DEFINER expiry RPC directly.
+REVOKE ALL ON FUNCTION public.create_business_order_reservation(uuid, uuid, jsonb, numeric) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.apply_escrow_payment(uuid, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.apply_escrow_refund(uuid, text, numeric) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.abandon_checkout_reservation(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.expire_checkout_reservation(uuid, text, text, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.expire_stale_checkout_reservations(integer) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.create_business_order_reservation(uuid, uuid, jsonb, numeric) TO service_role;
+GRANT EXECUTE ON FUNCTION public.apply_escrow_payment(uuid, text, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.apply_escrow_refund(uuid, text, numeric) TO service_role;
+GRANT EXECUTE ON FUNCTION public.abandon_checkout_reservation(uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.expire_checkout_reservation(uuid, text, text, boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.expire_stale_checkout_reservations(integer) TO service_role;
+
 COMMIT;
 NOTIFY pgrst, 'reload schema';
