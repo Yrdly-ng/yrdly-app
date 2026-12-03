@@ -58,7 +58,6 @@ export function CreateGroupChatDialog({ open, onOpenChange, friends, onCreated }
       const conversationId = typeof data === "string" ? data : data?.id;
       if (!conversationId) throw new Error("The group could not be created.");
       if (user?.id) {
-        await NotificationTriggers.onGroupMembersAdded(conversationId, selected, user.id);
         await NotificationTriggers.onGroupEvent(conversationId, user.id);
       }
       setTitle("");
