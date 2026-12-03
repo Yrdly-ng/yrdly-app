@@ -38,5 +38,5 @@ test("Nearby remains radius-limited and does not expose home location fields", (
   const migration = read("supabase/migrations/20261203090000_implement_people_my_area_filter.sql");
   assert.match(migration, /extensions\.st_dwithin\(np\.location, v_origin, p_radius_meters\)/i);
   assert.match(migration, /distance_band text/i);
-  assert.doesNotMatch(migration, /RETURNS TABLE[\s\S]*?home_state text[\s\S]*?home_lga text[\s\S]*?home_ward text/i);
+  assert.doesNotMatch(migration, /RETURNS TABLE\s*\([^)]*home_(?:state|lga|ward)/i);
 });
