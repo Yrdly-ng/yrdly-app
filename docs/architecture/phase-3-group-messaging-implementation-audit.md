@@ -118,3 +118,10 @@ This is not a production release approval:
 - Daily prompts were not touched.
 
 Phase 4 will continue with cross-platform notification parity, including group membership/admin changes and group-message mentions, followed by the broader integration audit.
+
+
+## Follow-up security hardening (3 December 2026)
+
+A subsequent review identified and corrected an RLS visibility edge case in the restrictive group-message policy. The policy now calls a SECURITY DEFINER helper to determine whether a conversation is a group, rather than relying on a conversation-row subquery that could itself be hidden by RLS. This ensures stale participant_ids cannot turn an inaccessible group row into a permissive “not a group” result.
+
+A targeted post-hardening source check passed **16 of 16** conditions across the group membership policy, server-authorized notification flow, message mentions, per-group mute enforcement, and web/mobile message integration. This targeted check supplements, but does not replace, Phase 5 runtime validation.
