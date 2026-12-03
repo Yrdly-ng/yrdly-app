@@ -8,8 +8,8 @@
 
 Before any release PR is opened, the feature branches must be reconciled with the latest `main`:
 
-- Web: 208 commits ahead and 4 behind `main`.
-- Mobile: 90 commits ahead and 1 behind `main`.
+- Web: 219 commits ahead and 4 behind `main`.
+- Mobile: 99 commits ahead and 1 behind `main`.
 
 The work remains unmerged. The branch history should be reviewed and synchronized before release review; this report does not authorize a merge.
 
@@ -23,8 +23,8 @@ The production Supabase project was not modified. Phase 5 database validation us
 
 The following migrations were applied successfully to QA only:
 
-- `20261203100000_group_chat_foundation.sql`
-- `20261203130000_group_notifications.sql`
+- `20261203100000_group_chat_foundation.sql` (recorded by Supabase as migration version `20261203104620`)
+- `20261203130000_group_notifications.sql` (recorded by Supabase as migration version `20261203104625`)
 
 Supabase recorded both migrations in QA. The migration application validated the DDL and function definitions against the QA schema.
 
@@ -84,7 +84,13 @@ These previews were triggered automatically by Git-connected feature-branch comm
 
 The latest inspected Phase 3/4 preview ran 275 pre-build tests: 274 passed and one failed. The failure was `notification-worker.test.cjs`: the generated service-worker router did not yet contain the three new group notification types. The generated artifact has since been updated to match the TypeScript source. The test suite has not yet been rerun after that correction.
 
-On 3 December 2026, preview deployments were disabled for the Vercel `yrdly-app` project. Subsequent feature-branch commits produced no new deployment records. No production deployment was created as part of this architecture work. No further preview or deployment will be initiated without the user's explicit approval.
+On 3 December 2026, automatic preview deployments were disabled on all three YRDLY Vercel projects: `yrdly-app`, `yrdly`, and `yrdly-app-qa`. This followed confirmation that Git-connected feature-branch commits from this work were triggering previews automatically. The assistant is responsible for the repeated branch updates that caused this avoidable deployment usage. After the setting change, the deployment history showed no new records from subsequent feature-branch commits. Existing production deployment records remained READY and the custom production domains remained configured. No production deployment was created as part of this architecture work. No preview or deployment will be initiated without the user's explicit approval.
+
+## Latest source audit and cross-platform follow-up
+
+After the group-event notification correlation hardening, a fresh source audit passed **31 of 31** targeted checks across the SQL migrations, RLS guards, server-side message edit/deletion RPCs, group-event and group-message notification endpoints, web/mobile group screens, invite acceptance, notification routing and focused architecture-test coverage.
+
+This is not a substitute for executing the Node, TypeScript or client runtime suites. Those remain outstanding.
 
 ## Remaining Phase 5 gates
 
