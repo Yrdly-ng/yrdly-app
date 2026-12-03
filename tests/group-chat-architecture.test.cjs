@@ -35,6 +35,11 @@ test("group invite tokens are hashed, bounded, expiring and revocable", () => {
   assert.match(migration, /revoked_at IS NOT NULL/);
 });
 
+test("blocked users cannot be added together during creation or later member additions", () => {
+  const pairwiseBlockChecks = migration.match(/Blocked users cannot be added to the same group/g) || [];
+  assert.equal(pairwiseBlockChecks.length, 2);
+});
+
 test("web group invite links resolve after authentication and join through the secure RPC", () => {
   const page = read("src/app/group-invite/[token]/page.tsx");
   assert.match(page, /join_group_chat_invite/);
