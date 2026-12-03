@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
         relatedType: 'conversation',
         title,
         message: actorName + ' sent a message in ' + title + '.',
-        data: { conversationId: conversation.id, messageId: message.id },
+        data: { conversationId: conversation.id, messageId: message.id, groupName: title },
       })),
       ...pendingMentionRecipients.map((member) => NotificationService.createNotification({
         userId: member.user_id,
