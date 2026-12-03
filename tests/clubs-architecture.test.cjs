@@ -34,7 +34,9 @@ test("web Club workspace and management use Club-specific labels", () => {
   const workspace = read("src/components/communities/CommunityWorkspace.tsx");
   const management = read("src/components/communities/CommunityManagement.tsx");
   assert.match(workspace, /communityLabel = community\?\.type === "interest" \? "club"/);
-  assert.match(workspace, /Club rules/);
+  assert.match(workspace, /communityTitle = community\?\.type === "interest" \? "Club"/);
+  assert.match(workspace, /\{communityTitle\} rules/);
   assert.match(management, /communityLabel = community\.type === "interest" \? "club"/);
-  assert.match(management, /Club settings/);
+  assert.match(management, /communityTitle = community\.type === "interest" \? "Club"/);
+  assert.match(management, /\$\{communityTitle\} settings/);
 });
