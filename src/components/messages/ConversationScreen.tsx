@@ -139,30 +139,34 @@ export function ConversationScreen({
   const handleDeleteMessageForMe = async (msgId: string) => {
     if (!user) return;
     try {
-      const target = messages.find((m) => m.id === msgId);
-      if (!target) return;
-      const newDeletedBy = Array.from(
-        new Set([...((target as any).deleted_by || []), user.id]),
-      );
-      await supabase
-        .from("messages")
-        .update({ deleted_by: newDeletedBy })
-        .eq("id", msgId);
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      const { error } = await supabase.rpc("delete_message_for_me", { p_message_id: msgId });
+      if (error) throw error;
+      setMessages((prev) => prev.filter((message) => message.id !== msgId));
       toast({ title: "Message deleted for you" });
-    } catch (e) {
-      toast({ title: "Error deleting message", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Error deleting message", description: error?.message, variant: "destructive" });
     }
   };
 
   const handleDeleteMessageForEveryone = async (msgId: string) => {
     if (!user) return;
     try {
-      await supabase.from("messages").delete().eq("id", msgId);
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      const { error } = await supabase.rpc("delete_message_for_everyone", { p_message_id: msgId });
+      if (error) throw error;
+      const deletedAt = new Date().toISOString();
+      setMessages((previous) => previous.map((message) => message.id === msgId ? {
+        ...message,
+        text: "This message was deleted",
+        image_url: null,
+        video_url: null,
+        media_url: null,
+        media_type: null,
+        deleted_for_everyone_at: deletedAt,
+        deleted_for_everyone_by: user.id,
+      } : message));
       toast({ title: "Message deleted for everyone" });
-    } catch (e) {
-      toast({ title: "Error deleting message", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Could not delete message", description: error?.message, variant: "destructive" });
     }
   };
 
