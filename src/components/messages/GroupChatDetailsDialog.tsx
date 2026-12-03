@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Loader2, Copy, UserPlus, VolumeX, Volume2, Crown, Shield, UserRound, Link2 } from "lucide-react";
+import { Loader2, UserPlus, VolumeX, Volume2, Crown, Shield, UserRound, Link2 } from "lucide-react";
 
 type Member = {
   user_id: string;
@@ -279,7 +279,7 @@ export function GroupChatDetailsDialog({
                 <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border p-2">
                   {friends.map((friend) => (
                     <label key={friend.user_id} className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-muted/60">
-                      <Checkbox checked={selected.includes(friend.user_id)} onCheckedChange={(checked) => setSelected((current) => checked ? [...new Set([...current, friend.user_id])] : current.filter((id) => id !== friend.user_id)} />
+                      <Checkbox checked={selected.includes(friend.user_id)} onCheckedChange={(checked) => setSelected((current) => checked ? [...new Set([...current, friend.user_id])] : current.filter((id) => id !== friend.user_id))} />
                       <Avatar className="h-8 w-8"><AvatarImage src={friend.avatar_url || undefined} /><AvatarFallback>{friend.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                       <span className="truncate text-sm">{friend.name}</span>
                     </label>
