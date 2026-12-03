@@ -311,6 +311,9 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
+  IF COALESCE(cardinality(p_member_ids), 0) > 99 THEN
+    RAISE EXCEPTION 'A group can have at most 100 members';
+  END IF;
   IF length(btrim(coalesce(p_title, ''))) < 2 OR length(btrim(p_title)) > 60 THEN
     RAISE EXCEPTION 'Group name must be between 2 and 60 characters';
   END IF;
@@ -472,6 +475,9 @@ DECLARE
 BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  IF COALESCE(cardinality(p_member_ids), 0) > 50 THEN
+    RAISE EXCEPTION 'Add no more than 50 members at a time';
   END IF;
   SELECT c.members_can_invite, c.participant_ids
     INTO v_members_can_invite, v_participants
