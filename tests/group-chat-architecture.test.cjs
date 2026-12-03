@@ -13,6 +13,7 @@ test("group membership is the source of truth for group reads and writes", () =>
   assert.match(migration, /CREATE POLICY group_conversations_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(id\)/);
   assert.match(migration, /CREATE POLICY group_messages_active_member_guard[\s\S]*?AS RESTRICTIVE[\s\S]*?is_group_chat_member\(conversation_id\)/);
   assert.match(migration, /CREATE POLICY conversation_members_select_active[\s\S]*?is_group_chat_member\(conversation_id\)/);
+  assert.match(migration, /SELECT count\(\*\)::integer INTO v_active_count[\s\S]*?FROM public\.conversation_members[\s\S]*?status = 'active'/);
 });
 
 test("clients cannot create system messages or directly mutate protected message metadata", () => {
