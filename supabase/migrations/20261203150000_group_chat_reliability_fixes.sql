@@ -26,8 +26,8 @@ BEGIN
   UPDATE public.messages m
   SET
     delivered_by = CASE
-      WHEN actor::text = ANY(m.delivered_by) THEN m.delivered_by
-      ELSE array_append(m.delivered_by, actor::text)
+      WHEN actor::text = ANY(coalesce(m.delivered_by, '{}'::text[])) THEN coalesce(m.delivered_by, '{}'::text[])
+      ELSE array_append(coalesce(m.delivered_by, '{}'::text[]), actor::text)
     END,
     read_by = CASE
       WHEN NOT p_read OR actor::text = ANY(coalesce(m.read_by, '{}'::text[]))
@@ -51,7 +51,7 @@ BEGIN
       )
     )
     AND (
-      NOT actor::text = ANY(m.delivered_by)
+      NOT actor::text = ANY(coalesce(m.delivered_by, '{}'::text[]))
       OR (p_read AND NOT actor::text = ANY(coalesce(m.read_by, '{}'::text[])))
     );
 END;
