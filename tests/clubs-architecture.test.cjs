@@ -19,6 +19,7 @@ test("web interest directory is presented as Clubs with discovery sort filters",
   assert.match(directory, /"Popular"/);
   assert.match(directory, /"Active"/);
   assert.match(directory, /"Newest"/);
+  assert.match(directory, /tab === "discover"/);
   assert.match(directory, /Create .*club/);
   assert.match(directory, /No matching clubs/);
 });
@@ -28,6 +29,11 @@ test("web Club submissions retain moderator approval and interest type", () => {
   assert.match(service, /type: "interest"/);
   assert.match(service, /approval_status: "pending"/);
   assert.match(service, /This Club is already awaiting approval/);
+  const policy = read("supabase/migrations/20261202004645_community_policy_consolidation.sql");
+  assert.match(policy, /CREATE POLICY communities_insert_authenticated/);
+  assert.match(policy, /type = 'interest'/);
+  assert.match(policy, /approval_status = 'pending'/);
+  assert.match(policy, /u.phone_verified = true/);
   const review = read("src/app/(app)/community-review/page.tsx");
   assert.match(review, /\.eq\("type", "interest"\)/);
   assert.match(review, /Club submissions/);
