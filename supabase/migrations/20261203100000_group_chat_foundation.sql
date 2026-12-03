@@ -790,6 +790,16 @@ BEGIN
     RAISE EXCEPTION 'This group invite link is invalid or expired';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = v_user_id
+      AND (COALESCE(u.is_banned, false)
+        OR COALESCE(u.is_suspended, false)
+        OR COALESCE(u.status, 'active') <> 'active')
+  ) THEN
+    RAISE EXCEPTION 'Your account is not eligible to join group chats' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_conversation
   FROM public.conversations
   WHERE id = v_invite.conversation_id AND type = 'group'
@@ -877,9 +887,14 @@ BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
-  SELECT conversation_id INTO v_conversation_id
-  FROM public.messages WHERE id = p_message_id;
+  SELECT m.conversation_id INTO v_conversation_id
+  FROM public.messages m
+  WHERE m.id = p_message_id;
   IF NOT FOUND OR NOT public.is_messages_participant(v_conversation_id) THEN
+    RAISE EXCEPTION 'Message not found';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.conversations c WHERE c.id = v_conversation_id AND c.type = 'group')
+     AND NOT public.is_group_chat_member(v_conversation_id) THEN
     RAISE EXCEPTION 'Message not found';
   END IF;
   UPDATE public.messages
@@ -923,6 +938,9 @@ BEGIN
   WHERE c.id = v_message.conversation_id;
 
   IF NOT FOUND OR NOT public.is_messages_participant(v_message.conversation_id) THEN
+    RAISE EXCEPTION 'Message not found';
+  END IF;
+  IF v_conversation_type = 'group' AND NOT public.is_group_chat_member(v_message.conversation_id) THEN
     RAISE EXCEPTION 'Message not found';
   END IF;
   IF v_message.deleted_for_everyone_at IS NOT NULL THEN
@@ -1008,6 +1026,8 @@ CREATE POLICY "Participants can send messages"
   WITH CHECK (
     sender_id = auth.uid()
     AND public.is_messages_participant(conversation_id)
+    AND COALESCE(message_type, 'user') = 'user'
+    AND system_event IS NULL
     AND EXISTS (
       SELECT 1
       FROM public.conversations c
@@ -1030,6 +1050,13 @@ CREATE POLICY "Participants can update messages"
   FOR UPDATE TO authenticated
   USING (public.is_messages_participant(conversation_id))
   WITH CHECK (public.is_messages_participant(conversation_id));
+
+-- Keep direct client updates limited to message content and per-user receipts.
+-- Identity, membership, system-event and global-deletion fields are writable only
+-- by trusted database functions (e.g. acknowledge_messages and delete RPCs).
+REVOKE UPDATE ON public.messages FROM authenticated;
+GRANT UPDATE (text, image_url, video_url, media_url, media_type, read_by, deleted_by, is_read)
+  ON public.messages TO authenticated;
 
 DROP POLICY IF EXISTS "Users can delete their own direct messages" ON public.messages;
 
