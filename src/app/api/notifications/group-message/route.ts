@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
       const { data: existingNotifications, error: existingError } = await supabaseAdmin
         .from('notifications')
         .select('user_id')
-        .eq('type', 'group_message')
+        .in('type', ['message', 'group_message'])
         .eq('related_id', conversation.id)
         .contains('data', { messageId: message.id })
         .in('user_id', regularRecipients.map((member) => member.user_id));
