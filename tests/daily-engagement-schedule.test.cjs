@@ -52,6 +52,7 @@ test('challenge participation is one immutable submission per user per challenge
  assert.match(migration,/NEW\.text IS DISTINCT FROM OLD\.text/);
  assert.match(migration,/NEW\.image_urls IS DISTINCT FROM OLD\.image_urls/);
  assert.match(migration,/Challenge submission is locked after the first entry/);
+ assert.match(migration,/A post cannot be converted into a challenge entry after creation/);
  assert.match(migration,/CREATE TABLE IF NOT EXISTS public\.daily_challenge_participations/);
  assert.match(migration,/UNIQUE\(challenge_id,user_id\)/);
  assert.match(migration,/ON DELETE SET NULL/);
