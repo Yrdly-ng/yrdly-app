@@ -483,7 +483,13 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                       )}
                     </button>
                   )}
-                  
+                  <button
+                    onClick={handleShareProfile}
+                    className="min-h-11 px-4 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] text-sm font-semibold text-foreground font-yrdly-body transition-colors hover:bg-white/10 flex items-center gap-1.5"
+                    aria-label="Share profile"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Share
+                  </button>
                   
                   {!actualIsOwnProfile && isMutualFollow && (
                     <button
@@ -572,7 +578,13 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 )}
               </button>
             )}
-            
+            <button
+              onClick={handleShareProfile}
+              className="min-h-11 px-4 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] text-sm font-semibold text-foreground font-yrdly-body transition-colors hover:bg-white/10 flex items-center gap-1.5"
+              aria-label="Share profile"
+            >
+              <Share2 className="w-3.5 h-3.5" /> Share
+            </button>
             
             {!actualIsOwnProfile && isMutualFollow && (
               <button
