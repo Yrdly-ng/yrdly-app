@@ -269,3 +269,125 @@ BEGIN
   OFFSET greatest(coalesce(p_offset, 0), 0);
 END;
 $$;
+
+
+-- A lightweight recommendation feed: prioritize shared home area and interests,
+-- while keeping the same discoverability and bidirectional block protections.
+CREATE OR REPLACE FUNCTION public.recommended_people(
+  p_search text DEFAULT NULL,
+  p_limit integer DEFAULT 20,
+  p_offset integer DEFAULT 0
+)
+RETURNS TABLE (
+  id uuid,
+  name text,
+  avatar_url text,
+  username text,
+  phone_verified boolean,
+  distance_band text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_home_state text;
+  v_home_lga text;
+  v_home_ward text;
+  v_interests text[];
+  v_query text := left(btrim(coalesce(p_search, '')), 80);
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  SELECT
+    NULLIF(btrim(u.home_state), ''),
+    NULLIF(btrim(u.home_lga), ''),
+    NULLIF(btrim(u.home_ward), ''),
+    COALESCE(u.interests, '{}'::text[])
+  INTO v_home_state, v_home_lga, v_home_ward, v_interests
+  FROM public.users u
+  WHERE u.id = v_user_id;
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    u.id,
+    u.name,
+    u.avatar_url,
+    u.username,
+    COALESCE(u.phone_verified, false),
+    'On YRDLY'::text
+  FROM public.users u
+  WHERE u.id <> v_user_id
+    AND u.discoverable IS TRUE
+    AND COALESCE(u.is_banned, false) IS FALSE
+    AND COALESCE(u.is_suspended, false) IS FALSE
+    AND COALESCE(u.status, 'active') = 'active'
+    AND (
+      v_query = ''
+      OR (
+        length(v_query) >= 2
+        AND (
+          u.name ILIKE '%' || replace(replace(v_query, '%', '\\%'), '_', '\\_') || '%'
+          OR u.username ILIKE '%' || replace(replace(v_query, '%', '\\%'), '_', '\\_') || '%'
+        )
+      )
+    )
+    AND NOT (v_user_id = ANY(COALESCE(u.blocked_users, '{}'::uuid[])))
+    AND NOT EXISTS (
+      SELECT 1 FROM public.users viewer
+      WHERE viewer.id = v_user_id
+        AND u.id = ANY(COALESCE(viewer.blocked_users, '{}'::uuid[]))
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.user_blocks b
+      WHERE (b.blocker_id = v_user_id AND b.blocked_id = u.id)
+         OR (b.blocker_id = u.id AND b.blocked_id = v_user_id)
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.followers f
+      WHERE (f.follower_id = v_user_id AND f.following_id = u.id)
+         OR (f.follower_id = u.id AND f.following_id = v_user_id)
+    )
+  ORDER BY
+    (
+      CASE
+        WHEN v_home_ward IS NOT NULL
+          AND lower(btrim(COALESCE(u.home_ward, ''))) = lower(v_home_ward)
+          AND (v_home_lga IS NULL OR lower(btrim(COALESCE(u.home_lga, ''))) = lower(v_home_lga))
+          AND (v_home_state IS NULL OR lower(btrim(COALESCE(u.home_state, ''))) = lower(v_home_state))
+          THEN 5
+        WHEN v_home_lga IS NOT NULL
+          AND lower(btrim(COALESCE(u.home_lga, ''))) = lower(v_home_lga)
+          AND (v_home_state IS NULL OR lower(btrim(COALESCE(u.home_state, ''))) = lower(v_home_state))
+          THEN 3
+        WHEN v_home_state IS NOT NULL
+          AND lower(btrim(COALESCE(u.home_state, ''))) = lower(v_home_state)
+          THEN 1
+        ELSE 0
+      END
+      +
+      (
+        SELECT count(*)::integer
+        FROM (
+          SELECT unnest(COALESCE(u.interests, '{}'::text[]))
+          INTERSECT
+          SELECT unnest(COALESCE(v_interests, '{}'::text[]))
+        ) shared_interests
+      )
+    ) DESC,
+    u.created_at DESC,
+    u.id
+  LIMIT greatest(1, least(coalesce(p_limit, 20), 50))
+  OFFSET greatest(coalesce(p_offset, 0), 0);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.recommended_people(text, integer, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.recommended_people(text, integer, integer) TO authenticated;
