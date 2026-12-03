@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     const [{ data: conversation }, { data: senderMembership }, { data: message }] = await Promise.all([
       supabaseAdmin.from('conversations').select('id,type,title,participant_ids').eq('id', body.conversationId).maybeSingle(),
       supabaseAdmin.from('conversation_members').select('role,status').eq('conversation_id', body.conversationId).eq('user_id', user.id).maybeSingle(),
-      supabaseAdmin.from('messages').select('id,sender_id,conversation_id,deleted_for_everyone_at,created_at').eq('id', body.messageId).maybeSingle(),
+      supabaseAdmin.from('messages').select('id,sender_id,conversation_id,message_type,deleted_for_everyone_at,created_at').eq('id', body.messageId).maybeSingle(),
     ]);
 
     const authorized = conversation?.type === 'group'
@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
       && senderMembership?.status === 'active'
       && message?.conversation_id === conversation.id
       && message?.sender_id === user.id
+      && message?.message_type === 'user'
       && !message?.deleted_for_everyone_at
       && !!message?.created_at
       && new Date(message.created_at).getTime() >= Date.now() - 2 * 60 * 1000;
@@ -55,7 +56,23 @@ export async function POST(request: NextRequest) {
     const { data: sender } = await supabaseAdmin.from('users').select('name').eq('id', user.id).maybeSingle();
     const actorName = typeof sender?.name === 'string' && sender.name.trim() ? sender.name.trim().slice(0, 80) : 'Someone';
 
-    const results = await Promise.allSettled(recipients.map((member) =>
+    // The client can retry notification delivery after an uncertain response.
+    // Skip recipients who already have this exact message notification.
+    let pendingRecipients = recipients;
+    if (recipients.length > 0) {
+      const { data: existingNotifications, error: existingError } = await supabaseAdmin
+        .from('notifications')
+        .select('user_id')
+        .eq('type', 'message')
+        .eq('related_id', conversation.id)
+        .contains('data', { messageId: message.id })
+        .in('user_id', recipients.map((member) => member.user_id));
+      if (existingError) throw existingError;
+      const alreadyNotified = new Set((existingNotifications || []).map((row) => row.user_id));
+      pendingRecipients = recipients.filter((member) => !alreadyNotified.has(member.user_id));
+    }
+
+    const results = await Promise.allSettled(pendingRecipients.map((member) =>
       NotificationService.createNotification({
         userId: member.user_id,
         type: 'message',
@@ -69,12 +86,16 @@ export async function POST(request: NextRequest) {
     ));
 
     const sentCount = results.filter((result) => result.status === 'fulfilled').length;
-    if (sentCount === 0 && recipients.length > 0) {
+    if (sentCount === 0 && pendingRecipients.length > 0) {
       const failed = results.find((result) => result.status === 'rejected');
       if (failed && failed.status === 'rejected') throw failed.reason;
       throw new Error('Group notifications could not be delivered');
     }
-    return NextResponse.json({ sentCount, mutedCount: (members || []).length - recipients.length - 1 });
+    return NextResponse.json({
+      sentCount,
+      alreadyNotifiedCount: recipients.length - pendingRecipients.length,
+      mutedCount: (members || []).length - recipients.length - 1,
+    });
   } catch (error) {
     captureWebError(error, { operation: 'notification.group-message' });
     return NextResponse.json({ error: 'Group notifications are temporarily unavailable.' }, { status: 503 });
