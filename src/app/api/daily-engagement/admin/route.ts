@@ -75,8 +75,8 @@ export async function POST(request: NextRequest) {
     if (error) return NextResponse.json({error:'Could not verify the challenge'},{status:503});
     const startDate = data?.starts_at ? new Date(data.starts_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'}) : '';
     const endDate = data?.ends_at ? new Date(data.ends_at).toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'}) : '';
-    if (!data || !['scheduled','active'].includes(data.status) || startDate !== body.date || endDate < body.date)
-      return NextResponse.json({error:'Choose a scheduled or active challenge whose start date matches this calendar date'},{status:409});
+    if (!data || !['scheduled','active'].includes(data.status) || startDate > body.date || endDate < body.date)
+      return NextResponse.json({error:'Choose a scheduled or active challenge whose active window includes this calendar date'},{status:409});
     challengeId = data.id;
   }
 
