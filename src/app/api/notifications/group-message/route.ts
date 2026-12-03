@@ -137,8 +137,13 @@ export async function POST(request: NextRequest) {
 
     const sentCount = results.filter((result) => result.status === 'fulfilled').length;
     const pendingCount = pendingRecipients.length + pendingMentionRecipients.length;
-    if (sentCount === 0 && pendingCount > 0) {
-      const failed = results.find((result) => result.status === 'rejected');
+    const duplicateCount = results.filter((result) =>
+      result.status === 'rejected' && (result.reason as { code?: string })?.code === '23505'
+    ).length;
+    if (sentCount === 0 && pendingCount > duplicateCount) {
+      const failed = results.find((result) =>
+        result.status === 'rejected' && (result.reason as { code?: string })?.code !== '23505'
+      );
       if (failed && failed.status === 'rejected') throw failed.reason;
       throw new Error('Group notifications could not be delivered');
     }
@@ -146,9 +151,10 @@ export async function POST(request: NextRequest) {
       sentCount,
       alreadyNotifiedCount:
         regularRecipients.length - pendingRecipients.length +
-        mentionRecipients.length - pendingMentionRecipients.length,
+        mentionRecipients.length - pendingMentionRecipients.length +
+        duplicateCount,
       mentionCount: pendingMentionRecipients.length,
-      mutedCount: (members || []).length - recipients.length - 1,
+      mutedCount: Math.max(0, (members || []).length - recipients.length - 1),
     });
   } catch (error) {
     captureWebError(error, { operation: 'notification.group-message' });
