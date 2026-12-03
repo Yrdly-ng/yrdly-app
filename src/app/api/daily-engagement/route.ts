@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { lagosPromptClock, DAILY_PROMPTS_ENABLED } from '@/lib/daily-prompts/daily-prompt-clock';
 
 export const dynamic = 'force-dynamic';
@@ -23,10 +24,20 @@ export async function GET() {
   }
   if (slot.activity_type === 'challenge' && slot.challenge_id) {
     const {data:challenge,error:challengeError}=await supabaseAdmin.from('daily_challenges')
-      .select('id,title,prompt,category,format,starts_at,ends_at,status,slug')
+      .select('id,title,prompt,category,format,starts_at,ends_at,status,slug,scope,state,lga,ward')
       .eq('id',slot.challenge_id).in('status',['scheduled','active']).maybeSingle();
     if(challengeError)return NextResponse.json({error:'Daily engagement is temporarily unavailable'},{status:503});
     if(!challenge)return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
+    if (challenge.scope !== 'national') {
+      const { data: { user } } = await getAuthenticatedUser(new Request('https://app.yrdly.ng/api/daily-engagement'));
+      if (!user) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
+      const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle();
+      const inScope = !!home?.home_state && challenge.state === home.home_state &&
+        (challenge.scope === 'state' ||
+          (challenge.scope === 'lga' && challenge.lga === home.home_lga) ||
+          (challenge.scope === 'ward' && challenge.lga === home.home_lga && challenge.ward === home.home_ward));
+      if (!inScope) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
+    }
     const [{count},{data:reward}] = await Promise.all([
       supabaseAdmin.from('posts').select('id',{count:'exact',head:true})
         .eq('daily_challenge_id',challenge.id).eq('moderation_status','approved').eq('visibility','public'),
