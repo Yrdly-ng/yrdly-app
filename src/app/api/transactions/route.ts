@@ -64,20 +64,32 @@ export async function GET(request: NextRequest) {
     ]);
 
     const businessOrderIds = transactions.filter((tx) => tx.item_type === 'business_order').map((tx) => tx.item_id);
-    const [{ data: businessOrders }, { data: businessOrderLines }] = businessOrderIds.length > 0
+    type BusinessOrderRow = { id: string; business_id: string };
+    type BusinessOrderLineRow = {
+      id: string;
+      order_id: string;
+      product_title: string;
+      product_image: string | null;
+      quantity: number;
+      unit_price: number;
+      line_total: number;
+    };
+    const [businessOrdersResult, businessOrderLinesResult] = businessOrderIds.length > 0
       ? await Promise.all([
           (supabaseAdmin as any).from('business_orders').select('id,business_id').in('id', businessOrderIds),
           (supabaseAdmin as any).from('business_order_items').select('id,order_id,product_title,product_image,quantity,unit_price,line_total').in('order_id', businessOrderIds).order('created_at', { ascending: true }),
         ])
-      : [{ data: [] }, { data: [] }];
-    const businessIds = Array.from(new Set((businessOrders || []).map((order) => order.business_id)));
+      : [{ data: [] as BusinessOrderRow[] }, { data: [] as BusinessOrderLineRow[] }];
+    const businessOrders = (businessOrdersResult.data || []) as BusinessOrderRow[];
+    const businessOrderLines = (businessOrderLinesResult.data || []) as BusinessOrderLineRow[];
+    const businessIds = Array.from(new Set(businessOrders.map((order: BusinessOrderRow) => order.business_id)));
     const { data: businesses } = businessIds.length > 0
       ? await supabaseAdmin.from('businesses').select('id,name').in('id', businessIds)
       : { data: [] };
     const businessNameMap = new Map((businesses || []).map((business) => [business.id, business.name]));
-    const businessOrderMap = new Map((businessOrders || []).map((order) => [order.id, order]));
+    const businessOrderMap = new Map(businessOrders.map((order: BusinessOrderRow) => [order.id, order]));
     const businessLinesMap = new Map<string, any[]>();
-    (businessOrderLines || []).forEach((line) => {
+    businessOrderLines.forEach((line: BusinessOrderLineRow) => {
       const lines = businessLinesMap.get(line.order_id) || [];
       lines.push(line);
       businessLinesMap.set(line.order_id, lines);
