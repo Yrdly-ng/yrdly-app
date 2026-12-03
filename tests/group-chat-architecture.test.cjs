@@ -60,8 +60,10 @@ test("web group invite links resolve after authentication and join through the s
 test("group message notifications verify the sender and respect per-conversation mute", () => {
   const route = read("src/app/api/notifications/group-message/route.ts");
   assert.match(route, /message\?\.sender_id === user\.id/);
+  assert.match(route, /message\?\.message_type === 'user'/);
   assert.match(route, /senderMembership\?\.status === 'active'/);
   assert.match(route, /muted_until/);
+  assert.match(route, /contains\('data', \{ messageId: message\.id \}\)/);
   assert.match(route, /conversation_members/);
 });
 
