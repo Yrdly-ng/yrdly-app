@@ -56,6 +56,11 @@ async function save(request: NextRequest, editing: boolean) {
       .eq('prompt_date',date).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not verify question' }, { status: 503 });
     if (!approved) return NextResponse.json({ error: 'Today’s question has expired' }, { status: 409 });
+    const { data: selectedActivity, error: scheduleError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,prompt_id').eq('engagement_date',date).eq('status','scheduled').maybeSingle();
+    if (scheduleError) return NextResponse.json({ error:'Could not verify today’s featured activity' },{status:503});
+    if (selectedActivity?.activity_type !== 'prompt' || selectedActivity.prompt_id !== approved.id)
+      return NextResponse.json({ error:'Today is scheduled for a Daily Challenge, not a Daily Prompt' },{status:409});
     promptId = approved.id;
   }
   if (input.daily_challenge_id !== undefined && input.daily_challenge_id !== null) {
