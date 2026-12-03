@@ -1378,10 +1378,49 @@ REVOKE UPDATE (
   created_at, video_url, media_url, media_type, deleted_by, delivered_by,
   message_type, system_event, deleted_for_everyone_at, deleted_for_everyone_by
 ) ON public.messages FROM authenticated;
-GRANT UPDATE (text, image_url, video_url, media_url, media_type, read_by, deleted_by, is_read)
+GRANT UPDATE (read_by, deleted_by, is_read)
   ON public.messages TO authenticated;
 
 DROP POLICY IF EXISTS "Users can delete their own direct messages" ON public.messages;
+
+CREATE OR REPLACE FUNCTION public.edit_message(p_message_id uuid, p_text text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_message public.messages%ROWTYPE;
+BEGIN
+  IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
+    RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
+  END IF;
+  IF length(btrim(coalesce(p_text, ''))) < 1 OR length(p_text) > 5000 THEN
+    RAISE EXCEPTION 'Message text must be between 1 and 5000 characters';
+  END IF;
+
+  SELECT * INTO v_message
+  FROM public.messages
+  WHERE id = p_message_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_message.sender_id <> v_user_id
+     OR NOT public.is_messages_participant(v_message.conversation_id)
+     OR COALESCE(v_message.message_type, 'user') <> 'user'
+     OR v_message.deleted_for_everyone_at IS NOT NULL THEN
+    RAISE EXCEPTION 'This message cannot be edited' USING ERRCODE = '42501';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.conversations c
+    WHERE c.id = v_message.conversation_id AND c.type = 'group'
+  ) AND NOT public.is_group_chat_member(v_message.conversation_id) THEN
+    RAISE EXCEPTION 'You are no longer a member of this group' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.messages SET text = btrim(p_text) WHERE id = p_message_id;
+  RETURN true;
+END;
+$;
 
 REVOKE ALL ON FUNCTION private.insert_group_system_message(uuid, uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.is_group_chat_member(uuid) FROM PUBLIC, anon;
@@ -1401,6 +1440,7 @@ REVOKE ALL ON FUNCTION public.join_group_chat_invite(text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.revoke_group_chat_invite(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.delete_message_for_me(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.delete_message_for_everyone(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.edit_message(uuid, text) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.is_group_chat_member(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_group_chat_admin(uuid) TO authenticated;
@@ -1419,3 +1459,4 @@ GRANT EXECUTE ON FUNCTION public.join_group_chat_invite(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_group_chat_invite(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_message_for_me(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_message_for_everyone(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.edit_message(uuid, text) TO authenticated;
