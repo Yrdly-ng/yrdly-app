@@ -151,3 +151,11 @@ test("message edits are author-only and the 15-minute limit is enforced by the d
   assert.match(webChat, /rpc\("edit_message"/);
   assert.doesNotMatch(webChat, /from\("messages"\)[\s\S]{0,100}\.update\(\{ text:/);
 });
+
+test("removed members cannot bypass removal with an older invite link", () => {
+  const start = migration.indexOf("CREATE OR REPLACE FUNCTION public.join_group_chat_invite");
+  const end = migration.indexOf("CREATE OR REPLACE FUNCTION public.revoke_group_chat_invite", start);
+  const join = migration.slice(start, end);
+  assert.match(join, /status = 'removed'[\s\S]*?You were removed from this group/);
+  assert.match(join, /status = 'active'[\s\S]*?RETURN v_conversation\.id/);
+});
