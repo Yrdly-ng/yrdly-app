@@ -61,3 +61,23 @@ CREATE TRIGGER validate_daily_challenge_post_trigger
 
 COMMENT ON INDEX public.posts_daily_challenge_one_submission_per_user IS
   'Enforces exactly one challenge entry per user per challenge; challenge entry content is immutable after insert.';
+
+-- A participant cannot delete the entry to evade the one-entry-per-challenge
+-- rule. Moderation/account maintenance through the trusted service role may.
+CREATE OR REPLACE FUNCTION public.guard_daily_challenge_submission_delete()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF OLD.daily_challenge_id IS NOT NULL
+     AND COALESCE(auth.role(),'') <> 'service_role' THEN
+    RAISE EXCEPTION 'A submitted challenge entry cannot be deleted'
+      USING ERRCODE='23514';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.guard_daily_challenge_submission_delete() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS guard_daily_challenge_submission_delete_trigger ON public.posts;
+CREATE TRIGGER guard_daily_challenge_submission_delete_trigger
+  BEFORE DELETE ON public.posts FOR EACH ROW
+  EXECUTE FUNCTION public.guard_daily_challenge_submission_delete();
