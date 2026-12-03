@@ -483,17 +483,20 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
     const loadFriends = async () => {
       setFriendsLoading(true);
       try {
-        const { data: userData } = await supabase
-          .from("users")
-          .select("friends")
-          .eq("id", user.id)
-          .single();
-        const friendIds = userData?.friends || [];
-        if (friendIds.length > 0) {
-          const { data: friendsData } = await supabase
+        const [{ data: following, error: followingError }, { data: followers, error: followersError }] = await Promise.all([
+          supabase.from("followers").select("following_id").eq("follower_id", user.id),
+          supabase.from("followers").select("follower_id").eq("following_id", user.id),
+        ]);
+        if (followingError) throw followingError;
+        if (followersError) throw followersError;
+        const followerIds = new Set((followers || []).map((row: any) => row.follower_id));
+        const mutualIds = (following || []).map((row: any) => row.following_id).filter((id: string) => followerIds.has(id));
+        if (mutualIds.length > 0) {
+          const { data: friendsData, error: friendsError } = await supabase
             .from("public_profiles")
             .select("id, name, username, avatar_url")
-            .in("id", friendIds);
+            .in("id", mutualIds);
+          if (friendsError) throw friendsError;
           setFriends(friendsData || []);
         } else {
           setFriends([]);
