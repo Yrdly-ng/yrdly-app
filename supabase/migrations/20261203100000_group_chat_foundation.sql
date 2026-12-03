@@ -453,6 +453,20 @@ BEGIN
       updated_at = now()
   WHERE id = p_conversation_id AND type = 'group';
 
+  IF p_members_can_invite = false THEN
+    UPDATE public.group_chat_invites i
+    SET revoked_at = now()
+    WHERE i.conversation_id = p_conversation_id
+      AND i.revoked_at IS NULL
+      AND EXISTS (
+        SELECT 1 FROM public.conversation_members cm
+        WHERE cm.conversation_id = p_conversation_id
+          AND cm.user_id = i.created_by
+          AND cm.status = 'active'
+          AND cm.role = 'member'
+      );
+  END IF;
+
   INSERT INTO public.group_chat_audit_log(conversation_id, actor_id, action, metadata)
   VALUES (p_conversation_id, v_user_id, 'group_updated',
     jsonb_build_object('title_changed', p_title IS NOT NULL, 'description_changed', p_description IS NOT NULL, 'member_invites_changed', p_members_can_invite IS NOT NULL));
@@ -630,6 +644,12 @@ BEGIN
   SET status = 'removed', removed_at = now(), removed_by = v_user_id
   WHERE conversation_id = p_conversation_id AND user_id = p_member_id;
 
+  UPDATE public.group_chat_invites
+  SET revoked_at = now()
+  WHERE conversation_id = p_conversation_id
+    AND created_by = p_member_id
+    AND revoked_at IS NULL;
+
   UPDATE public.conversations
   SET participant_ids = array_remove(participant_ids, p_member_id),
       admin_ids = array_remove(admin_ids, p_member_id::text),
@@ -687,6 +707,18 @@ BEGIN
 
   UPDATE public.conversation_members SET role = p_role
   WHERE conversation_id = p_conversation_id AND user_id = p_member_id;
+
+  IF p_role = 'member' THEN
+    UPDATE public.group_chat_invites
+    SET revoked_at = now()
+    WHERE conversation_id = p_conversation_id
+      AND created_by = p_member_id
+      AND revoked_at IS NULL
+      AND EXISTS (
+        SELECT 1 FROM public.conversations c
+        WHERE c.id = p_conversation_id AND c.members_can_invite = false
+      );
+  END IF;
 
   UPDATE public.conversations
   SET admin_ids = CASE
@@ -792,6 +824,12 @@ BEGIN
   UPDATE public.conversation_members
   SET status = 'left', left_at = now()
   WHERE conversation_id = p_conversation_id AND user_id = v_user_id;
+
+  UPDATE public.group_chat_invites
+  SET revoked_at = now()
+  WHERE conversation_id = p_conversation_id
+    AND created_by = v_user_id
+    AND revoked_at IS NULL;
 
   UPDATE public.conversations
   SET participant_ids = array_remove(participant_ids, v_user_id),
