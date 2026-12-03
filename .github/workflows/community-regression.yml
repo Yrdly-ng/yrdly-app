@@ -24,11 +24,11 @@ permissions:
   contents: read
 jobs:
   community:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - name: Set up Node 24
