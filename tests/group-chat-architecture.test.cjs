@@ -96,6 +96,8 @@ test("group event notifications are authorized by the persisted audit record", (
   assert.match(route, /member_role_changed/);
   assert.match(route, /ownership_transferred/);
   assert.match(route, /member_removed/);
+  assert.match(route, /membershipPreferences/);
+  assert.match(route, /muted_until/);
 });
 
 test("group message mentions notify only active, unmuted group members", () => {
