@@ -32,6 +32,12 @@ export async function GET(request:Request){
   if(promptError)return NextResponse.json({error:'Question lookup failed'},{status:503});
   if(!prompt)return NextResponse.json({skipped:'no_approved_question'});
 
+  const {data:slot,error:slotError}=await supabaseAdmin.from('daily_engagement_schedule')
+    .select('activity_type,prompt_id').eq('engagement_date',now.date).eq('status','scheduled').maybeSingle();
+  if(slotError)return NextResponse.json({error:'Daily engagement schedule lookup failed'},{status:503});
+  if(slot?.activity_type!=='prompt'||slot.prompt_id!==prompt.id)
+    return NextResponse.json({skipped:'not_the_selected_daily_activity',date:now.date});
+
   const counters={scanned:0,considered:0,reserved:0,submitted:0,skipped:0,uncertain:0};
   let cursor:string|null=null;
   let hasMore=false;
