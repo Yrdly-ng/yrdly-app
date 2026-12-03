@@ -20,8 +20,8 @@ The deployment-quota audit found that repeated Git-connected feature-branch comm
 - Execute mobile `npm run test:group-chat`, `npm run test:release` and TypeScript typecheck.
 - Complete web browser/E2E and mobile runtime smoke checks.
 - Reconcile the feature branches with current `main` before opening a release PR. The current comparison is:
-  - Web: 208 commits ahead and 4 behind `main`.
-  - Mobile: 90 commits ahead and 1 behind `main`.
+  - Web: 219 commits ahead and 4 behind `main`.
+  - Mobile: 99 commits ahead and 1 behind `main`.
 - Review the final diff and migration order before any merge or production migration.
 
 ## Safety state
@@ -33,4 +33,4 @@ The deployment-quota audit found that repeated Git-connected feature-branch comm
 - No mobile build created.
 - Daily prompts untouched.
 
-See `phase-5-validation-audit.md` for the detailed QA results, deployment history, corrections and outstanding test gates.
+A fresh source audit after exact group-event action correlation passed 31/31 targeted checks. See `phase-5-validation-audit.md` for the detailed QA results, deployment history, corrections and outstanding test gates.
