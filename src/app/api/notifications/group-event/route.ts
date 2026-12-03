@@ -140,6 +140,7 @@ export async function POST(request: NextRequest) {
 
   const results = await Promise.allSettled(pending.map((recipient) => {
     const isNewMember = ["group_created", "members_added"].includes(audit.action) && addedIds.includes(recipient.id);
+    const isRemovedTarget = audit.action === "member_removed" && recipient.id === audit.target_user_id;
     const notificationType = isNewMember ? "group_invite" : "group_update";
     let message = "";
     if (isNewMember) message = "You were added to " + groupName + ".";
@@ -167,12 +168,12 @@ export async function POST(request: NextRequest) {
       userId: recipient.id,
       type: notificationType,
       senderId: audit.actor_id,
-      relatedId: conversation.id,
+      relatedId: isRemovedTarget ? undefined : conversation.id,
       relatedType: "conversation",
       title: isNewMember ? "Added to " + groupName : "Group update",
       message,
       data: {
-        conversationId: conversation.id,
+        ...(isRemovedTarget ? {} : { conversationId: conversation.id }),
         auditId: audit.id,
         action: audit.action,
         targetUserId: audit.target_user_id,
