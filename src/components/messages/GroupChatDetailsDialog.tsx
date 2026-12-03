@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/supabase";
 import { NotificationTriggers } from "@/lib/notifications/notification-triggers";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -44,6 +44,7 @@ type Props = {
 export function GroupChatDetailsDialog({
   open, onOpenChange, conversationId, currentUserId, onUpdated, onLeave,
 }: Props) {
+  const { toast } = useToast();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [membersCanInvite, setMembersCanInvite] = useState(false);
@@ -114,7 +115,7 @@ export function GroupChatDetailsDialog({
         setInvites([]);
       }
     } catch (error: any) {
-      toast.error(error?.message || "Could not load group details.");
+      toast({ title: error?.message || "Could not load group details.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -133,11 +134,11 @@ export function GroupChatDetailsDialog({
       });
       if (error) throw error;
       await NotificationTriggers.onGroupEvent(conversationId);
-      toast.success("Group details updated");
+      toast({ title: "Group details updated" });
       onUpdated?.();
       await load();
     } catch (error: any) {
-      toast.error(error?.message || "Could not update the group.");
+      toast({ title: error?.message || "Could not update the group.", variant: "destructive" });
     } finally { setSaving(false); }
   };
 
@@ -149,8 +150,8 @@ export function GroupChatDetailsDialog({
       });
       if (error) throw error;
       setMutedUntil(muted);
-      toast.success(muted ? "Group notifications muted" : "Group notifications unmuted");
-    } catch (error: any) { toast.error(error?.message || "Could not update mute settings."); }
+      toast({ title: muted ? "Group notifications muted" : "Group notifications unmuted" });
+    } catch (error: any) { toast({ title: error?.message || "Could not update mute settings.", variant: "destructive" }); }
   };
 
   const addMembers = async () => {
@@ -163,10 +164,10 @@ export function GroupChatDetailsDialog({
       if (error) throw error;
       await NotificationTriggers.onGroupEvent(conversationId);
       setSelected([]);
-      toast.success("Members added");
+      toast({ title: "Members added" });
       await load();
       onUpdated?.();
-    } catch (error: any) { toast.error(error?.message || "Could not add members."); }
+    } catch (error: any) { toast({ title: error?.message || "Could not add members.", variant: "destructive" }); }
     finally { setSaving(false); }
   };
 
@@ -180,9 +181,9 @@ export function GroupChatDetailsDialog({
       if (error) throw error;
       const url = `https://app.yrdly.ng/group-invite/${data}`;
       await navigator.clipboard.writeText(url);
-      toast.success("Invite link copied");
+      toast({ title: "Invite link copied" });
       await load();
-    } catch (error: any) { toast.error(error?.message || "Could not create an invite link."); }
+    } catch (error: any) { toast({ title: error?.message || "Could not create an invite link.", variant: "destructive" }); }
   };
 
   const revokeInvite = async (inviteId: string) => {
@@ -191,9 +192,9 @@ export function GroupChatDetailsDialog({
         p_conversation_id: conversationId, p_invite_id: inviteId,
       });
       if (error) throw error;
-      toast.success("Invite link revoked");
+      toast({ title: "Invite link revoked" });
       await load();
-    } catch (error: any) { toast.error(error?.message || "Could not revoke invite link."); }
+    } catch (error: any) { toast({ title: error?.message || "Could not revoke invite link.", variant: "destructive" }); }
   };
 
   const memberAction = async (rpc: string, args: Record<string, unknown>, success: string) => {
@@ -204,10 +205,10 @@ export function GroupChatDetailsDialog({
       if (["remove_group_member", "change_group_member_role", "transfer_group_ownership"].includes(rpc)) {
         await NotificationTriggers.onGroupEvent(conversationId);
       }
-      toast.success(success);
+      toast({ title: success });
       await load();
       onUpdated?.();
-    } catch (error: any) { toast.error(error?.message || "Group action failed."); }
+    } catch (error: any) { toast({ title: error?.message || "Group action failed.", variant: "destructive" }); }
     finally { setSaving(false); }
   };
 
@@ -237,7 +238,7 @@ export function GroupChatDetailsDialog({
               </div>
               {isOwner && (
                 <label className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={membersCanInvite} onCheckedChange={(checked) => setMembersCanInvite(checked === true)} />
+                  <input type="checkbox" className="h-4 w-4 accent-primary" checked={membersCanInvite} onChange={(event) => setMembersCanInvite(event.target.checked)} />
                   Allow all members to add their mutual connections
                 </label>
               )}
@@ -300,7 +301,7 @@ export function GroupChatDetailsDialog({
                 <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border p-2">
                   {friends.map((friend) => (
                     <label key={friend.user_id} className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-muted/60">
-                      <Checkbox checked={selected.includes(friend.user_id)} onCheckedChange={(checked) => setSelected((current) => checked ? [...new Set([...current, friend.user_id])] : current.filter((id) => id !== friend.user_id))} />
+                      <input type="checkbox" className="h-4 w-4 accent-primary" checked={selected.includes(friend.user_id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, friend.user_id])] : current.filter((id) => id !== friend.user_id))} />
                       <Avatar className="h-8 w-8"><AvatarImage src={friend.avatar_url || undefined} /><AvatarFallback>{friend.name.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                       <span className="truncate text-sm">{friend.name}</span>
                     </label>
@@ -345,10 +346,10 @@ export function GroupChatDetailsDialog({
               ) : (
                 <Button variant="destructive" onClick={async () => {
                   const { error } = await supabase.rpc("leave_group_conversation", { p_conversation_id: conversationId });
-                  if (error) toast.error(error.message);
+                  if (error) toast({ title: error.message, variant: "destructive" });
                   else {
                     await NotificationTriggers.onGroupEvent(conversationId);
-                    toast.success("You left the group");
+                    toast({ title: "You left the group" });
                     onOpenChange(false);
                     onLeave?.();
                   }
