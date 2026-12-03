@@ -28,17 +28,6 @@ ALTER TABLE public.notifications
     OR type = 'group_mention'::text
   );
 
-DROP POLICY IF EXISTS group_chat_audit_log_select_admins
-  ON public.group_chat_audit_log;
-
-CREATE POLICY group_chat_audit_log_select_actor_or_admin
-  ON public.group_chat_audit_log
-  FOR SELECT TO authenticated
-  USING (
-    (actor_id = auth.uid() AND public.is_current_session_active())
-    OR public.is_group_chat_admin(conversation_id)
-  );
-
 -- Enforce idempotency under concurrent notification retries, not just in API code.
 CREATE UNIQUE INDEX IF NOT EXISTS notifications_group_message_delivery_unique
   ON public.notifications (user_id, (data ->> 'messageId'))
