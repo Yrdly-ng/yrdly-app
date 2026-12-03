@@ -1069,6 +1069,20 @@ export function ConversationScreen({
         </div>
       </header>
 
+      {conversation.type === "group" && user && (
+        <GroupChatDetailsDialog
+          open={showGroupDetails}
+          onOpenChange={setShowGroupDetails}
+          conversationId={conversation.id}
+          currentUserId={user.id}
+          onUpdated={() => {
+            void supabase.from("conversations").select("*").eq("id", conversation.id).single()
+              .then(({ data }) => { if (data) setConversation(data); });
+          }}
+          onLeave={() => router.push("/messages")}
+        />
+      )}
+
       {/* ── Item Context Banner ── */}
       {conversation.item_title && (
         <div className="px-4 pt-3">
