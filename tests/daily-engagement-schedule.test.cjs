@@ -13,6 +13,8 @@ test('daily engagement schedule enforces one national activity per date and exac
   assert.doesNotMatch(sql,/GRANT SELECT ON public\.daily_engagement_schedule TO anon/);
   assert.match(sql,/guard_daily_engagement_schedule_update/);
   assert.match(sql,/OLD\.engagement_date <=/);
+  assert.match(sql,/s\.activity_type = 'prompt'/);
+  assert.match(sql,/Daily prompt is unavailable or not the selected activity/);
 });
 
 test('admin scheduler validates admin identity and content date/type before writing', () => {
