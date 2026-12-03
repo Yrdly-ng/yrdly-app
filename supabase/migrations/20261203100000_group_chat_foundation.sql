@@ -810,11 +810,18 @@ BEGIN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
   END IF;
 
-  SELECT m, c.type INTO v_message, v_conversation_type
+  SELECT m.* INTO v_message
   FROM public.messages m
-  JOIN public.conversations c ON c.id = m.conversation_id
   WHERE m.id = p_message_id
-  FOR UPDATE OF m;
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Message not found';
+  END IF;
+
+  SELECT c.type INTO v_conversation_type
+  FROM public.conversations c
+  WHERE c.id = v_message.conversation_id;
 
   IF NOT FOUND OR NOT public.is_messages_participant(v_message.conversation_id) THEN
     RAISE EXCEPTION 'Message not found';
