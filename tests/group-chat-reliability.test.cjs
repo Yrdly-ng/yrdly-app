@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const migration = fs.readFileSync('supabase/migrations/20261203150000_group_chat_reliability_fixes.sql', 'utf8');
+const avatarMigration = fs.readFileSync('supabase/migrations/20261203160000_group_avatar_and_notification_type.sql', 'utf8');
 const groupRoute = fs.readFileSync('src/app/api/notifications/group-message/route.ts', 'utf8');
 const pushSender = fs.readFileSync('supabase/functions/send-push-notification/index.ts', 'utf8');
 const notificationTypes = fs.readFileSync('src/lib/notifications/notification-service.ts', 'utf8');
@@ -37,4 +38,13 @@ test('push formatting differentiates group messages from direct messages', () =>
   assert.match(pushSender, /const isGroupMessage = type === "group_message"/);
   assert.match(pushSender, /sent a message in \$\{typeof safeData\.groupName/);
   assert.match(pushSender, /sent you a message\./);
+});
+
+
+test('group avatars are stored in a bounded public bucket with admin-only writes', () => {
+  assert.match(avatarMigration, /group-avatars/);
+  assert.match(avatarMigration, /group_avatars_upload_admin/);
+  assert.match(avatarMigration, /cm\.role IN \('owner', 'admin'\)/);
+  assert.match(avatarMigration, /CREATE OR REPLACE FUNCTION public\.set_group_avatar/);
+  assert.match(avatarMigration, /Only group owners and admins can change the group photo/);
 });
