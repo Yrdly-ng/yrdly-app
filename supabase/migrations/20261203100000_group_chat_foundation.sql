@@ -1131,9 +1131,11 @@ BEGIN
   IF NOT FOUND OR NOT public.is_messages_participant(v_conversation_id) THEN
     RAISE EXCEPTION 'Message not found';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.conversations c WHERE c.id = v_conversation_id AND c.type = 'group')
-     AND NOT public.is_group_chat_member(v_conversation_id) THEN
-    RAISE EXCEPTION 'Message not found';
+  IF EXISTS (SELECT 1 FROM public.conversations c WHERE c.id = v_conversation_id AND c.type = 'group') THEN
+    PERFORM 1 FROM public.conversation_members
+    WHERE conversation_id = v_conversation_id AND user_id = v_user_id AND status = 'active'
+    FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Message not found'; END IF;
   END IF;
   UPDATE public.messages
   SET deleted_by = CASE
@@ -1178,8 +1180,13 @@ BEGIN
   IF NOT FOUND OR NOT public.is_messages_participant(v_message.conversation_id) THEN
     RAISE EXCEPTION 'Message not found';
   END IF;
-  IF v_conversation_type = 'group' AND NOT public.is_group_chat_member(v_message.conversation_id) THEN
-    RAISE EXCEPTION 'Message not found';
+  IF v_conversation_type = 'group' THEN
+    SELECT role INTO v_role
+    FROM public.conversation_members
+    WHERE conversation_id = v_message.conversation_id
+      AND user_id = v_user_id AND status = 'active'
+    FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Message not found'; END IF;
   END IF;
   IF v_message.deleted_for_everyone_at IS NOT NULL THEN
     RETURN true;
@@ -1200,11 +1207,6 @@ BEGIN
     IF v_conversation_type <> 'group' THEN
       RAISE EXCEPTION 'You can only delete your own messages';
     END IF;
-    SELECT role INTO v_role
-    FROM public.conversation_members
-    WHERE conversation_id = v_message.conversation_id
-      AND user_id = v_user_id AND status = 'active'
-    FOR UPDATE;
     IF v_role IS NULL OR v_role NOT IN ('owner', 'admin') THEN
       RAISE EXCEPTION 'Only group admins can delete another member message';
     END IF;
