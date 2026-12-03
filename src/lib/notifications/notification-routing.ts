@@ -308,7 +308,7 @@ export function getNotificationTarget(data: Record<string, unknown>): {
       : { table: "communities", id: communityId, fallback: "/communities" };
   }
   if (
-    ["message", "message_reaction", "marketplace_message", "group_update", "group_mention"].includes(type) ||
+    ["message", "message_reaction", "marketplace_message", "group_invite", "group_update", "group_mention"].includes(type) ||
     (type === "catalog_item_inquiry" &&
       (data.relatedType === "conversation" ||
         data.conversationId ||
