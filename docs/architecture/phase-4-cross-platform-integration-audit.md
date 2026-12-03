@@ -81,7 +81,7 @@ This is not a production release approval:
 - The Phase 3 and Phase 4 SQL migrations remain committed to the feature branch and have **not** been applied to the live database.
 - No production data or schema was changed.
 - No PR was opened or merged.
-- No Vercel preview or deployment was created.
+- Feature-branch commits during Phase 4 contributed to the five automatic Vercel preview deployment records identified in the quota audit (two of the five were from Phase 4 commits); all five ended in `ERROR`. These were not intentionally requested. No production deployment was created for this phase.
 - No mobile build was created.
 - Daily prompts were not touched.
 
