@@ -253,10 +253,10 @@ CREATE POLICY conversation_members_select_active
   FOR SELECT TO authenticated
   USING (public.is_group_chat_member(conversation_id));
 
-CREATE POLICY group_chat_invites_select_admins
+CREATE POLICY group_chat_invites_select_authorized
   ON public.group_chat_invites
   FOR SELECT TO authenticated
-  USING (public.is_group_chat_admin(conversation_id));
+  USING (public.is_group_chat_admin(conversation_id) OR created_by = auth.uid());
 
 CREATE POLICY group_chat_audit_log_select_admins
   ON public.group_chat_audit_log
