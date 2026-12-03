@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     { data: challenges, error: challengeError }] = await Promise.all([
     supabaseAdmin.from('daily_engagement_schedule')
       .select('id,engagement_date,activity_type,prompt_id,challenge_id,status,updated_at')
-      .order('engagement_date',{ascending:true}).limit(120),
+      .gte('engagement_date',lagosPromptClock().date).order('engagement_date',{ascending:true}).limit(120),
     supabaseAdmin.from('daily_prompts').select('id,prompt_date,question,status')
       .in('status',['draft','approved']).order('prompt_date',{ascending:true}).limit(120),
     supabaseAdmin.from('daily_challenges').select('id,title,prompt,starts_at,ends_at,status,scope')
