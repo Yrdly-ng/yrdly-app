@@ -115,6 +115,7 @@ function pushExpiry(
   }
   const shortLived = [
     "message",
+    "group_message",
     "message_reaction",
     "marketplace_message",
     "group_mention",
@@ -323,6 +324,7 @@ serve(async (req) => {
       const preferenceMap: Record<string, string> = {
         daily_prompt: "dailyPrompts",
         message: "messages",
+        group_message: "messages",
         message_reaction: "messages",
         marketplace_message: "messages",
         group_invite: "messages",
@@ -408,8 +410,10 @@ serve(async (req) => {
 
     const safeData = safePushData(payload.data, type, payload.url);
     const isGroupMention = type === "group_mention";
+    const isGroupMessage = type === "group_message";
     const isPrivateMessage = [
       "message",
+      "group_message",
       "message_reaction",
       "marketplace_message",
       "catalog_item_inquiry",
@@ -481,7 +485,9 @@ serve(async (req) => {
     const isInquiry = type === "catalog_item_inquiry";
     const pushTitle = isGroupMention
       ? "You were mentioned"
-      : isPrivateMessage
+      : isGroupMessage
+        ? "New message in " + (typeof safeData.groupName === "string" ? safeData.groupName : "group chat")
+        : isPrivateMessage
         ? isInquiry ? "Item inquiry" : "New message"
         : isPrivateAccountUpdate
         ? privateCopy.title
@@ -490,7 +496,11 @@ serve(async (req) => {
       ? fromUserName
         ? `${fromUserName} mentioned you in a group chat.`
         : "You were mentioned in a group chat."
-      : isPrivateMessage
+      : isGroupMessage
+        ? fromUserName
+          ? `${fromUserName} sent a message in ${typeof safeData.groupName === "string" ? safeData.groupName : "a group chat"}.`
+          : `There is a new message in ${typeof safeData.groupName === "string" ? safeData.groupName : "a group chat"}.`
+        : isPrivateMessage
         ? fromUserName
           ? isInquiry
             ? `${fromUserName} asked about an item.`
@@ -695,7 +705,7 @@ serve(async (req) => {
       try {
         webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
         const webTTL = type === "push_test" ? 120
-          : ["message", "message_reaction", "marketplace_message"].includes(type ?? "")
+          : ["message", "group_message", "message_reaction", "marketplace_message"].includes(type ?? "")
           ? 3600 : 86400;
         const results = await Promise.allSettled(
           eligibleWebSubscriptions.map(async (row) => {
