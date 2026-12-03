@@ -258,15 +258,23 @@ export function GroupChatDetailsDialog({
                         }, member.role === "admin" ? "Admin role removed" : "Member promoted to admin")}>
                           {member.role === "admin" ? "Demote" : "Make admin"}
                         </Button>
-                        <Button size="sm" variant="outline" disabled={saving} onClick={() => memberAction("transfer_group_ownership", {
-                          p_conversation_id: conversationId, p_new_owner_id: member.user_id,
-                        }, "Ownership transferred")}>Make owner</Button>
+                        <Button size="sm" variant="outline" disabled={saving} onClick={() => {
+                          if (confirm(`Transfer ownership to ${member.name}? You will become an admin.`)) {
+                            void memberAction("transfer_group_ownership", {
+                              p_conversation_id: conversationId, p_new_owner_id: member.user_id,
+                            }, "Ownership transferred");
+                          }
+                        }}>Make owner</Button>
                       </div>
                     )}
                     {(role === "owner" || (role === "admin" && member.role === "member")) && member.role !== "owner" && member.user_id !== currentUserId && (
-                      <Button size="sm" variant="ghost" className="text-destructive" disabled={saving} onClick={() => memberAction("remove_group_member", {
-                        p_conversation_id: conversationId, p_member_id: member.user_id,
-                      }, "Member removed")}>Remove</Button>
+                      <Button size="sm" variant="ghost" className="text-destructive" disabled={saving} onClick={() => {
+                        if (confirm(`Remove ${member.name} from this group?`)) {
+                          void memberAction("remove_group_member", {
+                            p_conversation_id: conversationId, p_member_id: member.user_id,
+                          }, "Member removed");
+                        }
+                      }}>Remove</Button>
                     )}
                   </div>
                 ))}
