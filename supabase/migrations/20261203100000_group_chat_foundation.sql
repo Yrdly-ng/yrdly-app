@@ -1061,8 +1061,8 @@ BEGIN
   INSERT INTO public.conversation_members(conversation_id, user_id, role, status, added_by)
   VALUES (v_conversation.id, v_user_id, 'member', 'active', v_invite.created_by)
   ON CONFLICT (conversation_id, user_id)
-  DO UPDATE SET role = 'member', status = 'active', joined_at = now(), left_at = NULL,
-                removed_at = NULL, removed_by = NULL, muted_until = NULL;
+  DO UPDATE SET role = 'member', status = 'active', added_by = EXCLUDED.added_by,
+                joined_at = now(), left_at = NULL, removed_at = NULL, removed_by = NULL, muted_until = NULL;
 
   UPDATE public.conversations
   SET participant_ids = ARRAY(
