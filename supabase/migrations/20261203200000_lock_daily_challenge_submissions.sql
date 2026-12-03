@@ -33,6 +33,11 @@ RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
 AS $$
 DECLARE challenge public.daily_challenges%ROWTYPE;
 BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.daily_challenge_id IS NULL
+     AND NEW.daily_challenge_id IS NOT NULL THEN
+    RAISE EXCEPTION 'A post cannot be converted into a challenge entry after creation'
+      USING ERRCODE='23514';
+  END IF;
   IF TG_OP = 'UPDATE' AND OLD.daily_challenge_id IS NOT NULL THEN
     IF NEW.daily_challenge_id IS DISTINCT FROM OLD.daily_challenge_id
        OR NEW.user_id IS DISTINCT FROM OLD.user_id
