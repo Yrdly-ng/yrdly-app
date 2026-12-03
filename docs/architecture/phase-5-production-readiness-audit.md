@@ -31,7 +31,7 @@ The live YRDLY Supabase project was queried read-only:
 - Neither `20261203100000` nor `20261203130000` appears in `supabase_migrations.schema_migrations`.
 - The new `conversation_members`, `group_chat_invites` and `group_chat_audit_log` tables are not present in the live schema.
 - The live `messages` table does not yet contain the new group-message metadata columns.
-- The two legacy group conversations and their participant arrays were inspected. Their creators are present, so the migration's owner backfill has a valid creator reference for each legacy group.
+- The two legacy group conversations and their participant arrays were inspected. All four participant references resolve to active, non-banned and non-suspended users; both creators are present, so the migration's owner backfill has a valid creator reference for each legacy group.
 - No duplicate existing notification rows conflict with the proposed per-user message/mention or group-event unique indexes.
 
 No production schema, data, notifications or membership records were changed.
