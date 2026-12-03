@@ -35,6 +35,6 @@ CREATE POLICY group_chat_audit_log_select_actor_or_admin
   ON public.group_chat_audit_log
   FOR SELECT TO authenticated
   USING (
-    actor_id = auth.uid()
+    (actor_id = auth.uid() AND public.is_current_session_active())
     OR public.is_group_chat_admin(conversation_id)
   );
