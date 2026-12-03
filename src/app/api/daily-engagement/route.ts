@@ -5,7 +5,7 @@ import { lagosPromptClock, DAILY_PROMPTS_ENABLED } from '@/lib/daily-prompts/dai
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   const { date, hour } = lagosPromptClock();
   const empty = { date, activityType: null, prompt: null, challenge: null };
   if (hour < 7) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
@@ -29,7 +29,7 @@ export async function GET() {
     if(challengeError)return NextResponse.json({error:'Daily engagement is temporarily unavailable'},{status:503});
     if(!challenge)return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
     if (challenge.scope !== 'national') {
-      const { data: { user } } = await getAuthenticatedUser(new Request('https://app.yrdly.ng/api/daily-engagement'));
+      const { data: { user } } = await getAuthenticatedUser(request);
       if (!user) return NextResponse.json(empty,{headers:{'Cache-Control':'no-store'}});
       const { data: home } = await supabaseAdmin.from('users').select('home_state,home_lga,home_ward').eq('id',user.id).maybeSingle();
       const inScope = !!home?.home_state && challenge.state === home.home_state &&
