@@ -747,7 +747,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.create_group_chat_invite(
   p_conversation_id uuid,
   p_expires_at timestamptz,
-  p_max_uses integer DEFAULT NULL
+  p_max_uses integer
 )
 RETURNS text
 LANGUAGE plpgsql
@@ -774,7 +774,7 @@ BEGIN
   IF p_expires_at IS NULL OR p_expires_at < now() + interval '1 minute' OR p_expires_at > now() + interval '30 days' THEN
     RAISE EXCEPTION 'Invite links must expire within 30 days';
   END IF;
-  IF p_max_uses IS NOT NULL AND p_max_uses NOT BETWEEN 1 AND 100 THEN
+  IF p_max_uses NOT BETWEEN 1 AND 100 THEN
     RAISE EXCEPTION 'Invite use limit must be between 1 and 100';
   END IF;
 
@@ -797,6 +797,8 @@ DECLARE
   v_user_id uuid := auth.uid();
   v_invite public.group_chat_invites%ROWTYPE;
   v_conversation public.conversations%ROWTYPE;
+  v_creator_role text;
+  v_members_can_invite boolean;
 BEGIN
   IF v_user_id IS NULL OR NOT public.is_current_session_active() THEN
     RAISE EXCEPTION 'An active signed-in session is required' USING ERRCODE = '42501';
@@ -829,6 +831,19 @@ BEGIN
   WHERE id = v_invite.conversation_id AND type = 'group'
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Group not found'; END IF;
+
+  SELECT cm.role, c.members_can_invite
+    INTO v_creator_role, v_members_can_invite
+  FROM public.conversation_members cm
+  JOIN public.conversations c ON c.id = cm.conversation_id
+  WHERE cm.conversation_id = v_conversation.id
+    AND cm.user_id = v_invite.created_by
+    AND cm.status = 'active';
+  IF NOT FOUND OR (v_creator_role NOT IN ('owner', 'admin') AND NOT COALESCE(v_members_can_invite, false)) THEN
+    UPDATE public.group_chat_invites SET revoked_at = COALESCE(revoked_at, now()) WHERE id = v_invite.id;
+    RAISE EXCEPTION 'This group invite is no longer authorized';
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM public.conversation_members
     WHERE conversation_id = v_conversation.id AND user_id = v_user_id AND status = 'active'
