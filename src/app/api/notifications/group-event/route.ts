@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null);
-  if (!body || !UUID.test(body.conversationId) || !UUID.test(body.auditId)) {
+  if (!body || typeof body.conversationId !== "string" || !UUID.test(body.conversationId)) {
     return NextResponse.json({ error: "Invalid group event" }, { status: 400 });
   }
 
@@ -30,8 +30,11 @@ export async function POST(request: NextRequest) {
   const { data: audit, error: auditError } = await supabaseAdmin
     .from("group_chat_audit_log")
     .select("id,conversation_id,actor_id,target_user_id,action,metadata,created_at")
-    .eq("id", body.auditId)
     .eq("conversation_id", body.conversationId)
+    .eq("actor_id", user.id)
+    .gte("created_at", new Date(Date.now() - MAX_EVENT_AGE_MS).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
 
   if (auditError) {
