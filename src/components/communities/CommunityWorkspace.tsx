@@ -636,14 +636,14 @@ export function CommunityWorkspace({
             >
               <CommunityAvatar name={profile?.name} src={profile?.avatar_url} />
               <span className="flex-1 text-sm text-muted-foreground">
-                Share something with your community…
+                Share something with your {communityLabel}…
               </span>
               <span className={communityPrimaryButton}>Write a post</span>
             </button>
           )}
           {active && (
             <h2 className="pt-2 font-yrdly-display text-xl font-semibold">
-              {postId ? "The conversation" : "Community conversation"}
+              {postId ? "The conversation" : `${communityTitle} conversation`}
             </h2>
           )}
           {postId ? (
@@ -655,7 +655,7 @@ export function CommunityWorkspace({
                     : "Membership is required to view this post."}
                 </p>
                 <Link className={communityButton} href={`/communities/${id}`}>
-                  Go to community
+                  Go to {communityLabel}
                 </Link>
               </section>
             ) : (
