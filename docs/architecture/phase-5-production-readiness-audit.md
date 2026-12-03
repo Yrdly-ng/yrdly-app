@@ -12,7 +12,7 @@ The production database remains unchanged. No production migration or deployment
 
 ## Vercel safeguard
 
-The deployment-quota audit found that repeated Git-connected feature-branch commits had triggered automatic previews on `yrdly-app`. The Vercel preview-deployment setting has since been disabled for that project, and deployment history confirms zero new deployment records after the setting change. No further preview or deployment will be initiated without explicit user approval.
+The deployment-quota audit confirmed that repeated Git-connected feature-branch commits had triggered automatic previews on `yrdly-app`. Automatic preview deployments have now been disabled on all three YRDLY Vercel projects (`yrdly-app`, `yrdly`, and `yrdly-app-qa`). Deployment history confirms no new records from subsequent feature-branch commits after the setting change. Existing production deployments remain READY. No further preview or deployment will be initiated without explicit user approval.
 
 ## Remaining sign-off requirements
 
