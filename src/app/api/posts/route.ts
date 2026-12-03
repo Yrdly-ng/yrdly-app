@@ -127,6 +127,11 @@ async function save(request: NextRequest, editing: boolean) {
     // Two retries can race after both observe no row. The primary-key winner is
     // authoritative; reconcile the loser to that row instead of surfacing a
     // false failure or creating another post.
+    if (!editing && clientPostId) {
+      const { data: existing } = await supabaseAdmin.from('posts').select('*')
+        .eq('id', clientPostId).eq('user_id', user.id).maybeSingle();
+      if (existing) return NextResponse.json({ data: existing, error: null });
+    }
     if (!editing && challengeId && saveError.code === '23505') {
       const { data: priorEntry } = await supabaseAdmin.from('posts').select('id')
         .eq('daily_challenge_id',challengeId).eq('user_id',user.id).maybeSingle();
@@ -134,11 +139,6 @@ async function save(request: NextRequest, editing: boolean) {
         error:'You have already submitted an entry for this challenge. Your first entry is locked.',
         already_submitted:true,post_id:priorEntry.id,
       },{status:409});
-    }
-    if (!editing && clientPostId) {
-      const { data: existing } = await supabaseAdmin.from('posts').select('*')
-        .eq('id', clientPostId).eq('user_id', user.id).maybeSingle();
-      if (existing) return NextResponse.json({ data: existing, error: null });
     }
     return NextResponse.json({ error: 'Could not save post' }, { status: 500 });
   }
