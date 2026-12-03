@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
       const { data: existingNotifications, error: existingError } = await supabaseAdmin
         .from('notifications')
         .select('user_id')
-        .eq('type', 'message')
+        .eq('type', 'group_message')
         .eq('related_id', conversation.id)
         .contains('data', { messageId: message.id })
         .in('user_id', regularRecipients.map((member) => member.user_id));
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
     const results = await Promise.allSettled([
       ...pendingRecipients.map((member) => NotificationService.createNotification({
         userId: member.user_id,
-        type: 'message',
+        type: 'group_message',
         senderId: user.id,
         relatedId: conversation.id,
         relatedType: 'conversation',
