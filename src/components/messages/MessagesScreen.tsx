@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
   ShoppingBag,
+  UsersRound,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/shared/utils";
 import { ConversationScreen } from "@/components/messages/ConversationScreen";
+import { CreateGroupChatDialog } from "@/components/messages/CreateGroupChatDialog";
 
 import { getUserActivityStatus } from "@/lib/activity/online-status";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -33,8 +35,8 @@ import { getConversationType } from "@/lib/messages/conversation-context";
 
 const GREEN = "#82DB7E";
 
-type ConvType = "friend" | "marketplace" | "briefcase" | "event";
-type FilterTab = "all" | "friends" | "marketplace" | "business" | "events";
+type ConvType = "friend" | "marketplace" | "briefcase" | "event" | "group";
+type FilterTab = "all" | "friends" | "groups" | "marketplace" | "business" | "events";
 
 interface Conversation {
   id: string;
@@ -55,6 +57,8 @@ interface Conversation {
     itemPrice?: number;
   };
   deleted_by?: string[];
+  groupMemberCount?: number;
+  isGroup?: boolean;
 }
 
 function timeLabel(ts: string): string {
@@ -85,12 +89,12 @@ function ConversationItem({
   onDelete: (id: string, e: React.MouseEvent) => void;
 }) {
   const isUnread = item.unreadCount > 0;
-  const activity = getUserActivityStatus(item.isOnline, item.lastSeen, now);
+  const activity = item.isGroup ? "offline" : getUserActivityStatus(item.isOnline, item.lastSeen, now);
 
   return (
     <button
       type="button"
-      aria-label={`Open conversation with ${item.participantName}`}
+      aria-label={item.isGroup ? `Open group chat ${item.participantName}` : `Open conversation with ${item.participantName}`}
       aria-pressed={isActive}
       onClick={(e) => onSelect(item.id, e)}
       className={cn(
@@ -140,6 +144,7 @@ function ConversationItem({
               {item.participantName}
             </span>
             {item.isVerified && <VerifiedBadge size={15} type="user" />}
+            {item.isGroup && <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{item.groupMemberCount || 0} members</span>}
           </div>
           <span
             className={cn(
@@ -205,14 +210,16 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
 
   const [friends, setFriends] = useState<
-    { id: string; name: string; avatar_url: string }[]
+    { id: string; name: string; username?: string | null; avatar_url: string | null }[]
   >([]);
   const [friendsLoading, setFriendsLoading] = useState(false);
   const [isNewMessageOpen, setIsNewMessageOpen] = useState(false);
+  const [isNewGroupOpen, setIsNewGroupOpen] = useState(false);
 
   const FILTERS: { key: FilterTab; label: string }[] = [
     { key: "all", label: "All" },
     { key: "friends", label: "Friends" },
+    { key: "groups", label: "Groups" },
     { key: "marketplace", label: "Marketplace" },
     { key: "events", label: "Events" },
     { key: "business", label: "Business" },
