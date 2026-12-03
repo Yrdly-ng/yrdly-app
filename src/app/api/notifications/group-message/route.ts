@@ -57,12 +57,14 @@ export async function POST(request: NextRequest) {
     const actorName = typeof sender?.name === 'string' && sender.name.trim() ? sender.name.trim().slice(0, 80) : 'Someone';
 
     // Resolve @mentions only against active members of this group.
-    const mentionNames = Array.from(
-      new Set(
-        (typeof message.text === 'string' ? message.text.matchAll(/(?:^|\\s)@([a-zA-Z0-9_.-]+)/g) : [])
-          .map((match: RegExpMatchArray) => match[1].toLowerCase())
-      )
-    );
+    const mentionNames = typeof message?.text === 'string'
+      ? Array.from(
+          new Set(
+            Array.from(message.text.matchAll(/(?:^|[^a-zA-Z0-9_.-])@([a-zA-Z0-9_.-]+)/g))
+              .map((match) => match[1].toLowerCase())
+          )
+        )
+      : [];
     let mentionRecipients: typeof recipients = [];
     if (mentionNames.length > 0 && recipients.length > 0) {
       const { data: profiles, error: profilesError } = await supabaseAdmin
