@@ -27,7 +27,7 @@ test('daily engagement public resolver only returns the selected activity', () =
   assert.match(api,/activity_type/);
   assert.match(api,/prompt_id/);
   assert.match(api,/challenge_id/);
-  assert.match(api,/Africa\/Lagos/);
+  assert.match(api,/lagosPromptClock/);
 });
 
 test('legacy prompt endpoint and both push dispatchers respect the shared schedule', () => {
