@@ -95,7 +95,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ sentCount: 0, ignored: true });
   }
 
-  recipientIds = Array.from(new Set(recipientIds)).filter((id) => id !== user.id && UUID.test(id));
+  const forcedRecipients = new Set([
+    ...(audit.action === "member_removed" && audit.target_user_id ? [audit.target_user_id] : []),
+    ...addedIds,
+  ]);
+  const mutedIds = new Set(
+    (activeMembers || [])
+      .filter((member) => member.muted_until && new Date(member.muted_until).getTime() > Date.now())
+      .map((member) => member.user_id)
+  );
+  recipientIds = Array.from(new Set(recipientIds)).filter((id) =>
+    id !== user.id && UUID.test(id) && (forcedRecipients.has(id) || !mutedIds.has(id))
+  );
   if (recipientIds.length === 0) {
     return NextResponse.json({ sentCount: 0, alreadyNotifiedCount: 0 });
   }
