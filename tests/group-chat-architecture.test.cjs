@@ -35,7 +35,7 @@ test("message deletion is enforced on the server", () => {
   assert.match(migration, /System messages cannot be deleted/);
   assert.match(migration, /public\.is_group_chat_member\(v_message\.conversation_id\)/);
   assert.match(migration, /IF COALESCE\(v_message\.created_at, v_message\.timestamp\) IS NULL/);
-  assert.match(migration, /LEAST\(COALESCE\(v_message\.created_at, v_message\.timestamp\), now\(\)\)/);
+  assert.match(migration, /LEAST\(COALESCE\(v_message\.created_at, v_message\.timestamp\), COALESCE\(v_message\.timestamp, v_message\.created_at\), now\(\)\)/);
   assert.match(migration, /Only an active account can become group owner/);
   assert.match(migration, /Only active accounts can become group admins/);
 });
@@ -44,11 +44,14 @@ test("group invite tokens are hashed, bounded, expiring and revocable", () => {
   assert.match(migration, /extensions\.gen_random_bytes\(32\)/);
   assert.match(migration, /extensions\.digest\(v_token, 'sha256'\)/);
   assert.match(migration, /p_expires_at > now\(\) \+ interval '30 days'/);
-  assert.match(migration, /p_max_uses NOT BETWEEN 1 AND 100/);
+  assert.match(migration, /p_max_uses IS NULL OR p_max_uses NOT BETWEEN 1 AND 100/);
   assert.match(migration, /p_max_uses integer\s*\)/);
   assert.match(migration, /v_creator_active/);
   assert.match(migration, /This group invite is no longer authorized/);
+  assert.match(migration, /v_invite\.max_uses IS NULL/);
+  assert.match(migration, /added_by = EXCLUDED\.added_by/);
   assert.match(migration, /revoked_at IS NOT NULL/);
+  assert.match(migration, /revoked_at = now\(\)[\s\S]*?created_by = v_user_id/);
 });
 
 test("blocked users cannot be added together during creation or later member additions", () => {
