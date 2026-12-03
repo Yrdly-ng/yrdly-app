@@ -470,7 +470,6 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           }
         }
         toast({ title: "Conversation deleted" });
-      }
     } catch (e) {
       console.error("Failed to delete conversation", e);
       toast({ title: "Failed to delete conversation", variant: "destructive" });
