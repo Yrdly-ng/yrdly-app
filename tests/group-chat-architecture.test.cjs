@@ -19,6 +19,11 @@ test("clients cannot create system messages or directly mutate protected message
   assert.match(migration, /REVOKE UPDATE \([\s\S]*?deleted_for_everyone_by[\s\S]*?\) ON public\.messages FROM authenticated/);
   assert.match(migration, /GRANT UPDATE \(text, image_url, video_url, media_url, media_type, read_by, deleted_by, is_read\)/);
   assert.match(migration, /System messages are immutable/);
+  assert.match(migration, /System messages are server-generated/);
+  assert.match(migration, /NEW\.created_at := now\(\)/);
+  assert.match(migration, /NEW\.timestamp := now\(\)/);
+  assert.match(migration, /NEW\.deleted_by := '\{\}'::text\[\]/);
+  assert.match(migration, /NEW\.deleted_for_everyone_at := NULL/);
   assert.match(migration, /deleted_for_everyone_at/);
 });
 
