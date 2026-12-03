@@ -97,6 +97,10 @@ export class NotificationService {
     return result.id;
   }
 
+  static async createGroupMessageNotifications(conversationId: string, messageId: string): Promise<void> {
+    await authenticatedFetch('/api/notifications/group-message', { conversationId, messageId });
+  }
+
   /**
    * Get notifications for a user
    */
