@@ -141,16 +141,12 @@ export class NotificationTriggers {
     }
   }
 
-  static async onGroupMembersAdded(conversationId: string, memberIds: string[], senderId: string) {
+  static async onGroupMembersAdded(conversationId: string, _memberIds: string[], _senderId: string) {
     try {
-      const { data: conversation } = await supabase.from("conversations").select("title").eq("id", conversationId).single();
-      const title = conversation?.title || "a group chat";
-      await Promise.all(memberIds.map((userId) => NotificationService.createNotification({
-        userId, senderId, type: "group_invite", relatedId: conversationId, relatedType: "conversation",
-        title: `Added to ${title}`, message: `You were added to ${title}.`,
-      })));
+      // Recipient selection and authorization are derived from the persisted audit event on the server.
+      await NotificationService.createGroupEventNotifications(conversationId);
     } catch (error) {
-      console.error("Error creating group invitation notifications:", error);
+      console.error('Error creating group invitation notifications:', error);
     }
   }
 
