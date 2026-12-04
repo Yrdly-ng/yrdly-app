@@ -7,13 +7,13 @@ import { readQaEnv, readOutput, createAdminClient } from './qa-common.mjs';
 
 const { env } = await readQaEnv();
 await mkdir('.qa-artifacts', { recursive: true });
-const seed = await readOutput();
 const admin = createAdminClient(env);
 const actors = {};
 const results = [];
 const challengeId = `YRDLY-QA-${randomUUID()}`;
 const phone = '2347000000099';
-const raceIds = [seed.users.seller, seed.users.non_admin];
+let raceIds = [];
+const createdActorIds = [];
 const raceChallenges = raceIds.map(() => `YRDLY-QA-${randomUUID()}`);
 let raceProfiles;
 function ok(result) { if (result.error) throw new Error(`QA database failure (${result.error.code})`); return result.data; }
@@ -31,15 +31,42 @@ async function invoke(slug, role, body, method = 'POST') {
 }
 async function check(name, fn) { await fn(); results.push({ name, passed: true }); console.log(`PASS OTP Edge: ${name}`); }
 try {
-  for (const role of ['buyer', 'non_admin']) {
+  async function createActor(role, signIn = true) {
+    const email = `yrdly.qa.otp.${role}.${randomUUID()}@example.test`;
+    const password = randomUUID();
+    const created = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { qa_prefix: 'YRDLY-QA', qa_role: role, name: `YRDLY QA OTP ${role}` },
+    });
+    if (created.error || !created.data.user)
+      throw new Error(`Could not create isolated OTP QA actor (${role})`);
+    const id = created.data.user.id;
+    createdActorIds.push(id);
+    ok(await admin.from('users').upsert({
+      id, email, name: `YRDLY QA OTP ${role}`, legal_name: `YRDLY QA OTP ${role}`,
+      username: `yrdly_qa_otp_${randomUUID().replaceAll('-', '').slice(0, 16)}`,
+      profile_completed: true, onboarding_status: 'completed', tour_completed: true,
+      is_admin: false, role: 'user', updated_at: new Date().toISOString(),
+    }));
+    if (!signIn) {
+      actors[role] = { id };
+      return id;
+    }
     const client = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-    const auth = ok(await client.auth.signInWithPassword({ email: env[`QA_${role.toUpperCase()}_EMAIL`], password: env[`QA_${role.toUpperCase()}_PASSWORD`] }));
-    assert.equal(auth.user.id, seed.users[role]);
+    const auth = ok(await client.auth.signInWithPassword({ email, password }));
+    assert.equal(auth.user.id, id);
     assert.ok(auth.session?.access_token, `QA ${role} login must issue an access token`);
     const active = await client.rpc('is_current_session_active');
     assert.equal(active.data, true, `QA ${role} session must be active (${active.error?.code || 'no RPC error'})`);
-    actors[role] = { client, token: auth.session.access_token };
+    actors[role] = { id, client, token: auth.session.access_token };
+    return id;
   }
+  await createActor('buyer');
+  await createActor('non_admin');
+  await createActor('seller', false);
+  raceIds = [actors.seller.id, actors.non_admin.id];
   for (const operation of ['send', 'verify']) {
     await check(`${operation} denies anonymous caller`, async () => assert.equal(await invoke(operation, null, {}), 401));
     await check(`${operation} rejects non-POST`, async () => assert.equal(await invoke(operation, null, null, 'GET'), 405));
@@ -48,9 +75,9 @@ try {
   }
   await check('send rejects non-string phone', async () => assert.equal(await invoke('send', 'buyer', { phone: 123 }), 400));
   await check('verify rejects non-six-digit code', async () => assert.equal(await invoke('verify', 'buyer', { pinId: challengeId, pin: '123' }), 400));
-  ok(await admin.from('phone_verification_challenges').insert({ pin_id: challengeId, user_id: seed.users.non_admin, phone }));
+  ok(await admin.from('phone_verification_challenges').insert({ pin_id: challengeId, user_id: actors.non_admin.id, phone }));
   await check('another account cannot use the challenge', async () => assert.equal(await invoke('verify', 'buyer', { pinId: challengeId, pin: '000000' }), 400));
-  ok(await admin.from('phone_verification_challenges').update({ user_id: seed.users.buyer, expires_at: new Date(Date.now() - 1000).toISOString() }).eq('pin_id', challengeId));
+  ok(await admin.from('phone_verification_challenges').update({ user_id: actors.buyer.id, expires_at: new Date(Date.now() - 1000).toISOString() }).eq('pin_id', challengeId));
   await check('expired challenge denied before provider call', async () => assert.equal(await invoke('verify', 'buyer', { pinId: challengeId, pin: '000000' }), 400));
   ok(await admin.from('phone_verification_challenges').update({ expires_at: new Date(Date.now() + 600000).toISOString(), attempts: 3 }).eq('pin_id', challengeId));
   await check('exhausted challenge denied before provider call', async () => assert.equal(await invoke('verify', 'buyer', { pinId: challengeId, pin: '000000' }), 400));
@@ -95,5 +122,7 @@ try {
   await admin.from('phone_verification_challenges').delete().eq('pin_id', challengeId);
   await admin.from('rate_limits').delete().eq('user_id', seed.users.non_admin).eq('endpoint', 'phone-otp-send');
   await admin.from('rate_limits').delete().eq('user_id', seed.users.buyer).eq('endpoint', 'phone-otp-verify');
+  for (const actor of Object.values(actors)) if (actor.client) await actor.client.auth.signOut({ scope: 'local' }).catch(() => {});
+  for (const id of createdActorIds) await admin.auth.admin.deleteUser(id);
   await writeFile('.qa-artifacts/otp-regression.json', JSON.stringify({ checkedAt: new Date().toISOString(), results }, null, 2));
 }
