@@ -19,6 +19,7 @@ test('message inserts refresh the canonical group and direct conversation previe
   assert.match(migration, /last_message_id = NEW\.id/);
   assert.match(migration, /last_message_text = COALESCE/);
   assert.match(migration, /CREATE TRIGGER tr_on_message_inserted[\s\S]*?AFTER INSERT ON public\.messages/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.tr_on_message_inserted\(\) FROM PUBLIC, anon, authenticated/);
 });
 
 test('reply targets are constrained to the same conversation', () => {
