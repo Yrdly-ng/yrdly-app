@@ -31,11 +31,12 @@ assert.equal(lagosDateAt('2026-12-04T22:59:59Z'),'2026-12-04','Nigeria-local dat
 assert.equal(lagosDateAt('2026-12-04T23:00:00Z'),'2026-12-05','Nigeria-local date rolls at 23:00 UTC / midnight WAT');
 assert.equal(lagosHourAt('2026-12-04T05:59:59Z'),6,'Prompt stays closed at 06:59 WAT');
 assert.equal(lagosHourAt('2026-12-04T06:00:00Z'),7,'Prompt opens at 07:00 WAT');
-const profile=ok(await admin.from('users').select('home_state,home_lga,home_ward').eq('id',buyer).single());
+const profile=ok(await admin.from('users').select('home_state,home_lga,home_ward,notification_settings').eq('id',buyer).single());
 const priorSchedule=ok(await admin.from('daily_engagement_schedule').select('*').eq('engagement_date',clock).maybeSingle());
 let prompt,createdPrompt=false,createdSchedule=false;
 const ids=[randomUUID(),randomUUID(),randomUUID()];
 let challengeId=null,challengePostId=null,retryPostId=null;
+const testTokenId=randomUUID();
 try {
   prompt=ok(await admin.from('daily_prompts').select('id,status').eq('prompt_date',clock).maybeSingle());
   if(!prompt){prompt=ok(await admin.from('daily_prompts').insert({id:randomUUID(),prompt_date:clock,question:'YRDLY-QA: Which local service would you recommend to a neighbour?',category:'neighbourhood',status:'approved',created_by:seed.users.admin,approved_by:seed.users.admin}).select('id,status').single());createdPrompt=true;}
@@ -47,7 +48,14 @@ try {
     engagement_date:clock,activity_type:'prompt',prompt_id:prompt.id,status:'scheduled',created_by:seed.users.admin,
   }));
   createdSchedule=true;
-  ok(await admin.from('users').update({home_state:'Lagos',home_lga:'Ikeja',home_ward:null}).eq('id',buyer));
+  ok(await admin.from('users').update({
+    home_state:'Lagos',home_lga:'Ikeja',home_ward:null,
+    notification_settings:{...(profile.notification_settings||{}),dailyPrompts:true},
+  }).eq('id',buyer));
+  ok(await admin.from('user_push_tokens').insert({
+    id:testTokenId,user_id:buyer,device_id:`YRDLY-QA-${testTokenId}`,
+    push_token:`ExponentPushToken[yrdly-qa-${testTokenId}]`,os_name:'qa',device_name:'Daily Engagement QA',
+  }));
   const reader=createClient(env.SUPABASE_URL,env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
   const auth=ok(await reader.auth.signInWithPassword({email:env.QA_BUYER_EMAIL,password:env.QA_BUYER_PASSWORD}));
   const headers={'Content-Type':'application/json',Authorization:`Bearer ${auth.session.access_token}`};
@@ -113,6 +121,11 @@ try {
     ? 'answer persistence, retry dedupe, server-owned location and moderation/locality filtering'
     : 'overnight publication, answer cutoff and historical lookup';
   console.log(`PASS real isolated daily question: approved display, ${timingChecks}, location requirement and authentication`);
+
+  const promptRecipientsBefore=ok(await admin.rpc('daily_prompt_reminder_candidates',{
+    p_prompt_id:prompt.id,p_after:null,p_limit:50,p_testers:null,
+  }));
+  assert.ok(promptRecipientsBefore.some(row=>row.id===buyer),'Positive control: opted-in QA user with a push token is eligible on a Prompt day');
 
   // Challenge day: prove the prompt slot rejects direct challenge submissions,
   // then switch the isolated QA date to Challenge and exercise the real API.
@@ -181,5 +194,6 @@ try {
   if(priorSchedule)ok(await admin.from('daily_engagement_schedule').insert(priorSchedule));
   if(challengeId)ok(await admin.from('daily_challenges').delete().eq('id',challengeId).eq('created_by',seed.users.admin));
   if(createdPrompt)ok(await admin.from('daily_prompts').delete().eq('id',prompt.id).eq('created_by',seed.users.admin));
+  ok(await admin.from('user_push_tokens').delete().eq('id',testTokenId).eq('user_id',buyer));
   ok(await admin.from('users').update(profile).eq('id',buyer));
 }
