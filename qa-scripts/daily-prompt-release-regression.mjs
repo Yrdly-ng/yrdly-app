@@ -11,10 +11,17 @@ assert.equal(seed.projectRef,QA_PROJECT_REF);assert.equal(seed.qaPrefix,QA_PREFI
 const admin=createAdminClient(env),buyer=seed.users.buyer;
 // This is a release gate, not an optional smoke test. A missing migration
 // must fail the workflow instead of turning an untested database path green.
-const scheduleSchema=await admin.from('daily_engagement_schedule').select('id').limit(1);
-if(scheduleSchema.error){
-  throw Error(`Daily Engagement QA schema is unavailable; apply both PR migrations before running persistence checks (${scheduleSchema.error.code||'unknown'}: ${scheduleSchema.error.message||'no details'})`);
+const requiredQaTables = [
+  'daily_engagement_schedule',
+  'daily_challenge_participations',
+];
+for (const table of requiredQaTables) {
+  const schemaCheck = await admin.from(table).select('*').limit(0);
+  if (schemaCheck.error) {
+    throw Error(`Required Daily Engagement migration is missing or unusable: ${table} (${schemaCheck.error.code || 'unknown'}: ${schemaCheck.error.message || 'no details'}). Apply both PR migrations before running persistence checks.`);
+  }
 }
+console.log('PASS migration preflight: scheduling and durable challenge-participation tables are present');
 const ok=({data,error})=>{if(error)throw Error(`QA operation failed (${error.code || 'unknown'})`);return data;};
 const now = new Date();
 const lagosDate = new Intl.DateTimeFormat('en-CA', {
