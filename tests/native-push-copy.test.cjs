@@ -7,6 +7,7 @@ const ts = require('typescript');
 // expose real user details. End-to-end receipt/device tests remain required.
 const service = fs.readFileSync('src/lib/notifications/server-notification-service.ts', 'utf8');
 const sender = fs.readFileSync('supabase/functions/send-push-notification/index.ts', 'utf8');
+const groupChatMigration = fs.readFileSync('supabase/migrations/20261203150000_group_chat_reliability_fixes.sql', 'utf8');
 
 function trustedService(messages, { shouldPush = true } = {}) {
   const pushed = [];
@@ -140,4 +141,20 @@ test('native token ownership and user notification opt-outs remain enforced', ()
   assert.match(sender, /userData\.notification_settings\[mappedKey\] === false/);
   assert.match(sender, /eligibleNativeTokenRows\.map/);
   assert.match(sender, /notification_type: type \?\? "unknown"/);
+});
+
+
+test('group messages use a distinct push type and name the group instead of saying sent you a message', () => {
+  assert.match(sender, /group_message: "messages"/);
+  assert.match(sender, /const isGroupMessage = type === "group_message"/);
+  assert.match(sender, /sent a message in \$\{typeof safeData\.groupName/);
+  assert.match(sender, /\? "New message in " \+ \(typeof safeData\.groupName/);
+  assert.match(service, /"group_message"/);
+});
+
+
+test('group chat database migration permits group notifications and active-member receipts', () => {
+  assert.match(groupChatMigration, /notifications_type_check[\s\S]*?\{group_message\}/);
+  assert.match(groupChatMigration, /c\.type IS DISTINCT FROM 'group'[\s\S]*?cm\.status = 'active'/);
+  assert.match(groupChatMigration, /last_message_id = NEW\.id/);
 });

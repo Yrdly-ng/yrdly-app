@@ -667,7 +667,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
           {/* Posts tab (Media Posts) */}
           {activeTab === "posts" && (
             mediaPosts.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {mediaPosts.map((post: Post) => (
                   <ProfilePostGridItem
                     key={post.id}

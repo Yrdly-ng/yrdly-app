@@ -276,6 +276,8 @@ export function ConversationScreen({
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messageLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressMenuOpened = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
@@ -942,7 +944,7 @@ export function ConversationScreen({
   const avatarSrc = conversation.type === "group" ? conversation.avatar_url || null : otherParticipant?.avatar_url || null;
 
   return (
-    <div className="w-full h-full flex-1 flex flex-col min-h-0 min-w-0 bg-[var(--yrdly-dark)] text-foreground font-yrdly-body relative">
+    <div className="relative flex h-full min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden bg-[var(--yrdly-dark)] text-foreground font-yrdly-body">
       {videoEditor}
       {gifPickerVisible && (
         <GiphyPicker
@@ -1125,7 +1127,7 @@ export function ConversationScreen({
       <section
         aria-label="Conversation messages"
         ref={messageListRef}
-        className="flex-1 overflow-y-auto px-[16px] py-[16px] space-y-3"
+        className="w-full min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-x-none touch-pan-y px-[16px] py-[16px] space-y-3"
         onScroll={(event) => {
           const element = event.currentTarget;
           autoScroll.current =
@@ -1236,7 +1238,33 @@ export function ConversationScreen({
                   </div>
                 )}
                 <div
-                  className={`flex min-w-0 items-end gap-[6px] max-w-[95%] sm:max-w-[85%] group ${isOwn ? "self-end flex-row-reverse" : "self-start"}`}
+                  className={`relative flex min-w-0 items-end gap-[6px] max-w-[95%] sm:max-w-[85%] group ${isOwn ? "self-end flex-row-reverse" : "self-start"}`}
+                  onTouchStart={() => {
+                    longPressMenuOpened.current = false;
+                    if (messageLongPressTimer.current) clearTimeout(messageLongPressTimer.current);
+                    messageLongPressTimer.current = setTimeout(() => {
+                      longPressMenuOpened.current = true;
+                      const trigger = document.querySelector<HTMLButtonElement>('[data-message-menu-trigger="' + msg.id + '"]');
+                      trigger?.click();
+                    }, 550);
+                  }}
+                  onTouchEnd={() => {
+                    if (messageLongPressTimer.current) clearTimeout(messageLongPressTimer.current);
+                    messageLongPressTimer.current = null;
+                  }}
+                  onTouchMove={() => {
+                    if (messageLongPressTimer.current) clearTimeout(messageLongPressTimer.current);
+                    messageLongPressTimer.current = null;
+                  }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    if (longPressMenuOpened.current) {
+                      longPressMenuOpened.current = false;
+                      return;
+                    }
+                    const trigger = document.querySelector<HTMLButtonElement>('[data-message-menu-trigger="' + msg.id + '"]');
+                    trigger?.click();
+                  }}
                 >
                   {!isOwn && (
                     <Avatar className="w-[28px] h-[28px] flex-shrink-0">
@@ -1249,13 +1277,16 @@ export function ConversationScreen({
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button aria-label="Message options" className="flex h-[44px] w-[44px] shrink-0 items-center justify-center text-foreground/75 hover:text-foreground rounded-full self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        <MoreVertical className="w-3.5 h-3.5" />
+                      <button data-message-menu-trigger={msg.id} aria-label="Message options (long press a message)" tabIndex={-1} className="absolute right-0 top-0 h-px w-px overflow-hidden opacity-0">
+                        <MoreVertical className="h-px w-px" />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
-                      align={isOwn ? "end" : "start"}
-                      className="w-48 bg-[var(--yrdly-dark)] border border-[var(--yrdly-glass-border)] text-foreground font-yrdly-body"
+                      align="end"
+                      side="bottom"
+                      sideOffset={6}
+                      collisionPadding={12}
+                      className="z-[100] w-48 max-w-[calc(100vw-24px)] bg-[var(--yrdly-dark)] border border-[var(--yrdly-glass-border)] text-foreground font-yrdly-body"
                     >
                       {(msg.text || msg.content) && (
                         <DropdownMenuItem

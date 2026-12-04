@@ -67,6 +67,7 @@ export function getNotificationDestination(
       return profileId ? `/profile/${profileId}` : "/community";
     }
     case "message":
+    case "group_message":
     case "message_reaction":
     case "group_invite":
     case "group_update":
