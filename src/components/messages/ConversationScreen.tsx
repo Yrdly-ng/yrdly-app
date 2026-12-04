@@ -721,7 +721,7 @@ export function ConversationScreen({
           await Promise.all(conversation.participant_ids.filter((id) => id !== owner).map((recipient) =>
             NotificationTriggers.onMessageSent(recipient, message.conversation_id),
           ));
-        }).catch(() => {});
+        }).catch((error) => console.error('[chat] Group notification delivery failed', error));
       }
     } catch {
       if (
