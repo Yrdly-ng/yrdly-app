@@ -106,9 +106,64 @@ try {
     ? 'answer persistence, retry dedupe, server-owned location and moderation/locality filtering'
     : 'overnight publication, answer cutoff and historical lookup';
   console.log(`PASS real isolated daily question: approved display, ${timingChecks}, location requirement and authentication`);
+
+  // Challenge day: prove the prompt slot rejects direct challenge submissions,
+  // then switch the isolated QA date to Challenge and exercise the real API.
+  const challengeId=randomUUID(), challengePostId=randomUUID(), retryPostId=randomUUID();
+  const challengeNow=new Date();
+  const startsAt=new Date(challengeNow.getTime()-60_000).toISOString();
+  const endsAt=new Date(challengeNow.getTime()+86_400_000).toISOString();
+  ok(await admin.from('daily_challenges').insert({
+    id:challengeId,title:'YRDLY-QA one-time challenge',prompt:'Share one useful neighbourhood tip.',
+    category:'community',format:'discussion',scope:'national',starts_at:startsAt,ends_at:endsAt,
+    status:'active',created_by:seed.users.admin,approved_by:seed.users.admin,approved_at:challengeNow.toISOString(),
+  }));
+  const challengeHeaders=headers;
+  const directChallengePost={id:challengePostId,category:'General',visibility:'public',
+    daily_challenge_id:challengeId,text:'YRDLY-QA first challenge entry'};
+  const blockedOnPromptDay=await fetch(`${origin}/api/posts`,{method:'POST',headers:challengeHeaders,body:JSON.stringify({post:directChallengePost})});
+  assert.equal(blockedOnPromptDay.status,409,'Direct challenge submission must be rejected on a Prompt day');
+  ok(await admin.from('daily_engagement_schedule').delete().eq('engagement_date',clock));
+  ok(await admin.from('daily_engagement_schedule').insert({
+    engagement_date:clock,activity_type:'challenge',challenge_id:challengeId,status:'scheduled',created_by:seed.users.admin,
+  }));
+  const featured=await fetch(`${origin}/api/daily-engagement`,{headers});
+  assert.equal(featured.status,200);
+  const featuredBody=await featured.json();
+  assert.equal(featuredBody.activityType,'challenge');
+  assert.equal(featuredBody.challenge?.id,challengeId);
+  assert.equal(featuredBody.prompt,null,'Prompt must be absent on Challenge day');
+  const hiddenPrompt=await fetch(`${origin}/api/daily-prompts`,{headers});
+  assert.equal(hiddenPrompt.status,200);
+  assert.equal((await hiddenPrompt.json()).prompt,null,'Daily Prompt API must hide the prompt on Challenge day');
+  const firstEntry=await fetch(`${origin}/api/posts`,{method:'POST',headers:challengeHeaders,body:JSON.stringify({post:directChallengePost})});
+  assert.equal(firstEntry.status,200,'First challenge submission should be accepted on the selected Challenge day');
+  const firstEntryBody=await firstEntry.json();
+  assert.equal(firstEntryBody.data?.id,challengePostId);
+  const participation=ok(await admin.from('daily_challenge_participations').select('challenge_id,user_id,post_id')
+    .eq('challenge_id',challengeId).eq('user_id',buyer).single());
+  assert.equal(participation.post_id,challengePostId,'Database trigger must record durable participation');
+  const duplicateEntry=await fetch(`${origin}/api/posts`,{method:'POST',headers:challengeHeaders,body:JSON.stringify({post:{...directChallengePost,id:retryPostId,text:'YRDLY-QA duplicate entry'}})});
+  assert.equal(duplicateEntry.status,409,'Second direct API submission must be rejected');
+  const editAttempt=await fetch(`${origin}/api/posts`,{method:'PATCH',headers:challengeHeaders,body:JSON.stringify({id:challengePostId,post:{text:'YRDLY-QA edited entry'}})});
+  assert.ok(editAttempt.status>=400,'Editing a locked challenge entry must be rejected');
+  const unchanged=ok(await admin.from('posts').select('text').eq('id',challengePostId).single());
+  assert.equal(unchanged.text,'YRDLY-QA first challenge entry','Rejected edit must not change the original entry');
+  // Service-role removal simulates moderator takedown. Participation must survive.
+  ok(await admin.from('posts').delete().eq('id',challengePostId).eq('user_id',buyer));
+  const retained=ok(await admin.from('daily_challenge_participations').select('post_id')
+    .eq('challenge_id',challengeId).eq('user_id',buyer).single());
+  assert.equal(retained.post_id,null,'Moderation deletion must retain the participation lock');
+  const recreate=await fetch(`${origin}/api/posts`,{method:'POST',headers:challengeHeaders,body:JSON.stringify({post:{...directChallengePost,id:retryPostId,text:'YRDLY-QA recreated entry'}})});
+  assert.equal(recreate.status,409,'Removing the original entry must not permit recreation or re-entry');
+  console.log('PASS isolated challenge day: exclusive activity API, direct API rejection, first submission, duplicate rejection, immutable content and durable moderation lock');
 } finally {
-  ok(await admin.from('moderation_queue').delete().in('content_id',ids).eq('table_name','posts'));
-  ok(await admin.from('posts').delete().in('id',ids).in('user_id',[buyer,seed.users.seller]));
+  ok(await admin.from('moderation_queue').delete().in('content_id',[...ids]));
+  ok(await admin.from('posts').delete().in('id',[...ids,challengePostId,retryPostId].filter(Boolean)).in('user_id',[buyer,seed.users.seller]));
+  if(typeof challengeId!=='undefined'){
+    ok(await admin.from('daily_challenge_participations').delete().eq('challenge_id',challengeId).eq('user_id',buyer));
+    ok(await admin.from('daily_challenges').delete().eq('id',challengeId).eq('created_by',seed.users.admin));
+  }
   if(createdSchedule)ok(await admin.from('daily_engagement_schedule').delete().eq('engagement_date',clock));
   if(priorSchedule)ok(await admin.from('daily_engagement_schedule').insert(priorSchedule));
   if(createdPrompt)ok(await admin.from('daily_prompts').delete().eq('id',prompt.id).eq('created_by',seed.users.admin));
