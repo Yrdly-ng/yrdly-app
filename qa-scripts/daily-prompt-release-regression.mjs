@@ -54,7 +54,7 @@ try {
     notification_settings:{...(profile.notification_settings||{}),dailyPrompts:true},
   }).eq('id',buyer));
   ok(await admin.from('user_push_tokens').insert({
-    id:testTokenId,user_id:buyer,device_id:`YRDLY-QA-${testTokenId}`,
+    id:testTokenId,user_id:seed.users.organizer,device_id:`YRDLY-QA-${testTokenId}`,
     push_token:`ExponentPushToken[yrdly-qa-${testTokenId}]`,os_name:'qa',device_name:'Daily Engagement QA',
   }));
   const reader=createClient(env.SUPABASE_URL,env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -126,7 +126,7 @@ try {
   const promptRecipientsBefore=ok(await admin.rpc('daily_prompt_reminder_candidates',{
     p_prompt_id:prompt.id,p_after:null,p_limit:50,p_testers:null,
   }));
-  assert.ok(promptRecipientsBefore.some(row=>row.id===buyer),'Positive control: opted-in QA user with a push token is eligible on a Prompt day');
+  assert.ok(promptRecipientsBefore.some(row=>row.id===seed.users.organizer),'Positive control: opted-in QA user with a push token and no answer is eligible on a Prompt day');
 
   // Challenge day: prove the prompt slot rejects direct challenge submissions,
   // then switch the isolated QA date to Challenge and exercise the real API.
@@ -196,6 +196,7 @@ try {
   if(priorSchedule)ok(await admin.from('daily_engagement_schedule').insert(priorSchedule));
   if(challengeId)ok(await admin.from('daily_challenges').delete().eq('id',challengeId).eq('created_by',seed.users.admin));
   if(createdPrompt)ok(await admin.from('daily_prompts').delete().eq('id',prompt.id).eq('created_by',seed.users.admin));
-  ok(await admin.from('user_push_tokens').delete().eq('id',testTokenId).eq('user_id',buyer));
+  ok(await admin.from('user_push_tokens').delete().eq('id',testTokenId).eq('user_id',seed.users.organizer));
+  ok(await admin.from('users').update(reminderProfile).eq('id',seed.users.organizer));
   ok(await admin.from('users').update(profile).eq('id',buyer));
 }
