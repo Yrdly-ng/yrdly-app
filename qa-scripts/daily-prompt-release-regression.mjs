@@ -169,7 +169,7 @@ try {
   assert.equal(recreate.status,409,'Removing the original entry must not permit recreation or re-entry');
   console.log('PASS isolated challenge day: exclusive activity API, direct API rejection, first submission, duplicate rejection, immutable content and durable moderation lock');
 } finally {
-  ok(await admin.from('moderation_queue').delete().in('content_id',[...ids]));
+  ok(await admin.from('moderation_queue').delete().in('content_id',[...ids,challengePostId].filter(Boolean)));
   ok(await admin.from('posts').delete().in('id',[...ids,challengePostId,retryPostId].filter(Boolean)).in('user_id',[buyer,seed.users.seller]));
   if(challengeId)ok(await admin.from('daily_challenge_participations').delete().eq('challenge_id',challengeId).eq('user_id',buyer));
   if(createdSchedule)ok(await admin.from('daily_engagement_schedule').delete().eq('engagement_date',clock));
