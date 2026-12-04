@@ -136,8 +136,9 @@ try {
   ok(await admin.from('daily_challenges').insert({
     id:challengeId,title:'YRDLY-QA one-time challenge',prompt:'Share one useful neighbourhood tip.',
     category:'community',format:'discussion',scope:'national',starts_at:startsAt,ends_at:endsAt,
-    status:'active',created_by:seed.users.admin,approved_by:seed.users.admin,approved_at:challengeNow.toISOString(),
+    status:'draft',created_by:seed.users.admin,
   }));
+  ok(await admin.rpc('publish_daily_challenge',{p_challenge_id:challengeId,p_admin_id:seed.users.admin}));
   const challengeHeaders=headers;
   const directChallengePost={id:challengePostId,category:'General',visibility:'public',
     daily_challenge_id:challengeId,text:'YRDLY-QA first challenge entry'};
