@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
-import { readQaEnv, readOutput, createAdminClient } from './qa-common.mjs';
+import { readQaEnv, createAdminClient } from './qa-common.mjs';
 
 const { env } = await readQaEnv();
 await mkdir('.qa-artifacts', { recursive: true });
@@ -14,7 +14,7 @@ const challengeId = `YRDLY-QA-${randomUUID()}`;
 const phone = '2347000000099';
 let raceIds = [];
 const createdActorIds = [];
-const raceChallenges = raceIds.map(() => `YRDLY-QA-${randomUUID()}`);
+let raceChallenges = [];
 let raceProfiles;
 function ok(result) { if (result.error) throw new Error(`QA database failure (${result.error.code})`); return result.data; }
 async function invoke(slug, role, body, method = 'POST') {
@@ -67,6 +67,7 @@ try {
   await createActor('non_admin');
   await createActor('seller', false);
   raceIds = [actors.seller.id, actors.non_admin.id];
+  raceChallenges = raceIds.map(() => `YRDLY-QA-${randomUUID()}`);
   for (const operation of ['send', 'verify']) {
     await check(`${operation} denies anonymous caller`, async () => assert.equal(await invoke(operation, null, {}), 401));
     await check(`${operation} rejects non-POST`, async () => assert.equal(await invoke(operation, null, null, 'GET'), 405));
