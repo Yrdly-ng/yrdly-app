@@ -10,10 +10,11 @@ const seed = await readOutput(), admin = createAdminClient(env);
 const communityId = randomUUID(), requestId = randomUUID();
 const results = [], actors = {};
 const mutualFriendLinks = [
-  { follower_id: seed.users.buyer, following_id: seed.users.non_admin },
-  { follower_id: seed.users.non_admin, following_id: seed.users.buyer },
+  { follower_id: moderatorId, following_id: seed.users.non_admin },
+  { follower_id: seed.users.non_admin, following_id: moderatorId },
 ];
 const createdFriendLinks = [];
+let moderatorId = null;
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anonymous = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
 const ok = result => {
@@ -35,7 +36,26 @@ const check = async (name, run) => {
 const role = (client, userId) => client.rpc('is_community_mod_or_admin', { p_community_id: communityId, p_user_id: userId });
 
 try {
-  for (const name of ['buyer', 'seller', 'organizer', 'non_admin']) {
+  // Give this run its own moderator identity. Shared QA logins race with
+  // concurrent workflows because only the newest active session is accepted.
+  const moderatorEmail = `${QA_PREFIX}.moderator.${randomUUID()}@example.test`;
+  const moderatorPassword = randomUUID();
+  const createdModerator = await admin.auth.admin.createUser({
+    email: moderatorEmail,
+    password: moderatorPassword,
+    email_confirm: true,
+    user_metadata: { qa_prefix: QA_PREFIX },
+  });
+  if (createdModerator.error || !createdModerator.data.user)
+    throw new Error(`Could not create isolated QA moderator: ${createdModerator.error?.message || 'missing user'}`);
+  moderatorId = createdModerator.data.user.id;
+  const moderatorClient = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
+  const moderatorLogin = ok(await moderatorClient.auth.signInWithPassword({ email: moderatorEmail, password: moderatorPassword }));
+  assert.equal(moderatorLogin.user.id, moderatorId);
+  assert.equal(moderatorLogin.user.user_metadata.qa_prefix, QA_PREFIX);
+  actors.buyer = moderatorClient;
+
+  for (const name of ['seller', 'organizer', 'non_admin']) {
     const client = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
     const login = ok(await client.auth.signInWithPassword({ email: env[`QA_${name.toUpperCase()}_EMAIL`], password: env[`QA_${name.toUpperCase()}_PASSWORD`] }));
     assert.equal(login.user.id, seed.users[name]);
@@ -44,17 +64,17 @@ try {
   }
   ok(await admin.from('communities').insert({ id: communityId, name: `${QA_PREFIX} Role privacy`, slug: `yrdly-qa-roles-${communityId}`, type: 'interest', privacy: 'invite', approval_status: 'approved' }));
   ok(await admin.from('community_memberships').insert([
-    { community_id: communityId, user_id: seed.users.buyer, role: 'moderator', status: 'active' },
+    { community_id: communityId, user_id: moderatorId, role: 'moderator', status: 'active' },
     { community_id: communityId, user_id: seed.users.seller, role: 'member', status: 'active' },
   ]));
   ok(await admin.from('community_join_requests').insert({ id: requestId, community_id: communityId, user_id: seed.users.organizer, status: 'pending' }));
   await check('anonymous cannot infer a private community moderator', async () => {
-    const result = await role(anonymous, seed.users.buyer);
+    const result = await role(anonymous, moderatorId);
     assert.equal(result.error?.code, '42501');
   });
-  await check('member cannot infer another private community moderator', async () => assert.equal(ok(await role(actors.seller, seed.users.buyer)), false));
+  await check('member cannot infer another private community moderator', async () => assert.equal(ok(await role(actors.seller, moderatorId)), false));
   await check('moderator can check only their own role', async () => {
-    assert.equal(ok(await role(actors.buyer, seed.users.buyer)), true);
+    assert.equal(ok(await role(actors.buyer, moderatorId)), true);
     assert.equal(ok(await role(actors.buyer, seed.users.seller)), false);
   });
   await check('active members can read the private roster while pending users cannot', async () => {
@@ -133,6 +153,10 @@ try {
     if (result.error) results.push({ name: `cleanup ${table}`, passed: false, reason: result.error.code });
   }
   for (const client of Object.values(actors)) await client.auth.signOut({ scope: 'local' }).catch(() => {});
+  if (moderatorId) {
+    const deleted = await admin.auth.admin.deleteUser(moderatorId);
+    if (deleted.error) results.push({ name: 'cleanup isolated QA moderator', passed: false, reason: deleted.error.code || 'delete_failed' });
+  }
   await mkdir('.qa-artifacts', { recursive: true });
   await writeFile('.qa-artifacts/community-privileges-regression.json', JSON.stringify({ projectRef, checkedAt: new Date().toISOString(), fixtures: { communityId, requestId }, results }, null, 2), { mode: 0o600 });
 }
