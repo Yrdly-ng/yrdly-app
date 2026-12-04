@@ -83,7 +83,7 @@ function SavedItemCard({ item, onClick }: { item: any; onClick: () => void }) {
   const isEvent = category === "Event";
   const isBusiness = category === "Business";
   const isListing = category === "For Sale" || category === "Giveaway";
-  const isVideo = !isEvent && !isBusiness && (!!item.video_url || !!item.video_urls?.length);
+  const isVideo = !isEvent && !isBusiness && (!!item.video_url || !!item.video_urls?.length || !!item.video_thumbnail_url);
   const image = item.video_thumbnail_url || item.image_url || item.image_urls?.[0] || null;
   const title = item.title || item.text || item.name || "Saved item";
   const excerpt = item.title && item.text && item.title !== item.text
