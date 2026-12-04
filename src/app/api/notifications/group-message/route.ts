@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     let mentionRecipients: typeof recipients = [];
     if (mentionNames.length > 0 && recipients.length > 0) {
       const { data: profiles, error: profilesError } = await supabaseAdmin
-        .from('users')
+        .from('public_profiles')
         .select('id,username')
         .in('id', recipients.map((member) => member.user_id));
       if (profilesError) throw profilesError;
