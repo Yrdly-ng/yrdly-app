@@ -347,6 +347,17 @@ export function ConversationScreen({
   }, [conversation?.id]);
 
   useEffect(() => {
+    if (!user?.id || !conversation?.id || conversation.type !== "group") return;
+    void supabase
+      .from("notifications")
+      .delete()
+      .eq("user_id", user.id)
+      .in("type", ["group_message", "group_mention", "group_invite"])
+      .eq("related_id", conversation.id)
+      .then();
+  }, [user?.id, conversation?.id, conversation?.type]);
+
+  useEffect(() => {
     if (!user?.id || conversation?.type !== "group") {
       setGroupRole(null);
       return;
