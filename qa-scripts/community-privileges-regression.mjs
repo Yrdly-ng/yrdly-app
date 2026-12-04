@@ -46,6 +46,7 @@ try {
   if (createdModerator.error || !createdModerator.data.user)
     throw new Error(`Could not create isolated QA moderator: ${createdModerator.error?.message || 'missing user'}`);
   moderatorId = createdModerator.data.user.id;
+  ok(await admin.from('users').insert({ id: moderatorId, name: 'YRDLY QA Moderator', email: moderatorEmail }));
   const moderatorProfile = await admin.from('users').upsert({
     id: moderatorId,
     email: moderatorEmail,
@@ -170,6 +171,8 @@ try {
   }
   for (const client of Object.values(actors)) await client.auth.signOut({ scope: 'local' }).catch(() => {});
   if (moderatorId) {
+    const profileDeleted = await admin.from('users').delete().eq('id', moderatorId);
+    if (profileDeleted.error) results.push({ name: 'cleanup isolated QA moderator profile', passed: false, reason: profileDeleted.error.code || 'delete_failed' });
     const deleted = await admin.auth.admin.deleteUser(moderatorId);
     if (deleted.error) results.push({ name: 'cleanup isolated QA moderator', passed: false, reason: deleted.error.code || 'delete_failed' });
   }
