@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const ts=require('typescript');
 const A='4e0d2091-df62-4f90-bf53-f06dac1cfe93';
 const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function runtime({enabled=false,scope='testers',testers=[A],stop,consent=true,provider={success:true}}={}){
+function runtime({enabled=false,scope='testers',testers=[A],stop,consent=true,provider={success:true},activityType='prompt'}={}){
  const ledger=new Map(),sent=[];let handler;
  const campaign={enabled,scope,tester_ids:testers};
  const db={rpc:async(name,args)=>{
@@ -12,7 +12,12 @@ function runtime({enabled=false,scope='testers',testers=[A],stop,consent=true,pr
    assert.deepEqual(args.p_testers,scope==='all'?null:testers);
    return {data:ledger.has(A)?[]:[{id:A,notification_settings:{dailyPrompts:consent}}],error:null};
  },functions:{invoke:async(name,{body})=>{assert.equal(name,'send-push-notification');sent.push(body);return {data:provider,error:null}}},
- from(table){const q={select(){return q},eq(){return q},async maybeSingle(){return {data:table==='notification_campaigns'?campaign:{id:'question',question:'Question for today'},error:null}},
+ from(table){const q={select(){return q},eq(){return q},async maybeSingle(){
+   if(table==='notification_campaigns')return {data:campaign,error:null};
+   if(table==='daily_prompts')return {data:{id:'question',question:'Question for today'},error:null};
+   if(table==='daily_engagement_schedule')return {data:{activity_type:activityType,prompt_id:'question'},error:null};
+   throw Error('Unexpected lookup '+table);
+ },
  upsert(row,options){assert.equal(options.ignoreDuplicates,true);q.claim=row;return q},update(row){q.update=row;return q},
  then(resolve,reject){
    if(table!=='daily_prompt_reminders')throw Error('Unexpected table '+table);
@@ -42,6 +47,12 @@ test('enabled internal dispatch uses the approved question and safe local destin
  assert.equal(r.sent[0].payload.url,'/daily-prompts?promptId=question');
  assert.equal(r.sent[0].payload.data.promptId,'question');
  assert.equal(r.sent[0].payload.data.expiresAt,'2026-11-16T23:00:00.000Z');
+});
+test('a selected Challenge day suppresses the Prompt reminder worker',async()=>{
+ const r=runtime({enabled:true,activityType:'challenge'});
+ assert.equal((await r.run()).body.skipped,'not_the_selected_daily_activity');
+ assert.equal(r.sent.length,0);
+ assert.equal(r.ledger.size,0);
 });
 test('an empty cohort, explicit emergency stop and opted-out profile never send',async()=>{
  for(const options of [{enabled:true,testers:[]},{enabled:true,stop:'false'},{enabled:true,consent:false}]){
