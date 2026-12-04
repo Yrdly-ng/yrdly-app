@@ -184,3 +184,29 @@ test("group notification types resolve to authorized conversation targets", () =
   assert.match(routing, /table: "conversations"/);
   assert.match(worker, /table: "conversations"/);
 });
+
+test("web group chat offers username autocomplete and sender identity", () => {
+  const chat = read("src/components/messages/ConversationScreen.tsx");
+  assert.match(chat, /mentionMatch = newMessage\.match\(\/\(\?:\^\|\\\\s\)/);
+  assert.match(chat, /Mention a group member/);
+  assert.match(chat, /member\.username/);
+  assert.match(chat, /<AvatarImage src=\{sender\?\.avatar_url\}/);
+  assert.match(chat, /conversation\.type === "group" && !isOwn && sender\?\.name/);
+});
+
+test("web group settings expose hide and leave actions separately", () => {
+  const details = read("src/components/messages/GroupChatDetailsDialog.tsx");
+  assert.match(details, /hide_group_conversation/);
+  assert.match(details, /leave_group_conversation/);
+  assert.match(details, /Hide group chat/);
+  assert.match(details, /Leave group/);
+  assert.match(details, /Only hidden from your inbox/);
+});
+
+test("group mention notification failures are retried and surfaced to callers", () => {
+  const triggers = read("src/lib/notifications/notification-triggers.ts");
+  const chat = read("src/components/messages/ConversationScreen.tsx");
+  assert.match(triggers, /attempt < 2/);
+  assert.match(triggers, /throw lastError/);
+  assert.match(chat, /Group notification delivery failed/);
+});
