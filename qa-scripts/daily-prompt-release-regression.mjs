@@ -162,7 +162,7 @@ try {
   assert.equal(unchanged.text,'YRDLY-QA first challenge entry','Rejected edit must not change the original entry');
   // A normal authenticated user must not delete a locked entry.
   const userDelete=await reader.from('posts').delete().eq('id',challengePostId).select('id');
-  assert.ok(userDelete.error,'Authenticated owner delete must be rejected by the database trigger');
+  assert.ok(userDelete.error || !userDelete.data?.length,'Authenticated owner delete must be rejected by RLS or the database trigger');
   const stillPresent=ok(await admin.from('posts').select('id').eq('id',challengePostId).single());
   assert.equal(stillPresent.id,challengePostId,'Rejected user deletion must leave the entry intact');
   // Service-role removal simulates moderator takedown. Participation must survive.
