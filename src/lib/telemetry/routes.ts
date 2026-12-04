@@ -11,6 +11,7 @@ export const pageRoutes = [
   "/admin/daily-prompts",
   "/admin/daily-challenges",
   "/admin/daily-challenges/analytics",
+  "/admin/daily-engagement",
   "/admin/disputes",
   "/admin/moderation",
   "/admin/requests",
