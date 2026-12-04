@@ -171,12 +171,10 @@ try {
 } finally {
   ok(await admin.from('moderation_queue').delete().in('content_id',[...ids]));
   ok(await admin.from('posts').delete().in('id',[...ids,challengePostId,retryPostId].filter(Boolean)).in('user_id',[buyer,seed.users.seller]));
-  if(challengeId){
-    ok(await admin.from('daily_challenge_participations').delete().eq('challenge_id',challengeId).eq('user_id',buyer));
-    ok(await admin.from('daily_challenges').delete().eq('id',challengeId).eq('created_by',seed.users.admin));
-  }
+  if(challengeId)ok(await admin.from('daily_challenge_participations').delete().eq('challenge_id',challengeId).eq('user_id',buyer));
   if(createdSchedule)ok(await admin.from('daily_engagement_schedule').delete().eq('engagement_date',clock));
   if(priorSchedule)ok(await admin.from('daily_engagement_schedule').insert(priorSchedule));
+  if(challengeId)ok(await admin.from('daily_challenges').delete().eq('id',challengeId).eq('created_by',seed.users.admin));
   if(createdPrompt)ok(await admin.from('daily_prompts').delete().eq('id',prompt.id).eq('created_by',seed.users.admin));
   ok(await admin.from('users').update(profile).eq('id',buyer));
 }
