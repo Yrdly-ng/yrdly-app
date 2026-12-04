@@ -97,6 +97,10 @@ AFTER INSERT ON public.messages
 FOR EACH ROW
 EXECUTE FUNCTION public.tr_on_message_inserted();
 
+-- Trigger functions are invoked by PostgreSQL, not through the Data API.
+-- Revoke direct RPC execution because this function runs with elevated privileges.
+REVOKE ALL ON FUNCTION public.tr_on_message_inserted() FROM PUBLIC, anon, authenticated;
+
 -- Reply references are constrained to the same conversation.
 ALTER TABLE public.messages
   ADD COLUMN IF NOT EXISTS reply_to_message_id uuid
