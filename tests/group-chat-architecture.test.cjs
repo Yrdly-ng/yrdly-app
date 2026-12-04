@@ -210,3 +210,14 @@ test("group mention notification failures are retried and surfaced to callers", 
   assert.match(triggers, /throw lastError/);
   assert.match(chat, /Group notification delivery failed/);
 });
+
+test("group push delivery honors the Messages notification preference", () => {
+  const worker = read("supabase/functions/process-push-notification-outbox/index.ts");
+  assert.match(worker, /group_message: "messages"/);
+  assert.match(worker, /group_mention: "messages"/);
+});
+
+test("web clears group mention and message notifications when the chat opens", () => {
+  const chat = read("src/components/messages/ConversationScreen.tsx");
+  assert.match(chat, /\["group_message", "group_mention", "group_invite"\]/);
+});
