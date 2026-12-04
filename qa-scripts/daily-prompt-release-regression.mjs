@@ -53,6 +53,7 @@ try {
     home_state:'Lagos',home_lga:'Ikeja',home_ward:null,
     notification_settings:{...(profile.notification_settings||{}),dailyPrompts:true},
   }).eq('id',buyer));
+  ok(await admin.from('users').update({notification_settings:{...(reminderProfile.notification_settings||{}),dailyPrompts:true}}).eq('id',seed.users.organizer));
   ok(await admin.from('user_push_tokens').insert({
     id:testTokenId,user_id:seed.users.organizer,device_id:`YRDLY-QA-${testTokenId}`,
     push_token:`ExponentPushToken[yrdly-qa-${testTokenId}]`,os_name:'qa',device_name:'Daily Engagement QA',
