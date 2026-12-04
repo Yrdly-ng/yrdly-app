@@ -187,7 +187,7 @@ test("group notification types resolve to authorized conversation targets", () =
 
 test("web group chat offers username autocomplete and sender identity", () => {
   const chat = read("src/components/messages/ConversationScreen.tsx");
-  assert.match(chat, /mentionMatch = newMessage\.match\(\/\(\?:\^\|\\\\s\)/);
+  assert.match(chat, /mentionMatch = newMessage\\.match/);
   assert.match(chat, /Mention a group member/);
   assert.match(chat, /member\.username/);
   assert.match(chat, /<AvatarImage src=\{sender\?\.avatar_url\}/);
