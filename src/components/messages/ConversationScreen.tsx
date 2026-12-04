@@ -217,6 +217,12 @@ export function ConversationScreen({
   const [groupRole, setGroupRole] = useState<"owner" | "admin" | "member" | null>(null);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [newMessage, setNewMessage] = useState("");
+  const mentionMatch = newMessage.match(/(?:^|\\s)@([a-zA-Z0-9_.-]*)$/);
+  const mentionSuggestions = conversation?.type === "group" && mentionMatch
+    ? Object.values(participants)
+        .filter((member) => !!member.username && member.id !== user?.id && member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase()))
+        .slice(0, 6)
+    : [];
   const [gifPickerVisible, setGifPickerVisible] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -1569,6 +1575,31 @@ export function ConversationScreen({
             <VideoIcon className="w-5 h-5" />
           </button>
           <div className="order-first basis-full min-w-0 sm:order-none sm:basis-auto sm:min-w-[8rem] sm:flex-1 relative">
+            {mentionSuggestions.length > 0 && (
+              <div role="listbox" aria-label="Mention a group member" className="absolute bottom-full left-0 right-0 z-50 mb-2 max-h-56 overflow-y-auto rounded-xl border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-dark)] p-1 shadow-xl">
+                {mentionSuggestions.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => {
+                      const tokenStart = newMessage.lastIndexOf("@");
+                      if (tokenStart < 0) return;
+                      setNewMessage(newMessage.slice(0, tokenStart) + "@" + member.username + " ");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <Avatar className="h-8 w-8 shrink-0">
+                      <AvatarImage src={member.avatar_url || undefined} />
+                      <AvatarFallback>{member.name?.charAt(0).toUpperCase() || "Y"}</AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{member.name}</span>
+                    <span className="shrink-0 text-xs text-primary">@{member.username}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <input
               type="text"
               aria-label="Message"
