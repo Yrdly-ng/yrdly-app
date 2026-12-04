@@ -137,7 +137,7 @@ try {
   const endsAt=new Date(challengeNow.getTime()+86_400_000).toISOString();
   ok(await admin.from('daily_challenges').insert({
     id:challengeId,title:'YRDLY-QA one-time challenge',prompt:'Share one useful neighbourhood tip.',
-    category:'community',format:'discussion',scope:'national',starts_at:startsAt,ends_at:endsAt,
+    category:'neighbourhood',format:'discussion',scope:'national',starts_at:startsAt,ends_at:endsAt,
     status:'draft',created_by:seed.users.admin,
   }));
   ok(await admin.rpc('publish_daily_challenge',{p_challenge_id:challengeId,p_admin_id:seed.users.admin}));
