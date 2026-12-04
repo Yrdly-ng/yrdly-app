@@ -32,6 +32,7 @@ assert.equal(lagosDateAt('2026-12-04T23:00:00Z'),'2026-12-05','Nigeria-local dat
 assert.equal(lagosHourAt('2026-12-04T05:59:59Z'),6,'Prompt stays closed at 06:59 WAT');
 assert.equal(lagosHourAt('2026-12-04T06:00:00Z'),7,'Prompt opens at 07:00 WAT');
 const profile=ok(await admin.from('users').select('home_state,home_lga,home_ward,notification_settings').eq('id',buyer).single());
+const reminderProfile=ok(await admin.from('users').select('notification_settings').eq('id',seed.users.organizer).single());
 const priorSchedule=ok(await admin.from('daily_engagement_schedule').select('*').eq('engagement_date',clock).maybeSingle());
 let prompt,createdPrompt=false,createdSchedule=false;
 const ids=[randomUUID(),randomUUID(),randomUUID()];
