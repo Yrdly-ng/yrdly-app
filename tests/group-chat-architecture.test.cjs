@@ -215,6 +215,8 @@ test("group push delivery honors the Messages notification preference", () => {
   const worker = read("supabase/functions/process-push-notification-outbox/index.ts");
   assert.match(worker, /group_message: "messages"/);
   assert.match(worker, /group_mention: "messages"/);
+  assert.match(worker, /group_invite: "messages"/);
+  assert.match(worker, /group_update: "messages"/);
 });
 
 test("web clears group mention and message notifications when the chat opens", () => {
