@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const ts=require('typescript');
 const A='4e0d2091-df62-4f90-bf53-f06dac1cfe93';
-function runtime({enabled=true,cohort=A,provider={success:true},lookupFailure=false,consent=true,dedicatedCron=false}={}){
+function runtime({enabled=true,cohort=A,provider={success:true},lookupFailure=false,consent=true,dedicatedCron=false,activityType='prompt'}={}){
   const ledger=new Map(),calls=[];
   const db={
     async rpc(name,args){
@@ -13,7 +13,11 @@ function runtime({enabled=true,cohort=A,provider={success:true},lookupFailure=fa
     },
     from(table){
       const q={select(){return q},eq(){return q},
-        async maybeSingle(){return {data:{id:'question',question:'Question for today'},error:lookupFailure?{}:null}},
+        async maybeSingle(){
+          if(table==='daily_prompts')return {data:{id:'question',question:'Question for today'},error:lookupFailure?{}:null};
+          if(table==='daily_engagement_schedule')return {data:{activity_type:activityType,prompt_id:'question'},error:null};
+          throw Error('Unexpected lookup '+table);
+        },
         upsert(row,options){assert.equal(options.ignoreDuplicates,true);q.claim=true;q.row=row;return q},
         update(row){q.update=row;return q},
         then(resolve,reject){
@@ -62,6 +66,12 @@ test('a successful retry never submits a previously reserved recipient again',as
 test('an uncertain provider handoff is recorded and never automatically replayed',async()=>{
  const r=runtime({provider:{}});assert.equal((await r.run()).body.uncertain,1);
  await r.run();assert.equal(r.calls.length,1);assert.equal(r.ledger.get(A).status,'uncertain');
+});
+test('a selected Challenge day suppresses the Prompt cron route',async()=>{
+ const r=runtime({activityType:'challenge'});
+ assert.equal((await r.run()).body.skipped,'not_the_selected_daily_activity');
+ assert.equal(r.calls.length,0);
+ assert.equal(r.ledger.size,0);
 });
 test('opt out or unavailable prompt cannot dispatch',async()=>{
  for(const options of [{consent:false},{lookupFailure:true}]){
