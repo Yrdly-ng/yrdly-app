@@ -25,6 +25,12 @@ const lagosHour = new Intl.DateTimeFormat('en-GB', {
 });
 const isOpen = Number(lagosHour.format(now)) >= 7;
 const clock = lagosDate.format(isOpen ? now : new Date(now.getTime() - 86_400_000));
+const lagosDateAt=(instant)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(instant));
+const lagosHourAt=(instant)=>Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',hour:'2-digit',hourCycle:'h23'}).format(new Date(instant)));
+assert.equal(lagosDateAt('2026-12-04T22:59:59Z'),'2026-12-04','Nigeria-local date remains Dec 4 before midnight WAT');
+assert.equal(lagosDateAt('2026-12-04T23:00:00Z'),'2026-12-05','Nigeria-local date rolls at 23:00 UTC / midnight WAT');
+assert.equal(lagosHourAt('2026-12-04T05:59:59Z'),6,'Prompt stays closed at 06:59 WAT');
+assert.equal(lagosHourAt('2026-12-04T06:00:00Z'),7,'Prompt opens at 07:00 WAT');
 const profile=ok(await admin.from('users').select('home_state,home_lga,home_ward').eq('id',buyer).single());
 const priorSchedule=ok(await admin.from('daily_engagement_schedule').select('*').eq('engagement_date',clock).maybeSingle());
 let prompt,createdPrompt=false,createdSchedule=false;
@@ -134,6 +140,10 @@ try {
   assert.equal(featuredBody.activityType,'challenge');
   assert.equal(featuredBody.challenge?.id,challengeId);
   assert.equal(featuredBody.prompt,null,'Prompt must be absent on Challenge day');
+  const promptRecipients=ok(await admin.rpc('daily_prompt_reminder_candidates',{
+    p_prompt_id:prompt.id,p_after:null,p_limit:50,p_testers:null,
+  }));
+  assert.equal(promptRecipients.length,0,'Prompt reminder recipient RPC must return zero users on Challenge day');
   const hiddenPrompt=await fetch(`${origin}/api/daily-prompts`,{headers});
   assert.equal(hiddenPrompt.status,200);
   assert.equal((await hiddenPrompt.json()).prompt,null,'Daily Prompt API must hide the prompt on Challenge day');
