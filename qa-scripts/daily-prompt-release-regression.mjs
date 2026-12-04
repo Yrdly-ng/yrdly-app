@@ -29,6 +29,7 @@ const profile=ok(await admin.from('users').select('home_state,home_lga,home_ward
 const priorSchedule=ok(await admin.from('daily_engagement_schedule').select('*').eq('engagement_date',clock).maybeSingle());
 let prompt,createdPrompt=false,createdSchedule=false;
 const ids=[randomUUID(),randomUUID(),randomUUID()];
+let challengeId=null,challengePostId=null,retryPostId=null;
 try {
   prompt=ok(await admin.from('daily_prompts').select('id,status').eq('prompt_date',clock).maybeSingle());
   if(!prompt){prompt=ok(await admin.from('daily_prompts').insert({id:randomUUID(),prompt_date:clock,question:'YRDLY-QA: Which local service would you recommend to a neighbour?',category:'neighbourhood',status:'approved',created_by:seed.users.admin,approved_by:seed.users.admin}).select('id,status').single());createdPrompt=true;}
@@ -109,7 +110,7 @@ try {
 
   // Challenge day: prove the prompt slot rejects direct challenge submissions,
   // then switch the isolated QA date to Challenge and exercise the real API.
-  const challengeId=randomUUID(), challengePostId=randomUUID(), retryPostId=randomUUID();
+  challengeId=randomUUID(); challengePostId=randomUUID(); retryPostId=randomUUID();
   const challengeNow=new Date();
   const startsAt=new Date(challengeNow.getTime()-60_000).toISOString();
   const endsAt=new Date(challengeNow.getTime()+86_400_000).toISOString();
@@ -160,7 +161,7 @@ try {
 } finally {
   ok(await admin.from('moderation_queue').delete().in('content_id',[...ids]));
   ok(await admin.from('posts').delete().in('id',[...ids,challengePostId,retryPostId].filter(Boolean)).in('user_id',[buyer,seed.users.seller]));
-  if(typeof challengeId!=='undefined'){
+  if(challengeId){
     ok(await admin.from('daily_challenge_participations').delete().eq('challenge_id',challengeId).eq('user_id',buyer));
     ok(await admin.from('daily_challenges').delete().eq('id',challengeId).eq('created_by',seed.users.admin));
   }
