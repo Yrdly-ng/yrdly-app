@@ -340,22 +340,39 @@ export function GroupChatDetailsDialog({
               </div>
             </section>
 
-            <section className="flex items-center justify-between gap-3 border-t pt-4">
-              {isOwner ? (
-                <p className="text-xs text-muted-foreground">Transfer ownership before leaving this group.</p>
-              ) : (
-                <Button variant="destructive" onClick={async () => {
-                  const { error } = await supabase.rpc("leave_group_conversation", { p_conversation_id: conversationId });
+            <section className="space-y-3 border-t pt-4">
+              <div>
+                <h3 className="font-semibold">Group chat controls</h3>
+                <p className="mt-1 text-xs text-muted-foreground">Hide this chat from your inbox, or leave the group to stop receiving its messages.</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Button variant="outline" onClick={async () => {
+                  const { error } = await supabase.rpc("hide_group_conversation", { p_conversation_id: conversationId });
                   if (error) toast({ title: error.message, variant: "destructive" });
                   else {
-                    await NotificationTriggers.onGroupEvent(conversationId, 'member_left');
-                    toast({ title: "You left the group" });
+                    toast({ title: "Group chat hidden", description: "Only hidden from your inbox." });
                     onOpenChange(false);
                     onLeave?.();
                   }
-                }}>Leave group</Button>
-              )}
-              <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+                }}>Hide group chat</Button>
+                {isOwner ? (
+                  <p className="text-xs text-muted-foreground">Transfer ownership before leaving this group.</p>
+                ) : (
+                  <Button variant="destructive" onClick={async () => {
+                    const { error } = await supabase.rpc("leave_group_conversation", { p_conversation_id: conversationId });
+                    if (error) toast({ title: error.message, variant: "destructive" });
+                    else {
+                      await NotificationTriggers.onGroupEvent(conversationId, 'member_left');
+                      toast({ title: "You left the group" });
+                      onOpenChange(false);
+                      onLeave?.();
+                    }
+                  }}>Leave group</Button>
+                )}
+              </div>
+              <div className="flex justify-end">
+                <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+              </div>
             </section>
           </div>
         )}
