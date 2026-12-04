@@ -9,12 +9,12 @@ const origin='http://localhost:9002';
 const seed=JSON.parse(await readFile('qa-seed-output.json','utf8'));
 assert.equal(seed.projectRef,QA_PROJECT_REF);assert.equal(seed.qaPrefix,QA_PREFIX);
 const admin=createAdminClient(env),buyer=seed.users.buyer;
+// This is a release gate, not an optional smoke test. A missing migration
+// must fail the workflow instead of turning an untested database path green.
 const scheduleSchema=await admin.from('daily_engagement_schedule').select('id').limit(1);
-if(scheduleSchema.error?.code==='42P01'||scheduleSchema.error?.code==='PGRST205'){
-  console.log('SKIP daily-prompt persistence: the isolated QA Supabase project has not received the Daily Engagement schedule migration from this PR. Apply the PR migrations to QA, then rerun this check.');
-  process.exit(0);
+if(scheduleSchema.error){
+  throw Error(`Daily Engagement QA schema is unavailable; apply both PR migrations before running persistence checks (${scheduleSchema.error.code||'unknown'}: ${scheduleSchema.error.message||'no details'})`);
 }
-if(scheduleSchema.error)throw Error(`Could not verify Daily Engagement QA schema (${scheduleSchema.error.code||'unknown'})`);
 const ok=({data,error})=>{if(error)throw Error(`QA operation failed (${error.code || 'unknown'})`);return data;};
 const now = new Date();
 const lagosDate = new Intl.DateTimeFormat('en-CA', {
