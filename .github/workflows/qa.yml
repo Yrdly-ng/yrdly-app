@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: isolated-yrdly-qa-final
+  group: isolated-yrdly-qa
   cancel-in-progress: false
 
 jobs:
