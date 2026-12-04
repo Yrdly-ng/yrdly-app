@@ -9,12 +9,9 @@ const { env, projectRef } = await readQaEnv();
 const seed = await readOutput(), admin = createAdminClient(env);
 const communityId = randomUUID(), requestId = randomUUID();
 const results = [], actors = {};
-const mutualFriendLinks = [
-  { follower_id: moderatorId, following_id: seed.users.non_admin },
-  { follower_id: seed.users.non_admin, following_id: moderatorId },
-];
 const createdFriendLinks = [];
 let moderatorId = null;
+let mutualFriendLinks = [];
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const anonymous = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
 const ok = result => {
@@ -49,6 +46,10 @@ try {
   if (createdModerator.error || !createdModerator.data.user)
     throw new Error(`Could not create isolated QA moderator: ${createdModerator.error?.message || 'missing user'}`);
   moderatorId = createdModerator.data.user.id;
+  mutualFriendLinks = [
+    { follower_id: moderatorId, following_id: seed.users.non_admin },
+    { follower_id: seed.users.non_admin, following_id: moderatorId },
+  ];
   const moderatorClient = createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options);
   const moderatorLogin = ok(await moderatorClient.auth.signInWithPassword({ email: moderatorEmail, password: moderatorPassword }));
   assert.equal(moderatorLogin.user.id, moderatorId);
