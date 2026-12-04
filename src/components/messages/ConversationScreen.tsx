@@ -217,6 +217,10 @@ export function ConversationScreen({
   const [groupRole, setGroupRole] = useState<"owner" | "admin" | "member" | null>(null);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [newMessage, setNewMessage] = useState("");
+  const mentionMatch = newMessage.match(/(?:^|\\s)@([a-zA-Z0-9_.-]*)$/);
+  const mentionSuggestions = conversation?.type === "group" && mentionMatch
+    ? Object.values(participants).filter((member) => member.id !== user?.id && typeof member.username === "string" && member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase())).slice(0, 6)
+    : [];
   const [gifPickerVisible, setGifPickerVisible] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -1572,6 +1576,19 @@ export function ConversationScreen({
             <VideoIcon className="w-5 h-5" />
           </button>
           <div className="order-first basis-full min-w-0 sm:order-none sm:basis-auto sm:min-w-[8rem] sm:flex-1 relative">
+            {mentionSuggestions.length > 0 && (
+              <div className="absolute bottom-full left-0 right-0 z-50 mb-2 overflow-hidden rounded-xl border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-dark)] shadow-xl">
+                {mentionSuggestions.map((member) => (
+                  <button key={member.id} type="button" onClick={() => {
+                    const tokenStart = newMessage.lastIndexOf("@");
+                    setNewMessage(newMessage.slice(0, tokenStart) + "@" + member.username + " ");
+                  }} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-primary/10">
+                    <span className="truncate text-sm font-medium text-foreground">{member.name || "YRDLY member"}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">@{member.username}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <input
               type="text"
               aria-label="Message"
