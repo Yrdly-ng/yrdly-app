@@ -65,6 +65,8 @@ const GiphyPicker = dynamic(
 
 import { getConversationContextHref } from "@/lib/messages/conversation-context";
 
+type ConversationParticipant = User & { username?: string | null };
+
 interface ConversationRow {
   id: string;
   participant_ids: string[];
@@ -213,7 +215,7 @@ export function ConversationScreen({
     null,
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [participants, setParticipants] = useState<Record<string, User>>({});
+  const [participants, setParticipants] = useState<Record<string, ConversationParticipant>>({});
   const [groupRole, setGroupRole] = useState<"owner" | "admin" | "member" | null>(null);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [newMessage, setNewMessage] = useState("");
@@ -332,7 +334,7 @@ export function ConversationScreen({
           "id, name, username, avatar_url, created_at, last_seen, is_online, phone_verified",
         )
         .in("id", conversation.participant_ids);
-      const map: Record<string, User> = {};
+      const map: Record<string, ConversationParticipant> = {};
       data?.forEach((p) => {
         map[p.id] = { ...p, uid: p.id, timestamp: p.created_at };
       });
