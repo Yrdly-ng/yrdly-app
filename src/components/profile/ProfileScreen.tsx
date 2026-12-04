@@ -78,32 +78,66 @@ function TabBar({ active, onChange }: { active: string; onChange: (k: string) =>
   );
 }
 
-function MiniCard({ title, sub, img, badge, onClick }: {
-  title: string; sub?: string; img?: string | null; badge?: string; onClick?: () => void;
-}) {
+function SavedItemCard({ item, onClick }: { item: any; onClick: () => void }) {
+  const category = String(item.category || "General");
+  const isEvent = category === "Event";
+  const isBusiness = category === "Business";
+  const isListing = category === "For Sale" || category === "Giveaway";
+  const isVideo = !isEvent && !isBusiness && (!!item.video_url || !!item.video_urls?.length || !!item.video_thumbnail_url);
+  const image = item.video_thumbnail_url || item.image_url || item.image_urls?.[0] || null;
+  const title = item.title || item.text || item.name || "Saved item";
+  const excerpt = item.title && item.text && item.title !== item.text
+    ? item.text
+    : item.description || null;
+  const typeLabel = isEvent
+    ? "Event"
+    : isBusiness
+      ? "Business"
+      : isListing
+        ? "Marketplace listing"
+        : isVideo
+          ? "Video post"
+          : image
+            ? "Photo post"
+            : "Text post";
+
   return (
     <GlassCard
       onClick={onClick}
-      className="flex items-center gap-3 p-3 rounded-[11px] cursor-pointer transition-colors hover:bg-white/5"
+      className="group rounded-2xl p-3 sm:p-4 cursor-pointer transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <div className="w-12 h-12 rounded-[11px] overflow-hidden bg-[var(--yrdly-glass-bg)] flex-shrink-0 relative">
-        {img ? (
-          <Image src={img} alt={title} fill className="object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-primary font-bold text-sm font-yrdly-display">
-            {title.charAt(0)}
+      <div className="flex items-center justify-between gap-3 mb-2.5">
+        <span className="text-[0.65rem] font-bold uppercase tracking-wider text-[var(--yrdly-label)] font-yrdly-display">
+          {typeLabel}
+        </span>
+        <Bookmark className="w-4 h-4 flex-shrink-0 text-primary" aria-label="Saved" />
+      </div>
+      <div className={image ? "flex items-start gap-3 sm:gap-4" : "block"}>
+        {image && (
+          <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--yrdly-glass-bg)]">
+            <Image src={image} alt="" fill sizes="(max-width: 640px) 96px, 112px" className="object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+            {isVideo && (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                <Play className="w-7 h-7 text-white fill-white drop-shadow" />
+              </span>
+            )}
           </div>
         )}
-        {badge && (
-          <span
-            className="absolute bottom-0 right-0 text-[0.55rem] font-bold px-1.5 py-0.5 rounded-tl text-black font-yrdly-body"
-            style={{ background: GREEN }}
-          >{badge}</span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-foreground text-sm font-semibold truncate font-yrdly-display">{title}</p>
-        {sub && <p className="text-xs truncate mt-0.5 text-[var(--yrdly-label)] font-yrdly-body">{sub}</p>}
+        <div className="min-w-0 flex-1">
+          <p className="text-sm sm:text-[0.95rem] font-semibold leading-snug text-foreground line-clamp-3 font-yrdly-display">
+            {title}
+          </p>
+          {excerpt && (
+            <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[var(--yrdly-label)] line-clamp-2 font-yrdly-body">
+              {excerpt}
+            </p>
+          )}
+          {isListing && typeof item.price === "number" && (
+            <p className="mt-2 text-sm font-bold text-primary font-yrdly-display">
+              {new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(item.price)}
+            </p>
+          )}
+        </div>
       </div>
     </GlassCard>
   );
@@ -717,15 +751,14 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
             ) : savedPosts.length > 0 ? (
               <div className="space-y-3">
                 {savedPosts.map((item) => (
-                  <MiniCard
+                  <SavedItemCard
                     key={item.id}
-                    title={item.title || item.text || "Saved Item"}
-                    sub={item.category || "Bookmark"}
-                    img={item.image_url || item.image_urls?.[0] || null}
-                    badge={item.category || "Saved"}
+                    item={item}
                     onClick={() => {
                       if (item.event_link) {
                         router.push(item.event_link);
+                      } else if (item.category === "For Sale" || item.category === "Giveaway") {
+                        router.push(`/marketplace/${item.id}`);
                       } else {
                         router.push(`/posts/${item.id}`);
                       }
