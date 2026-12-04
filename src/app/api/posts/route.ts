@@ -73,6 +73,12 @@ async function save(request: NextRequest, editing: boolean) {
     if (challengeError) return NextResponse.json({ error: 'Could not verify challenge' }, { status: 503 });
     if (!challenge || Date.parse(challenge.starts_at) > Date.now() || Date.parse(challenge.ends_at) <= Date.now())
       return NextResponse.json({ error: 'This challenge is not accepting submissions' }, { status: 409 });
+    const { date: engagementDate } = lagosPromptClock();
+    const { data: selectedActivity, error: scheduleError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,challenge_id').eq('engagement_date',engagementDate).eq('status','scheduled').maybeSingle();
+    if (scheduleError) return NextResponse.json({ error:'Could not verify today’s featured activity' },{status:503});
+    if (selectedActivity?.activity_type !== 'challenge' || selectedActivity.challenge_id !== challenge.id)
+      return NextResponse.json({ error:'Today is not scheduled for this Daily Challenge' },{status:409});
     if (challenge.format === 'photo' && !((Array.isArray(input.image_urls) && input.image_urls.length > 0) || (typeof input.image_url === 'string' && input.image_url.trim())))
       return NextResponse.json({ error: 'This challenge requires a photo entry' }, { status: 400 });
     if (challenge.format === 'video' && !((Array.isArray(input.video_urls) && input.video_urls.length > 0) || (typeof input.video_url === 'string' && input.video_url.trim())))
