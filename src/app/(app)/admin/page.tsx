@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, BarChart3, MessageCircle, ShieldCheck, Trophy } from "lucide-react";
+import { ArrowUpRight, BarChart3, CalendarDays, MessageCircle, ShieldCheck, Trophy } from "lucide-react";
 
 const tools = [
   {
@@ -15,6 +15,13 @@ const tools = [
     href: "/admin/daily-challenges",
     icon: Trophy,
     action: "Manage challenges and prizes",
+  },
+  {
+    title: "Daily Engagement Calendar",
+    description: "Choose whether each Nigeria-local day features a Daily Prompt or a Daily Challenge. Only the selected activity appears that day.",
+    href: "/admin/daily-engagement",
+    icon: CalendarDays,
+    action: "Schedule daily activities",
   },
   {
     title: "Challenge Performance",

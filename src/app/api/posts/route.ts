@@ -56,6 +56,11 @@ async function save(request: NextRequest, editing: boolean) {
       .eq('prompt_date',date).maybeSingle();
     if (lookupError) return NextResponse.json({ error: 'Could not verify question' }, { status: 503 });
     if (!approved) return NextResponse.json({ error: 'Today’s question has expired' }, { status: 409 });
+    const { data: selectedActivity, error: scheduleError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,prompt_id').eq('engagement_date',date).eq('status','scheduled').maybeSingle();
+    if (scheduleError) return NextResponse.json({ error:'Could not verify today’s featured activity' },{status:503});
+    if (selectedActivity?.activity_type !== 'prompt' || selectedActivity.prompt_id !== approved.id)
+      return NextResponse.json({ error:'Today is scheduled for a Daily Challenge, not a Daily Prompt' },{status:409});
     promptId = approved.id;
   }
   if (input.daily_challenge_id !== undefined && input.daily_challenge_id !== null) {
@@ -68,6 +73,12 @@ async function save(request: NextRequest, editing: boolean) {
     if (challengeError) return NextResponse.json({ error: 'Could not verify challenge' }, { status: 503 });
     if (!challenge || Date.parse(challenge.starts_at) > Date.now() || Date.parse(challenge.ends_at) <= Date.now())
       return NextResponse.json({ error: 'This challenge is not accepting submissions' }, { status: 409 });
+    const { date: engagementDate } = lagosPromptClock();
+    const { data: selectedActivity, error: scheduleError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,challenge_id').eq('engagement_date',engagementDate).eq('status','scheduled').maybeSingle();
+    if (scheduleError) return NextResponse.json({ error:'Could not verify today’s featured activity' },{status:503});
+    if (selectedActivity?.activity_type !== 'challenge' || selectedActivity.challenge_id !== challenge.id)
+      return NextResponse.json({ error:'Today is not scheduled for this Daily Challenge' },{status:409});
     if (challenge.format === 'photo' && !((Array.isArray(input.image_urls) && input.image_urls.length > 0) || (typeof input.image_url === 'string' && input.image_url.trim())))
       return NextResponse.json({ error: 'This challenge requires a photo entry' }, { status: 400 });
     if (challenge.format === 'video' && !((Array.isArray(input.video_urls) && input.video_urls.length > 0) || (typeof input.video_url === 'string' && input.video_url.trim())))
@@ -80,6 +91,13 @@ async function save(request: NextRequest, editing: boolean) {
     if (challenge.scope === 'ward' && home?.home_ward !== challenge.ward)
       return NextResponse.json({ error: 'This challenge is limited to another ward' }, { status: 403 });
     challengeId = challenge.id;
+    const { data: priorEntry, error: priorEntryError } = await supabaseAdmin.from('daily_challenge_participations')
+      .select('post_id').eq('challenge_id',challenge.id).eq('user_id',user.id).maybeSingle();
+    if (priorEntryError) return NextResponse.json({ error:'Could not verify your challenge participation' },{status:503});
+    if (priorEntry) return NextResponse.json({
+      error:'You have already submitted an entry for this challenge. Your first entry is locked.',
+      already_submitted:true,post_id:priorEntry.post_id??null,
+    },{status:409});
   }
   let category = input.category;
   let price = input.price;
@@ -124,6 +142,14 @@ async function save(request: NextRequest, editing: boolean) {
       const { data: existing } = await supabaseAdmin.from('posts').select('*')
         .eq('id', clientPostId).eq('user_id', user.id).maybeSingle();
       if (existing) return NextResponse.json({ data: existing, error: null });
+    }
+    if (!editing && challengeId && saveError.code === '23505') {
+      const { data: priorEntry } = await supabaseAdmin.from('daily_challenge_participations').select('post_id')
+        .eq('challenge_id',challengeId).eq('user_id',user.id).maybeSingle();
+      if (priorEntry) return NextResponse.json({
+        error:'You have already submitted an entry for this challenge. Your first entry is locked.',
+        already_submitted:true,post_id:priorEntry.post_id,
+      },{status:409});
     }
     return NextResponse.json({ error: 'Could not save post' }, { status: 500 });
   }

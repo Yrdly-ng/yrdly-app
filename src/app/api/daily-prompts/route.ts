@@ -15,9 +15,22 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid question' }, { status: 400 });
   if (promptId === null && hour < 7)
     return NextResponse.json({ date, prompt: null, hasAnswered: false }, { headers: { 'Cache-Control': 'no-store' } });
+
+  // Current-day prompts are visible only when the admin calendar selects Prompt.
+  // Explicit promptId links remain available for historical answers and old notifications.
+  let scheduledPromptId: string | null = null;
+  if (promptId === null) {
+    const { data: slot, error: slotError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,prompt_id').eq('engagement_date',date).eq('status','scheduled').maybeSingle();
+    if (slotError) return NextResponse.json({ error:'Question unavailable' },{status:503});
+    if (slot?.activity_type !== 'prompt' || !slot.prompt_id)
+      return NextResponse.json({ date, prompt:null, hasAnswered:false },{headers:{'Cache-Control':'no-store'}});
+    scheduledPromptId = slot.prompt_id;
+  }
+
   let query = supabaseAdmin.from('daily_prompts')
     .select('id,prompt_date,question,category,status').eq('status', 'approved');
-  query = promptId === null ? query.eq('prompt_date', date) : query.eq('id', promptId);
+  query = promptId === null ? query.eq('id', scheduledPromptId) : query.eq('id', promptId);
   const { data, error } = await query.maybeSingle();
 
   if (error) {
@@ -26,6 +39,13 @@ export async function GET(request: NextRequest) {
   }
   if (promptId !== null && !isVisiblePrompt(data))
     return NextResponse.json({ error: 'Question unavailable' }, { status: 404 });
+  if (promptId !== null && data?.prompt_date === date) {
+    const { data: selectedActivity, error: scheduleError } = await supabaseAdmin.from('daily_engagement_schedule')
+      .select('activity_type,prompt_id').eq('engagement_date',date).eq('status','scheduled').maybeSingle();
+    if (scheduleError) return NextResponse.json({ error:'Question unavailable' },{status:503});
+    if (selectedActivity?.activity_type !== 'prompt' || selectedActivity.prompt_id !== data.id)
+      return NextResponse.json({ error:'Question unavailable' },{status:404});
+  }
   const prompt = data && isVisiblePrompt(data) ? { id: data.id, prompt_date: data.prompt_date, question: data.question, category: data.category } : null;
   let hasAnswered = false;
   if (prompt) {

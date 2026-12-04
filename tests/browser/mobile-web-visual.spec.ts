@@ -706,9 +706,13 @@ for (const theme of ["light", "dark"] as const) {
       const saveButton = listings.getByRole("button", { name: "Save item", exact: true }).first();
       for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), saveButton, page.getByRole("combobox", { name: "Sort listings" })]) {
         await expect(control).toBeVisible();
-        const bounds = await control.boundingBox();
-        expect(bounds, "Visible marketplace controls must have a layout box").not.toBeNull();
-        expect(bounds!.height).toBeGreaterThanOrEqual(44);
+        // Responsive React updates can briefly detach/recreate a control between
+        // visibility and geometry reads. Poll the live locator instead of treating
+        // that transient null bounding box as a layout regression.
+        await expect.poll(async () => {
+          const bounds = await control.boundingBox();
+          return bounds?.height ?? 0;
+        }, { message: "Visible marketplace controls must settle into a layout box" }).toBeGreaterThanOrEqual(44);
       }
       await expect(cards.first().getByRole("img")).toBeVisible();
       await expect.poll(() => cards.first().getByRole("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);

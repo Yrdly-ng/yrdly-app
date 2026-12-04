@@ -21,6 +21,8 @@ type Challenge = {
   ends_at: string;
   status: string;
   participant_count: number;
+  has_joined?: boolean;
+  own_submission_id?: string | null;
   reward?: Reward | null;
 };
 
@@ -57,26 +59,23 @@ function challengeHashtag(challenge: Challenge) {
 
 export default function DailyChallengesCard() {
   const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [scheduledToday, setScheduledToday] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        const response = await fetch('/api/daily-challenges', { cache: 'no-store' });
-        if (!response.ok) throw new Error('Challenges unavailable');
-        const list = await response.json();
-        const first = list?.challenges?.[0];
-        if (!first) {
-          if (active) setChallenge(null);
-          return;
-        }
-        const detailResponse = await fetch('/api/daily-challenges?id=' + encodeURIComponent(first.id), { cache: 'no-store' });
-        if (!detailResponse.ok) throw new Error('Challenge details unavailable');
-        const detail = await detailResponse.json();
-        if (active) setChallenge({ ...detail.challenge, participant_count: Number(detail.challenge?.participant_count || 0) });
+        const slotResponse = await fetch('/api/daily-engagement', { cache: 'no-store' });
+        if (!slotResponse.ok) throw new Error('Daily engagement unavailable');
+        const slot = await slotResponse.json();
+        if (!active) return;
+        const selected = slot?.activityType === 'challenge';
+        setScheduledToday(selected);
+        if (!selected || !slot?.challenge) { setChallenge(null); return; }
+        setChallenge({ ...slot.challenge, participant_count: Number(slot.challenge?.participant_count || 0) });
       } catch {
-        if (active) setChallenge(null);
+        if (active) { setScheduledToday(false); setChallenge(null); }
       }
     };
     void load();
@@ -89,6 +88,7 @@ export default function DailyChallengesCard() {
   }, []);
 
   const reward = useMemo(() => rewardCopy(challenge?.reward), [challenge?.reward]);
+  if (!scheduledToday) return null;
   if (!challenge) {
     return <Link href="/challenges" className="mx-4 my-3 flex min-h-12 items-center justify-between rounded-2xl border bg-card px-4 text-sm font-semibold">Explore Daily Challenges <span aria-hidden>→</span></Link>;
   }
@@ -133,7 +133,7 @@ export default function DailyChallengesCard() {
         </div>
 
         <Link href={`/challenges/${challenge.id}`} className="flex min-h-14 w-full items-center justify-center rounded-full bg-white px-5 py-3 text-center text-base font-extrabold text-[#171717] transition hover:bg-white/90 sm:text-lg">
-          {open ? "Join today's challenge" : isUpcoming ? 'View upcoming challenge' : 'View challenge'}
+          {challenge.has_joined ? 'Already joined · View entry' : open ? "Join today's challenge" : isUpcoming ? 'View upcoming challenge' : 'View challenge'}
         </Link>
         <Link href={entriesHref} className="block min-h-10 pt-1 text-center text-base font-bold text-white hover:text-white/75 sm:text-lg">
           View challenge entries
