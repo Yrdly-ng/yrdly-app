@@ -46,6 +46,21 @@ try {
   if (createdModerator.error || !createdModerator.data.user)
     throw new Error(`Could not create isolated QA moderator: ${createdModerator.error?.message || 'missing user'}`);
   moderatorId = createdModerator.data.user.id;
+  const moderatorProfile = await admin.from('users').upsert({
+    id: moderatorId,
+    email: moderatorEmail,
+    name: `${QA_PREFIX} moderator`,
+    legal_name: `${QA_PREFIX} moderator`,
+    username: `yrdly_qa_mod_${randomUUID().replaceAll('-', '').slice(0, 16)}`,
+    profile_completed: true,
+    onboarding_status: 'completed',
+    tour_completed: true,
+    is_admin: false,
+    role: 'user',
+    updated_at: new Date().toISOString(),
+  });
+  if (moderatorProfile.error)
+    throw new Error(`Could not create isolated QA moderator profile: ${moderatorProfile.error.message}`);
   mutualFriendLinks = [
     { follower_id: moderatorId, following_id: seed.users.non_admin },
     { follower_id: seed.users.non_admin, following_id: moderatorId },
