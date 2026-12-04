@@ -217,7 +217,7 @@ export function ConversationScreen({
   const [groupRole, setGroupRole] = useState<"owner" | "admin" | "member" | null>(null);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
   const [newMessage, setNewMessage] = useState("");
-  const mentionMatch = newMessage.match(/(?:^|\\s)@([a-zA-Z0-9_.-]*)$/);
+  const mentionMatch = newMessage.match(/(?:^|\s)@([a-zA-Z0-9_.-]*)$/);
   const mentionSuggestions = conversation?.type === "group" && mentionMatch
     ? Object.values(participants).filter((member) => member.id !== user?.id && typeof member.username === "string" && member.username.toLowerCase().startsWith(mentionMatch[1].toLowerCase())).slice(0, 6)
     : [];
