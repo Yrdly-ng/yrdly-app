@@ -1267,12 +1267,15 @@ export function ConversationScreen({
                   }}
                 >
                   {!isOwn && (
-                    <Avatar className="w-[28px] h-[28px] flex-shrink-0">
+                    <div className="flex flex-col items-center gap-1 flex-shrink-0">
+                    <Avatar className="w-[28px] h-[28px]">
                       <AvatarImage src={sender?.avatar_url} />
                       <AvatarFallback className="bg-primary text-foreground font-bold font-yrdly-display text-[10px]">
                         {sender?.name?.charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
+                    {conversation.type === "group" && <span className="max-w-[88px] truncate text-[10px] leading-tight text-muted-foreground">{sender?.name || "YRDLY member"}</span>}
+                    </div>
                   )}
 
                   <DropdownMenu>
