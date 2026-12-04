@@ -85,10 +85,10 @@ try {
   ok(await admin.from('phone_verification_challenges').update({ attempts: 0, consumed_at: new Date().toISOString() }).eq('pin_id', challengeId));
   await check('consumed challenge denied before provider call', async () => assert.equal(await invoke('verify', 'buyer', { pinId: challengeId, pin: '000000' }), 400));
   await check('challenge rows are private', async () => assert.equal((await actors.buyer.client.from('phone_verification_challenges').select('*')).error?.code, '42501'));
-  await check('completion RPC is backend-only', async () => assert.equal((await actors.buyer.client.rpc('complete_phone_verification', { p_pin_id: challengeId, p_user_id: seed.users.buyer, p_phone: phone })).error?.code, '42501'));
-  await check('attempt RPC is backend-only', async () => assert.equal((await actors.buyer.client.rpc('claim_phone_verification_attempt', { p_pin_id: challengeId, p_user_id: seed.users.buyer })).error?.code, '42501'));
+  await check('completion RPC is backend-only', async () => assert.equal((await actors.buyer.client.rpc('complete_phone_verification', { p_pin_id: challengeId, p_user_id: actors.buyer.id, p_phone: phone })).error?.code, '42501'));
+  await check('attempt RPC is backend-only', async () => assert.equal((await actors.buyer.client.rpc('claim_phone_verification_attempt', { p_pin_id: challengeId, p_user_id: actors.buyer.id })).error?.code, '42501'));
   // Exhaust a different fixture's send allowance directly; no provider call occurs.
-  for (let i = 0; i < 3; i++) ok(await admin.rpc('consume_rate_limit', { p_user_id: seed.users.non_admin, p_endpoint: 'phone-otp-send', p_max_requests: 3, p_window_seconds: 900 }));
+  for (let i = 0; i < 3; i++) ok(await admin.rpc('consume_rate_limit', { p_user_id: actors.non_admin.id, p_endpoint: 'phone-otp-send', p_max_requests: 3, p_window_seconds: 900 }));
   await check('persistent send limit denies a subsequent instance', async () => assert.equal(await invoke('send', 'non_admin', { phone }), 429));
   // These are synthetic QA profiles, not proof of SMS delivery. Preserve both.
   for (const id of raceIds) {
@@ -121,8 +121,8 @@ try {
   if (raceProfiles) for (const profile of raceProfiles) ok(await admin.from('users').update({ phone: profile.phone, phone_verified: profile.phone_verified }).eq('id', profile.id));
   ok(await admin.from('phone_verification_challenges').delete().in('pin_id', raceChallenges));
   await admin.from('phone_verification_challenges').delete().eq('pin_id', challengeId);
-  await admin.from('rate_limits').delete().eq('user_id', seed.users.non_admin).eq('endpoint', 'phone-otp-send');
-  await admin.from('rate_limits').delete().eq('user_id', seed.users.buyer).eq('endpoint', 'phone-otp-verify');
+  await admin.from('rate_limits').delete().eq('user_id', actors.non_admin.id).eq('endpoint', 'phone-otp-send');
+  await admin.from('rate_limits').delete().eq('user_id', actors.buyer.id).eq('endpoint', 'phone-otp-verify');
   for (const actor of Object.values(actors)) if (actor.client) await actor.client.auth.signOut({ scope: 'local' }).catch(() => {});
   for (const id of createdActorIds) await admin.auth.admin.deleteUser(id);
   await writeFile('.qa-artifacts/otp-regression.json', JSON.stringify({ checkedAt: new Date().toISOString(), results }, null, 2));
