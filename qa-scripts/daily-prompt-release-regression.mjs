@@ -26,12 +26,20 @@ const lagosHour = new Intl.DateTimeFormat('en-GB', {
 const isOpen = Number(lagosHour.format(now)) >= 7;
 const clock = lagosDate.format(isOpen ? now : new Date(now.getTime() - 86_400_000));
 const profile=ok(await admin.from('users').select('home_state,home_lga,home_ward').eq('id',buyer).single());
-let prompt,createdPrompt=false;
+const priorSchedule=ok(await admin.from('daily_engagement_schedule').select('*').eq('engagement_date',clock).maybeSingle());
+let prompt,createdPrompt=false,createdSchedule=false;
 const ids=[randomUUID(),randomUUID(),randomUUID()];
 try {
   prompt=ok(await admin.from('daily_prompts').select('id,status').eq('prompt_date',clock).maybeSingle());
   if(!prompt){prompt=ok(await admin.from('daily_prompts').insert({id:randomUUID(),prompt_date:clock,question:'YRDLY-QA: Which local service would you recommend to a neighbour?',category:'neighbourhood',status:'approved',created_by:seed.users.admin,approved_by:seed.users.admin}).select('id,status').single());createdPrompt=true;}
   assert.equal(prompt.status,'approved','Existing QA question must be approved; never overwrite it');
+  // Isolated QA owns this date slot for the duration of the test. Preserve and
+  // restore any prior staging slot; never change production data.
+  if(priorSchedule)ok(await admin.from('daily_engagement_schedule').delete().eq('id',priorSchedule.id));
+  ok(await admin.from('daily_engagement_schedule').insert({
+    engagement_date:clock,activity_type:'prompt',prompt_id:prompt.id,status:'scheduled',created_by:seed.users.admin,
+  }));
+  createdSchedule=true;
   ok(await admin.from('users').update({home_state:'Lagos',home_lga:'Ikeja',home_ward:null}).eq('id',buyer));
   const reader=createClient(env.SUPABASE_URL,env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
   const auth=ok(await reader.auth.signInWithPassword({email:env.QA_BUYER_EMAIL,password:env.QA_BUYER_PASSWORD}));
@@ -101,6 +109,8 @@ try {
 } finally {
   ok(await admin.from('moderation_queue').delete().in('content_id',ids).eq('table_name','posts'));
   ok(await admin.from('posts').delete().in('id',ids).in('user_id',[buyer,seed.users.seller]));
+  if(createdSchedule)ok(await admin.from('daily_engagement_schedule').delete().eq('engagement_date',clock));
+  if(priorSchedule)ok(await admin.from('daily_engagement_schedule').insert(priorSchedule));
   if(createdPrompt)ok(await admin.from('daily_prompts').delete().eq('id',prompt.id).eq('created_by',seed.users.admin));
   ok(await admin.from('users').update(profile).eq('id',buyer));
 }
