@@ -80,3 +80,27 @@ test('prompt submission API checks the selected daily activity',()=>{
  assert.match(route,/selectedActivity\?\.activity_type !== 'prompt'/);
  assert.match(route,/Today’s question has expired/);
 });
+
+test('challenge submissions require the selected Challenge calendar slot at both API and database layers',()=>{
+ const postApi=fs.readFileSync('src/app/api/posts/route.ts','utf8');
+ const migration=fs.readFileSync('supabase/migrations/20261204100000_enforce_scheduled_challenge_day.sql','utf8');
+ assert.match(postApi,/selectedActivity\?\.activity_type !== 'challenge'/);
+ assert.match(postApi,/Today is not scheduled for this Daily Challenge/);
+ assert.match(migration,/s\.activity_type = 'challenge'/);
+ assert.match(migration,/s\.engagement_date = lagos_date/);
+ assert.match(migration,/This challenge is not the selected activity for today/);
+});
+
+test('daily prompt reminder candidates are empty unless Prompt is selected for the Lagos date',()=>{
+ const migration=fs.readFileSync('supabase/migrations/20261204110000_suppress_prompt_reminders_on_challenge_days.sql','utf8');
+ assert.match(migration,/JOIN public\.daily_engagement_schedule s/);
+ assert.match(migration,/s\.activity_type = 'prompt'/);
+ assert.match(migration,/s\.engagement_date = q\.prompt_date/);
+ assert.match(migration,/q\.prompt_date = \(now\(\) AT TIME ZONE 'Africa\/Lagos'\)::date/);
+});
+
+test('Lagos date and prompt opening boundary are fixed independently of server timezone',()=>{
+ const source=fs.readFileSync('src/lib/daily-prompts/daily-prompt-clock.ts','utf8');
+ assert.match(source,/timeZone:\s*'Africa\/Lagos'/);
+ assert.match(source,/hour\s*>=\s*7/);
+});
