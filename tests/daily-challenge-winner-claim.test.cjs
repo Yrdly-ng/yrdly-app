@@ -17,6 +17,10 @@ test('winner payout claim storage is private and encrypted', () => {
   assert.match(migration, /GRANT ALL ON public\.daily_challenge_reward_claims TO service_role/);
   assert.match(migration, /bank_payload_ciphertext text/);
   assert.match(migration, /bank_payload_erased_at timestamptz/);
+  assert.match(migration, /phone_fingerprint text/);
+  assert.match(encryption, /createHmac/);
+  assert.match(claimApi, /phone_fingerprint: fingerprintPhone/);
+  assert.match(adminApi, /claim\.phone_fingerprint !== fingerprintPhone/);
   assert.match(encryption, /aes-256-gcm/);
   assert.match(encryption, /DAILY_CHALLENGE_PAYOUT_ENCRYPTION_KEY/);
   assert.doesNotMatch(claimApi.slice(claimApi.indexOf('export async function GET'), claimApi.indexOf('export async function POST')), /bank_payload_ciphertext/);
