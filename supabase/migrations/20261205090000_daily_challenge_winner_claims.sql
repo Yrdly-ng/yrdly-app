@@ -20,16 +20,17 @@ CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_claims (
   reward_type text NOT NULL CHECK (reward_type IN ('airtime','data','cash')),
   network text CHECK (network IS NULL OR network IN ('MTN','Airtel','Glo','9mobile')),
   phone_confirmed_at timestamptz,
+  phone_fingerprint text,
   bank_payload_ciphertext text,
   account_last4 text CHECK (account_last4 IS NULL OR account_last4 ~ '^[0-9]{4}$'),
   bank_payload_erased_at timestamptz,
   claimed_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (
-    (reward_type IN ('airtime','data') AND network IS NOT NULL AND phone_confirmed_at IS NOT NULL
+    (reward_type IN ('airtime','data') AND network IS NOT NULL AND phone_confirmed_at IS NOT NULL AND phone_fingerprint IS NOT NULL
       AND bank_payload_ciphertext IS NULL AND account_last4 IS NULL AND bank_payload_erased_at IS NULL)
     OR
-    (reward_type = 'cash' AND network IS NULL AND phone_confirmed_at IS NULL
+    (reward_type = 'cash' AND network IS NULL AND phone_confirmed_at IS NULL AND phone_fingerprint IS NULL
       AND ((bank_payload_ciphertext IS NOT NULL AND account_last4 IS NOT NULL AND bank_payload_erased_at IS NULL)
         OR (bank_payload_ciphertext IS NULL AND account_last4 IS NULL AND bank_payload_erased_at IS NOT NULL)))
   )
@@ -78,6 +79,8 @@ GRANT ALL ON public.daily_challenge_reward_claim_access_logs TO service_role;
 
 COMMENT ON TABLE public.daily_challenge_reward_claims IS
   'Private winner payout claims. Bank beneficiary details are AES-256-GCM encrypted by the application; only masked account suffix is stored separately. Access is server-mediated and audited.';
+COMMENT ON COLUMN public.daily_challenge_reward_claims.phone_fingerprint IS
+  'Keyed HMAC fingerprint of the verified phone number the winner confirmed. Used to detect phone-number changes without storing a second plaintext copy.';
 COMMENT ON COLUMN public.daily_challenge_reward_claims.bank_payload_ciphertext IS
   'AES-256-GCM encrypted JSON containing bank name, beneficiary name and account number. Never expose via ordinary APIs.';
 COMMENT ON COLUMN public.daily_challenge_winners.recipient_confirmed_received_at IS
