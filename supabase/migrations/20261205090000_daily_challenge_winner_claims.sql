@@ -45,6 +45,9 @@ RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE
   claim_metadata jsonb;
 BEGIN
+  IF NEW.reward_type = 'cash' AND NEW.bank_payload_ciphertext IS NULL AND NEW.bank_payload_erased_at IS NOT NULL THEN
+    RETURN NEW;
+  END IF;
   IF NEW.reward_type = 'cash' THEN
     claim_metadata := jsonb_build_object('reward_type','cash','account_last4',NEW.account_last4);
   ELSE
