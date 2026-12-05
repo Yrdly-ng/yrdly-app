@@ -24,6 +24,7 @@ export default function DailyChallengeWinnerClaimPage() {
   const [accountName, setAccountName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [confirmAccuracy, setConfirmAccuracy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,6 +34,7 @@ export default function DailyChallengeWinnerClaimPage() {
     const result = await authenticatedFetch<ClaimData>('/api/daily-challenges/winner-claim?winnerId=' + encodeURIComponent(params.winnerId), null, 'GET');
     setData(result);
     if (result.claim.network) setNetwork(result.claim.network);
+    else if (result.reward.network && result.reward.network !== 'any') setNetwork(result.reward.network);
   }, [params.winnerId]);
 
   useEffect(() => {
@@ -51,13 +53,15 @@ export default function DailyChallengeWinnerClaimPage() {
         await authenticatedFetch('/api/daily-challenges/winner-claim', {
           action: 'submit_claim', winnerId: data.winner.id, bankName, accountName, accountNumber, confirmAccuracy,
         });
-        setMessage('Your bank details have been submitted securely. YRDLY will verify the beneficiary before making the transfer.');
+        setEditing(false);
+      setMessage('Your bank details have been submitted securely. YRDLY will verify the beneficiary before making the transfer.');
         setAccountNumber('');
       } else {
         await authenticatedFetch('/api/daily-challenges/winner-claim', {
           action: 'submit_claim', winnerId: data.winner.id, network, confirmPhone,
         });
-        setMessage('Your verified phone number and network have been confirmed. YRDLY can now prepare your reward.');
+        setEditing(false);
+      setMessage('Your verified phone number and network have been confirmed. YRDLY can now prepare your reward.');
       }
       await refresh();
     } catch (e) {
@@ -82,7 +86,7 @@ export default function DailyChallengeWinnerClaimPage() {
   if (!data) return null;
 
   const isCash = data.reward.reward_type === 'cash';
-  const needsClaim = !data.claim.submitted;
+  const needsClaim = !data.claim.submitted || editing;
   const canSubmit = ['pending', 'verified'].includes(data.winner.delivery_status);
   const delivered = data.winner.delivery_status === 'delivered';
 
@@ -130,6 +134,7 @@ export default function DailyChallengeWinnerClaimPage() {
       {data.claim.account_last4 && <p className="text-sm">Bank account ending in <strong>{data.claim.account_last4}</strong></p>}
       {data.claim.details_erased && <p className="text-sm text-muted-foreground">Your full bank details were erased after YRDLY confirmed the transfer.</p>}
       <p className="text-sm text-muted-foreground">{delivered ? 'Your reward is marked as sent. Confirm receipt above.' : 'YRDLY will verify your details and process the reward. You will receive an in-app update when its status changes.'}</p>
+      {canSubmit && !delivered && <button onClick={() => setEditing(true)} className="min-h-9 text-sm font-semibold text-primary">Update my details</button>}
     </section>}
 
     {!canSubmit && !delivered && <section className="rounded-2xl border p-4"><p className="font-semibold capitalize">Reward status: {data.winner.delivery_status.replaceAll('_',' ')}</p><p className="mt-1 text-sm text-muted-foreground">YRDLY is reviewing this reward. If you need help, contact support from the app.</p></section>}
