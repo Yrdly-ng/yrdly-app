@@ -67,7 +67,12 @@ export async function GET(request: NextRequest) {
       ? await supabaseAdmin.from('daily_challenge_participations').select('post_id,submitted_at')
           .eq('challenge_id',id).eq('user_id',viewer.id).maybeSingle()
       : { data: null, error: null };
-    if (participationError) return NextResponse.json({ error: 'Your challenge participation is unavailable' }, { status: 503 });
+    const { data: ownWinner, error: ownWinnerError } = viewer
+      ? await supabaseAdmin.from('daily_challenge_winners')
+          .select('id,approval_status,delivery_status,recipient_confirmed_received_at')
+          .eq('challenge_id',id).eq('user_id',viewer.id).maybeSingle()
+      : { data: null, error: null };
+    if (participationError || ownWinnerError) return NextResponse.json({ error: 'Your challenge participation is unavailable' }, { status: 503 });
     const { data: ownSubmission, error: ownSubmissionError } = participation?.post_id
       ? await supabaseAdmin.from('posts').select('id,title,text,image_url,image_urls,video_urls,created_at,moderation_status')
           .eq('id',participation.post_id).eq('user_id',viewer?.id).maybeSingle()
@@ -98,7 +103,7 @@ export async function GET(request: NextRequest) {
           delivery_status: winner.delivery_status === 'delivered' ? 'delivered' : winner.delivery_status === 'verified' ? 'verified' : 'processing',
         }))
       : [];
-    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], own_submission: participation ? (ownSubmission ?? { id: null, created_at: participation.submitted_at }) : null, submissions_page: submissionsPage, submissions_has_more: submissionsPage * 30 < (count ?? 0), leaderboard, winners },
+    return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], own_submission: participation ? (ownSubmission ?? { id: null, created_at: participation.submitted_at }) : null, own_winner: ownWinner ?? null, submissions_page: submissionsPage, submissions_has_more: submissionsPage * 30 < (count ?? 0), leaderboard, winners },
       { headers: { 'Cache-Control': 'no-store' } });
   }
   let visible = Array.isArray(data) ? data : data ? [data] : [];
