@@ -40,6 +40,28 @@ ALTER TABLE public.daily_challenge_reward_claims ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.daily_challenge_reward_claims FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.daily_challenge_reward_claims TO service_role;
 
+CREATE OR REPLACE FUNCTION public.audit_daily_challenge_reward_claim_submission()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  claim_metadata jsonb;
+BEGIN
+  IF NEW.reward_type = 'cash' THEN
+    claim_metadata := jsonb_build_object('reward_type','cash','account_last4',NEW.account_last4);
+  ELSE
+    claim_metadata := jsonb_build_object('reward_type',NEW.reward_type,'network',NEW.network,'phone_confirmed',true);
+  END IF;
+  INSERT INTO public.daily_challenge_reward_audit(challenge_id,winner_id,actor_id,action,metadata)
+  SELECT w.challenge_id,NEW.winner_id,NEW.user_id,'payout_claim_submitted',claim_metadata
+    FROM public.daily_challenge_winners w WHERE w.id=NEW.winner_id;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.audit_daily_challenge_reward_claim_submission() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS audit_daily_challenge_reward_claim_submission_trigger ON public.daily_challenge_reward_claims;
+CREATE TRIGGER audit_daily_challenge_reward_claim_submission_trigger
+  AFTER INSERT OR UPDATE ON public.daily_challenge_reward_claims
+  FOR EACH ROW EXECUTE FUNCTION public.audit_daily_challenge_reward_claim_submission();
+
 CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_claim_access_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   winner_id uuid NOT NULL REFERENCES public.daily_challenge_winners(id) ON DELETE CASCADE,
@@ -120,6 +142,9 @@ BEGIN
   IF OLD.recipient_confirmed_received_at IS DISTINCT FROM NEW.recipient_confirmed_received_at
      AND NEW.recipient_confirmed_received_at IS NOT NULL THEN
     BEGIN
+      INSERT INTO public.daily_challenge_reward_audit(challenge_id,winner_id,actor_id,action,metadata)
+      VALUES (NEW.challenge_id,NEW.id,NEW.user_id,'recipient_confirmed_received',
+        jsonb_build_object('source','winner_claim_page'));
       INSERT INTO public.notifications(user_id,type,title,message,related_id,related_type,data)
       VALUES (NEW.user_id,'daily_challenge_reward','Thanks for confirming your prize',
         'Your receipt confirmation has been recorded. Thank you for taking part in YRDLY Daily Challenges.',
