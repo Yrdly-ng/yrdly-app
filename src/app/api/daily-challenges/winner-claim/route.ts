@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
-import { encryptPayoutPayload } from '@/lib/daily-challenges/payout-encryption';
+import { encryptPayoutPayload, fingerprintPhone } from '@/lib/daily-challenges/payout-encryption';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,7 +20,7 @@ async function getWinnerForUser(winnerId: string, userId: string) {
     .select('name,phone,phone_verified,status,is_suspended,is_banned').eq('id', userId).maybeSingle();
   if (profileError || !profile) throw new Error('Could not verify your YRDLY account');
   const { data: claim, error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims')
-    .select('reward_type,network,phone_confirmed_at,account_last4,bank_payload_erased_at,claimed_at,updated_at')
+    .select('reward_type,network,phone_confirmed_at,phone_fingerprint,account_last4,bank_payload_erased_at,claimed_at,updated_at')
     .eq('winner_id', winnerId).maybeSingle();
   if (claimError) throw new Error('Could not load your reward claim');
   return { winner, reward, profile, claim };
@@ -54,7 +54,10 @@ export async function GET(request: NextRequest) {
         account_last4: record.claim.account_last4,
         details_erased: !!record.claim.bank_payload_erased_at,
         claimed_at: record.claim.claimed_at, updated_at: record.claim.updated_at,
-        submitted: true,
+        submitted: record.claim.reward_type === 'cash' || (
+          record.profile.phone_verified === true && !!record.profile.phone &&
+          record.claim.phone_fingerprint === fingerprintPhone(record.profile.phone)
+        ),
       } : { submitted: false },
     }, { headers: { 'Cache-Control': 'no-store, private' } });
   } catch (e) {
@@ -112,7 +115,7 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString();
     const { error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims').upsert({
       winner_id: winner.id, user_id: user.id, reward_type: reward.reward_type,
-      network: body.network, phone_confirmed_at: now, bank_payload_ciphertext: null,
+      network: body.network, phone_confirmed_at: now, phone_fingerprint: fingerprintPhone(profile.phone), bank_payload_ciphertext: null,
       account_last4: null, bank_payload_erased_at: null, updated_at: now,
     }, { onConflict: 'winner_id' });
     if (claimError) return NextResponse.json({ error: 'Could not save your reward details' }, { status: 503 });
@@ -134,7 +137,7 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString();
     const { error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims').upsert({
       winner_id: winner.id, user_id: user.id, reward_type: 'cash',
-      network: null, phone_confirmed_at: null, bank_payload_ciphertext: encrypted,
+      network: null, phone_confirmed_at: null, phone_fingerprint: null, bank_payload_ciphertext: encrypted,
       account_last4: accountNumber.slice(-4), bank_payload_erased_at: null, updated_at: now,
     }, { onConflict: 'winner_id' });
     if (claimError) return NextResponse.json({ error: 'Could not securely save your bank details' }, { status: 503 });
