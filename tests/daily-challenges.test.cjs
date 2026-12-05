@@ -89,9 +89,12 @@ test('winner approval and rejection validate winnerId without requiring a challe
  const winnerActions=adminApi.slice(adminApi.indexOf("if (body.action === 'approve_winner' || body.action === 'reject_winner')"));
  const challengeGuard=adminApi.indexOf('challengeIdActions.has(body.action)');
  const winnerHandler=adminApi.indexOf("if (body.action === 'approve_winner' || body.action === 'reject_winner')");
+ const challengeActions=adminApi.slice(adminApi.indexOf('const challengeIdActions'),adminApi.indexOf(';',adminApi.indexOf('const challengeIdActions')));
  assert.ok(challengeGuard > -1);
- assert.ok(winnerHandler > -1 && winnerHandler < challengeGuard);
+ assert.ok(winnerHandler > -1);
  assert.ok(adminApi.includes("const challengeIdActions = new Set(['publish','pause','close','reward','resume','archive','approve_reward','draw_winners'])"));
+ assert.ok(!challengeActions.includes("'approve_winner'"));
+ assert.ok(!challengeActions.includes("'reject_winner'"));
  assert.ok(winnerActions.includes("UUID.test(body.winnerId ?? '')"));
  assert.ok(winnerActions.includes("approval_status:'approved'"));
  assert.ok(winnerActions.includes("approval_status:'rejected'"));
