@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const migration = fs.readFileSync('supabase/migrations/20261205090000_daily_challenge_winner_claims.sql', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261205161800_daily_challenge_winner_claims.sql', 'utf8');
 const claimApi = fs.readFileSync('src/app/api/daily-challenges/winner-claim/route.ts', 'utf8');
 const adminApi = fs.readFileSync('src/app/api/daily-challenges/admin/route.ts', 'utf8');
 const encryption = fs.readFileSync('src/lib/daily-challenges/payout-encryption.ts', 'utf8');
