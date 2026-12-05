@@ -92,10 +92,6 @@ export async function POST(request: NextRequest) {
       .select('id,recipient_confirmed_received_at').maybeSingle();
     if (updateError) return NextResponse.json({ error: 'Could not record receipt confirmation' }, { status: 503 });
     if (!data) return NextResponse.json({ error: 'Receipt status changed. Refresh and try again.' }, { status: 409 });
-    await supabaseAdmin.from('daily_challenge_reward_audit').insert({
-      challenge_id: winner.challenge_id, winner_id: winner.id, actor_id: user.id,
-      action: 'recipient_confirmed_received', reason: null, metadata: { source: 'winner_claim_page' },
-    });
     return NextResponse.json({ winner: data });
   }
 
@@ -120,11 +116,6 @@ export async function POST(request: NextRequest) {
       account_last4: null, bank_payload_erased_at: null, updated_at: now,
     }, { onConflict: 'winner_id' });
     if (claimError) return NextResponse.json({ error: 'Could not save your reward details' }, { status: 503 });
-    await supabaseAdmin.from('daily_challenge_reward_audit').insert({
-      challenge_id: winner.challenge_id, winner_id: winner.id, actor_id: user.id,
-      action: 'payout_claim_submitted', reason: null,
-      metadata: { reward_type: reward.reward_type, network: body.network, phone_confirmed: true },
-    });
     return NextResponse.json({ claim: { submitted: true, reward_type: reward.reward_type, network: body.network, phone_masked: '••••••' + profile.phone.slice(-4) } });
   }
 
@@ -147,11 +138,6 @@ export async function POST(request: NextRequest) {
       account_last4: accountNumber.slice(-4), bank_payload_erased_at: null, updated_at: now,
     }, { onConflict: 'winner_id' });
     if (claimError) return NextResponse.json({ error: 'Could not securely save your bank details' }, { status: 503 });
-    await supabaseAdmin.from('daily_challenge_reward_audit').insert({
-      challenge_id: winner.challenge_id, winner_id: winner.id, actor_id: user.id,
-      action: 'payout_claim_submitted', reason: null,
-      metadata: { reward_type: 'cash', account_last4: accountNumber.slice(-4) },
-    });
     return NextResponse.json({ claim: { submitted: true, reward_type: 'cash', account_last4: accountNumber.slice(-4) } });
   }
   return NextResponse.json({ error: 'Unsupported reward type' }, { status: 409 });
