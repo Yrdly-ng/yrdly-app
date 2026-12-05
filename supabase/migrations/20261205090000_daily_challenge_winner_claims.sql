@@ -3,6 +3,17 @@
 ALTER TABLE public.daily_challenge_winners
   ADD COLUMN IF NOT EXISTS recipient_confirmed_received_at timestamptz;
 
+ALTER TABLE public.daily_challenge_reward_audit
+  DROP CONSTRAINT IF EXISTS daily_challenge_reward_audit_action_check;
+ALTER TABLE public.daily_challenge_reward_audit
+  ADD CONSTRAINT daily_challenge_reward_audit_action_check CHECK (action IN (
+    'challenge_reward_approved','winner_approved','winner_rejected','recipient_verified',
+    'cash_recipient_details_confirmed','airtime_data_fulfilled','cash_transfer_submitted',
+    'cash_transfer_confirmed','fulfilment_failed','fulfilment_cancelled',
+    'payout_claim_submitted','payout_details_accessed','payout_details_erased',
+    'recipient_confirmed_received'
+  ));
+
 CREATE TABLE IF NOT EXISTS public.daily_challenge_reward_claims (
   winner_id uuid PRIMARY KEY REFERENCES public.daily_challenge_winners(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
