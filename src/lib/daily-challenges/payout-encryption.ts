@@ -10,6 +10,7 @@ function getKey(): Buffer {
   return key;
 }
 
+// Keyed fingerprint binds a telecom reward to the exact verified number the winner confirmed.
 export function fingerprintPhone(phone: string): string {
   return createHmac('sha256', getKey()).update(phone.trim()).digest('hex');
 }
