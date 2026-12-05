@@ -85,6 +85,17 @@ test('giveaway draw uses secure randomness and verified phone accounts',()=>{
  assert.match(contactAccessMigration,/ENABLE ROW LEVEL SECURITY/);
  assert.match(contactAccessMigration,/REVOKE ALL ON public\.daily_challenge_reward_contact_access_logs/);
 });
+test('winner approval and rejection validate winnerId without requiring a challenge id',()=>{
+ const winnerActions=adminApi.slice(adminApi.indexOf("if (body.action === 'approve_winner' || body.action === 'reject_winner')"));
+ const challengeGuard=adminApi.indexOf('challengeIdActions.has(body.action)');
+ const winnerHandler=adminApi.indexOf("if (body.action === 'approve_winner' || body.action === 'reject_winner')");
+ assert.ok(challengeGuard > -1);
+ assert.ok(winnerHandler > -1 && winnerHandler < challengeGuard);
+ assert.ok(adminApi.includes("const challengeIdActions = new Set(['publish','pause','close','reward','resume','archive','approve_reward','draw_winners'])"));
+ assert.ok(winnerActions.includes("UUID.test(body.winnerId ?? '')"));
+ assert.ok(winnerActions.includes("approval_status:'approved'"));
+ assert.ok(winnerActions.includes("approval_status:'rejected'"));
+});
 test('public challenge API hides drafts and returns only approved entries',()=>{
  assert.match(publicApi,/\.in\('status'/);
  assert.match(publicApi,/moderation_status', 'approved'/);

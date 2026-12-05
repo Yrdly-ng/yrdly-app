@@ -7,6 +7,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const categories = new Set(['football','relationships','memes','campus','photography','neighbourhood','business','food','culture','general']);
 const formats = new Set(['discussion','photo','video','caption','story','competition']);
 const scopes = new Set(['national','state','lga','ward']);
+const challengeIdActions = new Set(['publish','pause','close','reward','resume','archive','approve_reward','draw_winners']);
 async function adminUser(request: Request) {
   const { data: { user }, error } = await getAuthenticatedUser(request);
   if (error || !user) return { user: null, status: 401 };
@@ -84,7 +85,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ monthlyBudget:budget });
   }
 
-  if (!UUID.test(body.id ?? '')) return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
+  if (challengeIdActions.has(body.action) && !UUID.test(body.id ?? ''))
+    return NextResponse.json({ error: 'Invalid challenge' }, { status: 400 });
   if (body.action === 'publish') {
     const { data, error } = await supabaseAdmin.rpc('publish_daily_challenge', {
       p_challenge_id: body.id,
