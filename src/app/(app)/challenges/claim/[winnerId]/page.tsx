@@ -87,7 +87,7 @@ export default function DailyChallengeWinnerClaimPage() {
 
   const isCash = data.reward.reward_type === 'cash';
   const needsClaim = !data.claim.submitted || editing;
-  const canSubmit = ['pending', 'verified'].includes(data.winner.delivery_status);
+  const canSubmit = data.winner.delivery_status === 'pending';
   const delivered = data.winner.delivery_status === 'delivered';
 
   return <main className="mx-auto max-w-xl p-4 sm:p-7 pb-28 space-y-5">
