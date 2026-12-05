@@ -96,11 +96,19 @@ export async function GET(request: NextRequest) {
     }
     const leaderboard = Array.from(leaderboardMap.values()).sort((a,b)=>b.points-a.points).slice(0,10).map((person,index)=>({rank:index+1,name:person.name,avatar:person.avatar,points:person.points,submissions:person.submissions,likes:person.likes,comments:person.comments}));
     const { data: winnerRows } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('selected_at,delivery_status,approval_status').eq('challenge_id',id).eq('approval_status','approved').order('selected_at',{ascending:true});
+      .select('selected_at,delivery_status,approval_status,submission_post_id,recipient_confirmed_received_at')
+      .eq('challenge_id',id).eq('approval_status','approved').order('selected_at',{ascending:true});
+    const winnerPostIds = [...new Set((winnerRows ?? []).map(winner => winner.submission_post_id).filter(Boolean))];
+    const { data: winnerPosts } = winnerPostIds.length
+      ? await supabaseAdmin.from('posts').select('id,author_name,author_image').in('id',winnerPostIds)
+      : { data: [] };
+    const winnerPostsById = new Map((winnerPosts ?? []).map(post => [post.id,post]));
     const winners = ['closed','archived'].includes(challenge.status)
       ? (winnerRows ?? []).map((winner,index)=>({
-          name: 'Winner '+(index+1), avatar: null, selected_at: winner.selected_at,
-          delivery_status: winner.delivery_status === 'delivered' ? 'delivered' : winner.delivery_status === 'verified' ? 'verified' : 'processing',
+          name: winnerPostsById.get(winner.submission_post_id)?.author_name || 'YRDLY member',
+          avatar: winnerPostsById.get(winner.submission_post_id)?.author_image || null,
+          selected_at: winner.selected_at,
+          delivery_status: winner.recipient_confirmed_received_at ? 'received' : winner.delivery_status === 'delivered' ? 'delivered' : winner.delivery_status === 'verified' ? 'verified' : 'processing',
         }))
       : [];
     return NextResponse.json({ challenge: { ...challenge, participant_count: count ?? 0, reward }, submissions: submissions ?? [], own_submission: participation ? (ownSubmission ?? { id: null, created_at: participation.submitted_at }) : null, own_winner: ownWinner ?? null, submissions_page: submissionsPage, submissions_has_more: submissionsPage * 30 < (count ?? 0), leaderboard, winners },
