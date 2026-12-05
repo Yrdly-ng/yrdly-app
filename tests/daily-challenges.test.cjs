@@ -91,10 +91,10 @@ test('winner approval and rejection validate winnerId without requiring a challe
  const winnerHandler=adminApi.indexOf("if (body.action === 'approve_winner' || body.action === 'reject_winner')");
  assert.ok(challengeGuard > -1);
  assert.ok(winnerHandler > -1 && winnerHandler < challengeGuard);
- assert.match(adminApi,/const challengeIdActions = new Set\\(\\['publish','pause','close','reward','resume','archive','approve_reward','draw_winners'\\]\\)/);
- assert.match(winnerActions,/UUID\\.test\\(body\\.winnerId \\?\\? ''\\)/);
- assert.match(winnerActions,/approval_status:'approved'/);
- assert.match(winnerActions,/approval_status:'rejected'/);
+ assert.ok(adminApi.includes("const challengeIdActions = new Set(['publish','pause','close','reward','resume','archive','approve_reward','draw_winners'])"));
+ assert.ok(winnerActions.includes("UUID.test(body.winnerId ?? '')"));
+ assert.ok(winnerActions.includes("approval_status:'approved'"));
+ assert.ok(winnerActions.includes("approval_status:'rejected'"));
 });
 test('public challenge API hides drafts and returns only approved entries',()=>{
  assert.match(publicApi,/\.in\('status'/);
