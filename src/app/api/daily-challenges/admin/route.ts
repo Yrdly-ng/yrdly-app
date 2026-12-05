@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
-import { decryptPayoutPayload } from '@/lib/daily-challenges/payout-encryption';
+import { decryptPayoutPayload, fingerprintPhone } from '@/lib/daily-challenges/payout-encryption';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -236,7 +236,7 @@ export async function POST(request: NextRequest) {
     const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('reward_type').eq('id',winner.reward_id).maybeSingle();
     const { data: claim, error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims')
-      .select('reward_type,network,phone_confirmed_at,bank_payload_ciphertext').eq('winner_id',winner.id).maybeSingle();
+      .select('reward_type,network,phone_confirmed_at,phone_fingerprint,bank_payload_ciphertext').eq('winner_id',winner.id).maybeSingle();
     if (claimError) return NextResponse.json({ error:'Could not verify winner claim' }, { status:503 });
     if (!claim || !reward || claim.reward_type !== reward.reward_type ||
         (reward.reward_type !== 'cash' && (!claim.network || !claim.phone_confirmed_at)) ||
@@ -248,6 +248,8 @@ export async function POST(request: NextRequest) {
     if (!recipient || recipient.phone_verified !== true || !recipient.phone ||
         recipient.status !== 'active' || recipient.is_suspended === true || recipient.is_banned === true)
       return NextResponse.json({ error:'Recipient no longer meets verified-account requirements' }, { status:409 });
+    if (reward.reward_type !== 'cash' && claim.phone_fingerprint !== fingerprintPhone(recipient.phone))
+      return NextResponse.json({ error:'The winner changed their verified phone number after submitting this claim. Ask them to reconfirm their number on the claim page.' }, { status:409 });
     const { error: auditError } = await supabaseAdmin.from('daily_challenge_reward_contact_access_logs').insert({
       winner_id:winner.id,admin_id:auth.user.id,purpose:'reward_fulfilment',
     });
