@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+import { decryptPayoutPayload } from '@/lib/daily-challenges/payout-encryption';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -24,10 +25,15 @@ export async function GET(request: NextRequest) {
   const ids = (data ?? []).map(item => item.id);
   const [{ data: rewards }, { data: winners }] = ids.length ? await Promise.all([
     supabaseAdmin.from('daily_challenge_rewards').select('id,challenge_id,reward_type,network,data_size_mb,value_kobo,winner_count,budget_kobo,budget_period,status,terms').in('challenge_id',ids),
-    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,reward_id,user_id,submission_post_id,selection_method,selected_at,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivery_channel,delivery_amount_kobo,cash_transfer_confirmed_by,cash_transfer_confirmed_at,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by,delivered_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
+    supabaseAdmin.from('daily_challenge_winners').select('id,challenge_id,reward_id,user_id,submission_post_id,selection_method,selected_at,approval_status,approved_by,approved_at,rejected_by,rejected_at,rejection_reason,delivery_status,delivery_reference,delivery_note,delivery_updated_by,delivery_updated_at,delivery_channel,delivery_amount_kobo,cash_transfer_confirmed_by,cash_transfer_confirmed_at,cash_recipient_details_confirmed_at,cash_recipient_details_confirmed_by,delivered_at,recipient_confirmed_received_at').in('challenge_id',ids).order('selected_at',{ascending:false}),
   ]) : [{data:[]},{data:[]}];
   const { data: monthlyBudgets, error: budgetError } = await supabaseAdmin.rpc('get_daily_challenge_monthly_reward_budgets');
   if (budgetError) return NextResponse.json({ error:'Could not load monthly reward budget commitments' }, { status:503 });
+  const winnerIds = [...new Set((winners ?? []).map(w => w.id))];
+  const { data: payoutClaims } = winnerIds.length
+    ? await supabaseAdmin.from('daily_challenge_reward_claims').select('winner_id,reward_type,network,account_last4,claimed_at,bank_payload_erased_at').in('winner_id',winnerIds)
+    : { data: [] };
+  const payoutClaimsByWinner = new Map((payoutClaims ?? []).map(claim => [claim.winner_id, claim]));
   const winnerPostIds = [...new Set((winners ?? []).map(w => w.submission_post_id).filter(Boolean))];
   const { data: winnerPosts } = winnerPostIds.length
     ? await supabaseAdmin.from('posts').select('id,author_name,author_image').in('id', winnerPostIds)
@@ -37,6 +43,13 @@ export async function GET(request: NextRequest) {
     ...winner,
     entry_author_name: winnerPostsById.get(winner.submission_post_id)?.author_name ?? 'YRDLY Member',
     entry_author_image: winnerPostsById.get(winner.submission_post_id)?.author_image ?? null,
+    payout_claim: payoutClaimsByWinner.get(winner.id) ? {
+      reward_type: payoutClaimsByWinner.get(winner.id)!.reward_type,
+      network: payoutClaimsByWinner.get(winner.id)!.network,
+      account_last4: payoutClaimsByWinner.get(winner.id)!.account_last4,
+      claimed_at: payoutClaimsByWinner.get(winner.id)!.claimed_at,
+      details_erased: !!payoutClaimsByWinner.get(winner.id)!.bank_payload_erased_at,
+    } : null,
   }));
   return NextResponse.json({ challenges: data ?? [], rewards: rewards ?? [], winners: enrichedWinners, monthlyBudgets });
 }
@@ -215,11 +228,20 @@ export async function POST(request: NextRequest) {
   if (body.action === 'get_recipient_contact') {
     if (!UUID.test(body.winnerId ?? '')) return NextResponse.json({ error:'Invalid winner' }, { status:400 });
     const { data: winner, error: winnerError } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('id,user_id,delivery_status,approval_status').eq('id',body.winnerId).maybeSingle();
+      .select('id,user_id,reward_id,delivery_status,approval_status').eq('id',body.winnerId).maybeSingle();
     if (winnerError) return NextResponse.json({ error:'Could not verify winner' }, { status:503 });
     if (!winner) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
     if (winner.approval_status !== 'approved' || !['pending','verified'].includes(winner.delivery_status))
       return NextResponse.json({ error:'Approve the winner before accessing recipient details' }, { status:409 });
+    const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('reward_type').eq('id',winner.reward_id).maybeSingle();
+    const { data: claim, error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims')
+      .select('reward_type,network,phone_confirmed_at,bank_payload_ciphertext').eq('winner_id',winner.id).maybeSingle();
+    if (claimError) return NextResponse.json({ error:'Could not verify winner claim' }, { status:503 });
+    if (!claim || !reward || claim.reward_type !== reward.reward_type ||
+        (reward.reward_type !== 'cash' && (!claim.network || !claim.phone_confirmed_at)) ||
+        (reward.reward_type === 'cash' && !claim.bank_payload_ciphertext))
+      return NextResponse.json({ error:'The winner has not submitted the required reward details yet' }, { status:409 });
     const { data: recipient, error: recipientError } = await supabaseAdmin.from('users')
       .select('id,name,phone,phone_verified,status,is_suspended,is_banned').eq('id',winner.user_id).maybeSingle();
     if (recipientError) return NextResponse.json({ error:'Could not verify recipient account' }, { status:503 });
@@ -230,8 +252,43 @@ export async function POST(request: NextRequest) {
       winner_id:winner.id,admin_id:auth.user.id,purpose:'reward_fulfilment',
     });
     if (auditError) return NextResponse.json({ error:'Recipient access could not be audited; details were not revealed' }, { status:503 });
-    return NextResponse.json({ recipient:{name:recipient.name,phone:recipient.phone,phone_verified:true} });
+    return NextResponse.json({ recipient:{name:recipient.name,phone:recipient.phone,phone_verified:true,network:claim.network,details_submitted:true} });
   }
+  if (body.action === 'get_payout_details') {
+    if (!UUID.test(body.winnerId ?? '')) return NextResponse.json({ error:'Invalid winner' }, { status:400 });
+    const { data: winner, error: winnerError } = await supabaseAdmin.from('daily_challenge_winners')
+      .select('id,user_id,challenge_id,reward_id,approval_status,delivery_status')
+      .eq('id',body.winnerId).maybeSingle();
+    if (winnerError) return NextResponse.json({ error:'Could not verify winner' }, { status:503 });
+    if (!winner) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
+    if (winner.approval_status !== 'approved' || !['pending','verified'].includes(winner.delivery_status))
+      return NextResponse.json({ error:'Only an approved, unpaid winner can have payout details accessed' }, { status:409 });
+    const { data: reward } = await supabaseAdmin.from('daily_challenge_rewards')
+      .select('reward_type').eq('id',winner.reward_id).maybeSingle();
+    if (reward?.reward_type !== 'cash') return NextResponse.json({ error:'Bank details are only available for cash rewards' }, { status:409 });
+    const { data: claim, error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims')
+      .select('bank_payload_ciphertext,account_last4,bank_payload_erased_at')
+      .eq('winner_id',winner.id).maybeSingle();
+    if (claimError) return NextResponse.json({ error:'Could not load secure payout claim' }, { status:503 });
+    if (!claim?.bank_payload_ciphertext || claim.bank_payload_erased_at)
+      return NextResponse.json({ error:'The winner has not submitted bank details or the details have already been erased after payout' }, { status:409 });
+    const { error: accessError } = await supabaseAdmin.from('daily_challenge_reward_claim_access_logs').insert({
+      winner_id:winner.id,admin_id:auth.user.id,purpose:'cash_payout_review',
+    });
+    if (accessError) return NextResponse.json({ error:'Payout-detail access could not be audited; details were not revealed' }, { status:503 });
+    const { error: auditError } = await supabaseAdmin.from('daily_challenge_reward_audit').insert({
+      challenge_id:winner.challenge_id,winner_id:winner.id,actor_id:auth.user.id,
+      action:'payout_details_accessed',reason:null,metadata:{purpose:'cash_payout_review'},
+    });
+    if (auditError) return NextResponse.json({ error:'Payout-detail access could not be audited; details were not revealed' }, { status:503 });
+    try {
+      const details = decryptPayoutPayload(claim.bank_payload_ciphertext);
+      return NextResponse.json({ payout:{bankName:details.bankName,accountName:details.accountName,accountNumber:details.accountNumber,accountLast4:claim.account_last4} }, { headers:{'Cache-Control':'no-store, private'} });
+    } catch {
+      return NextResponse.json({ error:'Could not decrypt payout details. Contact the system administrator; do not ask the winner to resubmit yet.' }, { status:503 });
+    }
+  }
+
   if (body.action === 'reconcile_reward') {
     if (!UUID.test(body.id ?? '')) return NextResponse.json({ error:'Invalid challenge' }, { status:400 });
     const { data, error } = await supabaseAdmin.rpc('reconcile_daily_challenge_reward_fulfilment', {
@@ -298,6 +355,10 @@ export async function POST(request: NextRequest) {
       .select('reward_type').eq('id',current.reward_id).maybeSingle();
     if (rewardError || reward?.reward_type !== 'cash')
       return NextResponse.json({ error:'Bank-detail verification is only for cash rewards' }, { status:409 });
+    const { data: payoutClaim, error: payoutClaimError } = await supabaseAdmin.from('daily_challenge_reward_claims')
+      .select('bank_payload_ciphertext,bank_payload_erased_at').eq('winner_id',current.id).maybeSingle();
+    if (payoutClaimError || !payoutClaim?.bank_payload_ciphertext || payoutClaim.bank_payload_erased_at)
+      return NextResponse.json({ error:'The winner must submit valid bank details before beneficiary verification' }, { status:409 });
     const now = new Date().toISOString();
     const { data: winner, error } = await supabaseAdmin.from('daily_challenge_winners').update({
       cash_recipient_details_confirmed_at:now,
