@@ -16,6 +16,8 @@ const contactAccessMigration=fs.readFileSync('supabase/migrations/20261202012927
 const rewardOperationsMigration=fs.readFileSync('supabase/migrations/20261202110000_daily_challenge_reward_approval_cash.sql','utf8');
 const referenceMigration=fs.readFileSync('supabase/migrations/20261202113000_daily_challenge_reward_reference_uniqueness.sql','utf8');
 const cashRecipientMigration=fs.readFileSync('supabase/migrations/20261202120000_daily_challenge_cash_recipient_confirmation.sql','utf8');
+const winnerClaimMigration=fs.readFileSync('supabase/migrations/20261205161800_daily_challenge_winner_claims.sql','utf8');
+const payoutEncryption=fs.readFileSync('src/lib/daily-challenges/payout-encryption.ts','utf8');
 const posts=fs.readFileSync('src/app/api/posts/route.ts','utf8');
 const publicApi=fs.readFileSync('src/app/api/daily-challenges/route.ts','utf8');
 const adminApi=fs.readFileSync('src/app/api/daily-challenges/admin/route.ts','utf8');
@@ -170,7 +172,15 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(cashRecipientMigration,/cash_recipient_details_confirmed/);
  assert.match(adminApi,/confirm_cash_recipient_details/);
  assert.match(admin,/Confirm beneficiary verified/);
- assert.match(admin,/No bank details will be stored/);
+ assert.match(admin,/encrypted bank claim in the restricted Winner payouts workspace/);
+ assert.match(admin,/Winner payouts/);
+ assert.match(adminApi,/get_payout_details/);
+ assert.match(winnerClaimMigration,/bank_payload_ciphertext text/);
+ assert.match(winnerClaimMigration,/phone_fingerprint text/);
+ assert.match(winnerClaimMigration,/ENABLE ROW LEVEL SECURITY/);
+ assert.match(winnerClaimMigration,/payout_details_erased/);
+ assert.match(payoutEncryption,/aes-256-gcm/);
+ assert.match(payoutEncryption,/createHmac/);
  assert.match(adminApi,/body\.confirmed !== true/);
  assert.doesNotMatch(cashRecipientMigration,/account_number|cash_recipient_bank_name|cash_recipient_account_last4/);
  assert.match(rewardOperationsMigration,/approve_daily_challenge_reward/);
