@@ -311,6 +311,12 @@ export async function POST(request: NextRequest) {
     const { data: reward, error: rewardError } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('reward_type,value_kobo').eq('id',current.reward_id).maybeSingle();
     if (rewardError || !reward) return NextResponse.json({ error:'Could not verify reward details' }, { status:503 });
+    if (body.deliveryStatus === 'verified' && ['airtime','data'].includes(reward.reward_type)) {
+      const { data: claim, error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims')
+        .select('network,phone_confirmed_at,reward_type').eq('winner_id',current.id).maybeSingle();
+      if (claimError || !claim || claim.reward_type !== reward.reward_type || !claim.network || !claim.phone_confirmed_at)
+        return NextResponse.json({ error:'The winner must confirm their verified phone number and network before fulfilment' }, { status:409 });
+    }
     if (body.deliveryStatus === 'delivered' && reward.reward_type === 'cash')
       return NextResponse.json({ error:'Cash transfers must be submitted for independent confirmation' }, { status:409 });
     if ((body.deliveryStatus==='verified' && current.delivery_status!=='pending') ||
