@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 
 const KEY_ENV = 'DAILY_CHALLENGE_PAYOUT_ENCRYPTION_KEY';
 
@@ -8,6 +8,10 @@ function getKey(): Buffer {
   const key = Buffer.from(encoded, 'base64');
   if (key.length !== 32) throw new Error('Daily Challenge payout encryption key must be 32 bytes');
   return key;
+}
+
+export function fingerprintPhone(phone: string): string {
+  return createHmac('sha256', getKey()).update(phone.trim()).digest('hex');
 }
 
 export function encryptPayoutPayload(value: Record<string, string>): string {
