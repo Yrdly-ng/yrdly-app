@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
       reward: record.reward,
       recipient: {
         name: record.profile.name,
+        phone: record.profile.phone_verified && record.profile.phone ? record.profile.phone : null,
         phone_masked: record.profile.phone_verified && record.profile.phone ? '••••••' + record.profile.phone.slice(-4) : null,
         phone_verified: record.profile.phone_verified === true,
         account_active: record.profile.status === 'active' && record.profile.is_suspended !== true && record.profile.is_banned !== true,
