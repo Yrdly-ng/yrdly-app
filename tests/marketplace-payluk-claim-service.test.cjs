@@ -113,3 +113,11 @@ test('missing Payluk reference is escalated for review instead of silently skipp
   assert.equal(result.outcome, 'review');
   assert.equal(f.calls.claim, 0);
 });
+
+test('provider claim already in dispute hold is checkpointed without another claim call', async () => {
+  const f = fixture({ status: 'CLAIMED', state: 'OPENED', updatedAt: '2026-12-10T00:00:00.000Z' });
+  const result = await f.service.requestMarketplacePaylukClaim(f.row, Date.parse('2026-12-10T00:00:00Z'));
+  assert.equal(result.outcome, 'pending');
+  assert.equal(f.calls.claim, 0);
+  assert.equal(f.row.payluk_claim_started_at, '2026-12-10T00:00:00.000Z');
+});
