@@ -214,8 +214,13 @@ export default function TransactionDetailsPage() {
     if (!tx || !user) return;
     try {
       setActionLoading(true);
-      await TransactionStatusService.completeTransaction(tx.id);
-      toast({ title: 'Success', description: 'Funds claimed successfully!' });
+      const result = await TransactionStatusService.claimFunds(tx.id);
+      toast({
+        title: result.pending ? 'Claim requested' : 'Success',
+        description: result.pending
+          ? result.message || 'Payluk is processing the claim. Funds will be marked released after the provider closes its 24-hour dispute window.'
+          : 'Funds have been released by the payment provider.',
+      });
       await fetchTx();
     } catch (err: any) {
       toast({ title: 'Error', description: err.message || 'Failed to claim funds.', variant: 'destructive' });
