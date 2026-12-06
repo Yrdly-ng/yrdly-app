@@ -9,7 +9,7 @@ import { ArrowLeft, ShieldCheck, Trophy } from 'lucide-react';
 type ClaimData = {
   winner: { id: string; approval_status: string; delivery_status: string; delivered_at: string | null; recipient_confirmed_received_at: string | null };
   reward: { reward_type: 'airtime' | 'data' | 'cash'; network: string | null; data_size_mb: number | null; value_kobo: number; terms: string };
-  recipient: { name: string; phone_masked: string | null; phone_verified: boolean; account_active: boolean };
+  recipient: { name: string; phone: string | null; phone_masked: string | null; phone_verified: boolean; account_active: boolean };
   claim: { submitted: boolean; reward_type?: string; network?: string | null; account_last4?: string | null; details_erased?: boolean };
 };
 
@@ -87,7 +87,7 @@ export default function DailyChallengeWinnerClaimPage() {
 
   const isCash = data.reward.reward_type === 'cash';
   const needsClaim = !data.claim.submitted || editing;
-  const canSubmit = ['pending', 'verified'].includes(data.winner.delivery_status);
+  const canSubmit = data.winner.delivery_status === 'pending';
   const delivered = data.winner.delivery_status === 'delivered';
 
   return <main className="mx-auto max-w-xl p-4 sm:p-7 pb-28 space-y-5">
@@ -113,7 +113,7 @@ export default function DailyChallengeWinnerClaimPage() {
     {needsClaim && canSubmit && <section className="rounded-2xl border bg-card p-4 sm:p-5 space-y-4">
       <div><h2 className="font-semibold">{isCash ? 'Bank account for payout' : 'Confirm your airtime/data details'}</h2><p className="mt-1 text-sm text-muted-foreground">{isCash ? 'Enter the account where YRDLY should send your cash prize. Your details are encrypted before being saved and only revealed to authorised administrators through an audited action.' : 'We use the phone number already verified on your YRDLY account. Confirm it and select the SIM network that receives the reward.'}</p></div>
       {!isCash ? <>
-        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Verified YRDLY phone number</p><p className="mt-1 font-mono font-semibold">{data.recipient.phone_masked || 'No verified phone number'}</p></div>
+        <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Verified YRDLY phone number</p><p className="mt-1 font-mono font-semibold">{data.recipient.phone || 'No verified phone number'}</p></div>
         {!data.recipient.phone_verified && <p className="text-sm text-red-500">Verify a phone number in your YRDLY account before claiming this reward.</p>}
         <label className="block space-y-1 text-sm">Mobile network<select value={network} onChange={e => setNetwork(e.target.value)} disabled={!!data.reward.network && data.reward.network !== 'any'} className="w-full rounded-xl border bg-background p-3">{networks.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmPhone} onChange={e => setConfirmPhone(e.target.checked)} className="mt-1"/>I confirm that the verified phone number shown above is the number I want YRDLY to credit.</label>

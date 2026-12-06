@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
       reward: record.reward,
       recipient: {
         name: record.profile.name,
+        phone: record.profile.phone_verified && record.profile.phone ? record.profile.phone : null,
         phone_masked: record.profile.phone_verified && record.profile.phone ? '••••••' + record.profile.phone.slice(-4) : null,
         phone_verified: record.profile.phone_verified === true,
         account_active: record.profile.status === 'active' && record.profile.is_suspended !== true && record.profile.is_banned !== true,
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
 
   if (body.action !== 'submit_claim')
     return NextResponse.json({ error: 'Unknown reward claim action' }, { status: 400 });
-  if (!['pending','verified'].includes(winner.delivery_status))
+  if (winner.delivery_status !== 'pending')
     return NextResponse.json({ error: 'Reward details can only be submitted before fulfilment is completed' }, { status: 409 });
   if (profile.status !== 'active' || profile.is_suspended === true || profile.is_banned === true)
     return NextResponse.json({ error: 'Your account must be active and in good standing to claim a reward' }, { status: 409 });

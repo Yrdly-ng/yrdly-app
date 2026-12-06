@@ -305,7 +305,7 @@ export async function POST(request: NextRequest) {
         (['failed','cancelled'].includes(body.deliveryStatus) && (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.length > 500)))
       return NextResponse.json({ error:'Invalid fulfilment update' }, { status:400 });
     const { data: current, error: currentError } = await supabaseAdmin.from('daily_challenge_winners')
-      .select('id,challenge_id,reward_id,approval_status,delivery_status,delivery_reference').eq('id',body.winnerId).maybeSingle();
+      .select('id,challenge_id,reward_id,user_id,approval_status,delivery_status,delivery_reference').eq('id',body.winnerId).maybeSingle();
     if (currentError) return NextResponse.json({ error:'Could not load winner' }, { status:503 });
     if (!current) return NextResponse.json({ error:'Winner record not found' }, { status:404 });
     if (current.approval_status !== 'approved')
@@ -313,11 +313,16 @@ export async function POST(request: NextRequest) {
     const { data: reward, error: rewardError } = await supabaseAdmin.from('daily_challenge_rewards')
       .select('reward_type,value_kobo').eq('id',current.reward_id).maybeSingle();
     if (rewardError || !reward) return NextResponse.json({ error:'Could not verify reward details' }, { status:503 });
-    if (body.deliveryStatus === 'verified' && ['airtime','data'].includes(reward.reward_type)) {
+    if (['verified','delivered'].includes(body.deliveryStatus) && ['airtime','data'].includes(reward.reward_type)) {
       const { data: claim, error: claimError } = await supabaseAdmin.from('daily_challenge_reward_claims')
-        .select('network,phone_confirmed_at,reward_type').eq('winner_id',current.id).maybeSingle();
-      if (claimError || !claim || claim.reward_type !== reward.reward_type || !claim.network || !claim.phone_confirmed_at)
-        return NextResponse.json({ error:'The winner must confirm their verified phone number and network before fulfilment' }, { status:409 });
+        .select('network,phone_confirmed_at,phone_fingerprint,reward_type').eq('winner_id',current.id).maybeSingle();
+      const { data: recipient, error: recipientError } = await supabaseAdmin.from('users')
+        .select('phone,phone_verified,status,is_suspended,is_banned').eq('id',current.user_id).maybeSingle();
+      if (claimError || recipientError || !claim || claim.reward_type !== reward.reward_type || !claim.network || !claim.phone_confirmed_at ||
+          !recipient || recipient.phone_verified !== true || !recipient.phone || recipient.status !== 'active' ||
+          recipient.is_suspended === true || recipient.is_banned === true ||
+          claim.phone_fingerprint !== fingerprintPhone(recipient.phone))
+        return NextResponse.json({ error:'The winner must confirm their current verified phone number and network before fulfilment. Ask them to update the claim if their phone number changed.' }, { status:409 });
     }
     if (body.deliveryStatus === 'delivered' && reward.reward_type === 'cash')
       return NextResponse.json({ error:'Cash transfers must be submitted for independent confirmation' }, { status:409 });
