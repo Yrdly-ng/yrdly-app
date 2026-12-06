@@ -26,10 +26,6 @@ export type MarketplacePaylukClaimResult =
   | { outcome: 'review' | 'blocked'; reason: string };
 
 const HOLD_MS = 24 * 60 * 60 * 1000;
-const iso = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
-  ? new Date(v).toISOString()
-  : null;
-
 async function checkpoint(id: string, startedAt: string) {
   const { data, error } = await supabaseAdmin.from('escrow_transactions')
     .update({ payluk_claim_started_at: startedAt, updated_at: new Date().toISOString() })
@@ -60,7 +56,7 @@ export async function requestMarketplacePaylukClaim(
   if (isPaylukEscrowReleased(escrow)) return { outcome: 'released' };
 
   if (isPaylukClaimPending(escrow)) {
-    const startedAt = tx.payluk_claim_started_at || iso(escrow.updatedAt) || new Date(now).toISOString();
+    const startedAt = tx.payluk_claim_started_at || new Date(now).toISOString();
     if (!tx.payluk_claim_started_at) await checkpoint(tx.id, startedAt);
     return now - Date.parse(startedAt) >= HOLD_MS
       ? { outcome: 'review', reason: 'Payluk claim remains open beyond its 24-hour dispute window.' }
@@ -114,7 +110,7 @@ export async function requestMarketplacePaylukClaim(
     if (!matches()) return { outcome: 'review', reason: 'Payluk escrow changed before claim.' };
     if (isPaylukEscrowReleased(escrow)) return { outcome: 'released' };
     if (isPaylukClaimPending(escrow)) {
-      const startedAt = iso(escrow.updatedAt) || new Date(now).toISOString();
+      const startedAt = new Date(now).toISOString();
       await checkpoint(tx.id, startedAt);
       return { outcome: 'pending', claimStartedAt: startedAt };
     }
