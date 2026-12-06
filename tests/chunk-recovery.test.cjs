@@ -8,9 +8,9 @@ const sourcePath = path.resolve('src/lib/telemetry/chunk-recovery.ts');
 const compiled = ts.transpileModule(readFileSync(sourcePath, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const module = { exports: {} };
-new Function('module', 'exports', compiled)(module, module.exports);
-const { installChunkLoadRecovery, isChunkLoadError } = module.exports;
+const compiledModule = { exports: {} };
+new Function('module', 'exports', compiled)(compiledModule, compiledModule.exports);
+const { installChunkLoadRecovery, isChunkLoadError } = compiledModule.exports;
 
 function fakeWindow({ online = true, withServiceWorker = true } = {}) {
   const listeners = new Map();
