@@ -61,9 +61,7 @@ async function handler(request: NextRequest) {
         if (tx.payment_provider === 'payluk') {
           const claim = await requestMarketplacePaylukClaim(tx);
           if (claim.outcome !== 'released') {
-            if (claim.outcome === 'review' || claim.outcome === 'blocked') {
-              errors.push(`${tx.id}: ${claim.reason}`);
-            }
+            if (claim.outcome === 'review') errors.push(`${tx.id}: ${claim.reason}`);
             continue;
           }
         }
