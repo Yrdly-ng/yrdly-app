@@ -26,7 +26,7 @@ test('Storage and Realtime client-facing tables are covered separately', () => {
   assert.match(migration, /storage\.objects/);
   assert.match(migration, /storage\.buckets/);
   assert.match(migration, /realtime\.messages/);
-  assert.equal((migration.match(/CREATE POLICY yrdly_global_app_access_gate/g) || []).length, 3);
+  assert.equal((migration.match(/CREATE POLICY yrdly_global_app_access_gate/g) || []).length, 4);
 });
 
 test('migration does not change the current maintenance flag or delete active sessions', () => {
