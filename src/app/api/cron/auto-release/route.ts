@@ -36,7 +36,7 @@ async function handler(request: NextRequest) {
     // ── Find SHIPPED transactions older than 48h ──────────
     const { data: staleTransactions, error: fetchError } = await supabaseAdmin
       .from('escrow_transactions')
-      .select('metadata, id, buyer_id, seller_id, item_id, amount, seller_amount, commission, shipped_at, payment_provider, payluk_tx_ref, payluk_escrow_id, payluk_claim_started_at, payluk_claim_available_at')
+      .select('metadata, id, buyer_id, seller_id, item_id, amount, seller_amount, commission, status, shipped_at, payment_provider, payluk_tx_ref, payluk_escrow_id, payluk_claim_started_at, payluk_claim_available_at')
       .or('item_type.is.null,item_type.neq.ticket')
     .eq('status', EscrowStatus.SHIPPED)
       .lt('shipped_at', cutoffDate.toISOString());
