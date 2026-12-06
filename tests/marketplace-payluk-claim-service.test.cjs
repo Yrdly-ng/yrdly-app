@@ -121,3 +121,16 @@ test('provider claim already in dispute hold is checkpointed without another cla
   assert.equal(f.calls.claim, 0);
   assert.equal(f.row.payluk_claim_started_at, '2026-12-10T00:00:00.000Z');
 });
+
+
+test('concurrent seller and cron claim attempts cannot call Payluk twice', async () => {
+  const f = fixture();
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  const results = await Promise.all([
+    f.service.requestMarketplacePaylukClaim(f.row, now),
+    f.service.requestMarketplacePaylukClaim(f.row, now),
+  ]);
+  assert.equal(results.filter(result => result.outcome === 'pending').length, 2);
+  assert.equal(f.calls.claim, 1);
+  assert.equal(f.row.payluk_claim_started_at, new Date(now).toISOString());
+});
