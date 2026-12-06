@@ -126,11 +126,18 @@ export class NotificationTriggers {
   }
 
   static async onGroupMessageSent(conversationId: string, messageId: string) {
-    try {
-      await NotificationService.createGroupMessageNotifications(conversationId, messageId);
-    } catch (error) {
-      console.error("Error creating group message notifications:", error);
+    // The endpoint is idempotent per persisted message; retry once for transient network/server failures.
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await NotificationService.createGroupMessageNotifications(conversationId, messageId);
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 350));
+      }
     }
+    throw lastError;
   }
 
   static async onGroupEvent(conversationId: string, action: string) {

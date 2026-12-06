@@ -105,6 +105,9 @@ test("group event notifications are authorized by the persisted audit record", (
 test("group message mentions notify only active, unmuted group members", () => {
   const route = read("src/app/api/notifications/group-message/route.ts");
   assert.ok(route.includes("matchAll(/(?:^|[^a-zA-Z0-9_.-])@"));
+  assert.match(route, /\.from\('public_profiles'\)/);
+  assert.match(route, /\.select\('id,username'\)/);
+  assert.doesNotMatch(route, /\.from\('users'\)\s*\.select\('id,username'\)/);
   assert.match(route, /\.eq\('status', 'active'\)/);
   assert.match(route, /muted_until/);
   assert.match(route, /type: 'group_mention'/);
@@ -180,4 +183,43 @@ test("group notification types resolve to authorized conversation targets", () =
   }
   assert.match(routing, /table: "conversations"/);
   assert.match(worker, /table: "conversations"/);
+});
+
+test("web group chat offers username autocomplete and sender identity", () => {
+  const chat = read("src/components/messages/ConversationScreen.tsx");
+  assert.match(chat, /mentionMatch = newMessage\\.match/);
+  assert.match(chat, /Mention a group member/);
+  assert.match(chat, /member\.username/);
+  assert.match(chat, /<AvatarImage src=\{sender\?\.avatar_url\}/);
+  assert.match(chat, /conversation\.type === "group" && !isOwn && sender\?\.name/);
+});
+
+test("web group settings expose hide and leave actions separately", () => {
+  const details = read("src/components/messages/GroupChatDetailsDialog.tsx");
+  assert.match(details, /hide_group_conversation/);
+  assert.match(details, /leave_group_conversation/);
+  assert.match(details, /Hide group chat/);
+  assert.match(details, /Leave group/);
+  assert.match(details, /Only hidden from your inbox/);
+});
+
+test("group mention notification failures are retried and surfaced to callers", () => {
+  const triggers = read("src/lib/notifications/notification-triggers.ts");
+  const chat = read("src/components/messages/ConversationScreen.tsx");
+  assert.match(triggers, /attempt < 2/);
+  assert.match(triggers, /throw lastError/);
+  assert.match(chat, /Group notification delivery failed/);
+});
+
+test("group push delivery honors the Messages notification preference", () => {
+  const worker = read("supabase/functions/process-push-notification-outbox/index.ts");
+  assert.match(worker, /group_message: "messages"/);
+  assert.match(worker, /group_mention: "messages"/);
+  assert.match(worker, /group_invite: "messages"/);
+  assert.match(worker, /group_update: "messages"/);
+});
+
+test("web clears group mention and message notifications when the chat opens", () => {
+  const chat = read("src/components/messages/ConversationScreen.tsx");
+  assert.match(chat, /\["group_message", "group_mention", "group_invite"\]/);
 });
