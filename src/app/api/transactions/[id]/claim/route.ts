@@ -31,7 +31,7 @@ export async function POST(
 
     const { data: transaction, error: fetchError } = await supabaseAdmin
       .from('escrow_transactions')
-      .select('metadata, item_type, status, seller_id, shipped_at, payment_provider, payluk_tx_ref, payluk_escrow_id, amount, commission, payluk_claim_started_at, payluk_claim_available_at')
+      .select('id, metadata, item_type, status, seller_id, shipped_at, payment_provider, payluk_tx_ref, payluk_escrow_id, amount, commission, payluk_claim_started_at, payluk_claim_available_at')
       .eq('id', transactionId)
       .single();
 
