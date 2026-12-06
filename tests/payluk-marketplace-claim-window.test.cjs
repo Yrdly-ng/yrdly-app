@@ -4,12 +4,12 @@ const fs = require('node:fs');
 const ts = require('typescript');
 
 const source = fs.readFileSync('src/lib/payments/payluk-claim-window.ts', 'utf8');
-const module = { exports: {} };
+const loadedModule = { exports: {} };
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-new Function('require', 'module', 'exports', compiled)(require, module, module.exports);
-const { paylukClaimAvailableAt, isPaylukEscrowReleased, isPaylukClaimPending } = module.exports;
+new Function('require', 'module', 'exports', compiled)(require, loadedModule, loadedModule.exports);
+const { paylukClaimAvailableAt, isPaylukEscrowReleased, isPaylukClaimPending } = loadedModule.exports;
 
 test('Payluk claim waits for funded delivery days plus the 24-hour dispute grace', () => {
   const availableAt = paylukClaimAvailableAt({
