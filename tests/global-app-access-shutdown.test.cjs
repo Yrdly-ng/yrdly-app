@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const migrations = path.join(__dirname, '..', 'supabase', 'migrations');
 const shutdown = fs.readFileSync(path.join(migrations, '20261205180625_temporary_global_app_access_shutdown.sql'), 'utf8');
-const reopen = fs.readFileSync(path.join(migrations, '20261206183149_reenable_global_app_access_after_maintenance.sql'), 'utf8');
+const reopen = fs.readFileSync(path.join(migrations, '20261206190517_reenable_global_app_access_after_maintenance.sql'), 'utf8');
 
 test('maintenance migration installs a private, default-open global access switch', () => {
   assert.match(shutdown, /CREATE TABLE IF NOT EXISTS private\.app_access_control/i);
