@@ -7,6 +7,9 @@ DECLARE
   new_event_id UUID;
   default_price NUMERIC;
 BEGIN
+  -- Clean installs may not contain the legacy posts table. In that case there
+  -- are no legacy events to migrate, so safely skip this compatibility step.
+  IF to_regclass('public.posts') IS NOT NULL THEN
   FOR post_record IN 
     SELECT * FROM public.posts 
     WHERE category = 'Event' AND event_link IS NULL
@@ -83,4 +86,5 @@ BEGIN
     WHERE id = post_record.id;
 
   END LOOP;
+  END IF;
 END $$;
