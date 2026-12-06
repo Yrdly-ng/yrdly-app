@@ -21,7 +21,7 @@ test('group_message is already allowed and retries are deduplicated per recipien
       );
     `);
     await db.exec(fs.readFileSync(
-      'supabase/migrations/20261206214000_fix_group_message_notification_type.sql',
+      'supabase/migrations/20261206210315_fix_group_message_notification_type.sql',
       'utf8',
     ));
 
