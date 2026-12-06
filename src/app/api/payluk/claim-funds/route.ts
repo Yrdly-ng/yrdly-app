@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
-import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
-import { PaylukService } from '@/lib/payments/payluk-service';
+import { MARKETPLACE_CONSTANTS } from '@/lib/shared/constants';
+import { requestMarketplacePaylukClaim } from '@/lib/payments/marketplace-payluk-claim';
 import { EscrowStatus } from '@/types/escrow';
 
 /**
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
   // 1. Load the transaction — payluk_tx_ref is the paymentToken (PY_...) claimFunds requires.
   const { data: tx, error: fetchError } = await supabaseAdmin
     .from('escrow_transactions')
-    .select('metadata, item_type, id, buyer_id, seller_id, status, payluk_tx_ref, payment_provider')
+    .select('metadata, item_type, id, buyer_id, seller_id, status, shipped_at, payluk_tx_ref, payluk_escrow_id, payment_provider, amount, commission, payluk_claim_started_at, payluk_claim_available_at')
     .eq('id', transactionId)
     .maybeSingle();
 
@@ -69,52 +69,36 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, alreadyCompleted: true });
   }
 
-  // 5. Must be in PAID state for the claim to be meaningful.
-  //    Payluk will reject with 400 if the delivery window hasn't elapsed yet —
-  //    we surface that message directly to the caller.
-  if (tx.status !== EscrowStatus.PAID) {
-    return NextResponse.json(
-      { error: `Transaction cannot be claimed in state: ${tx.status}` },
-      { status: 400 }
-    );
+  // 5. Seller claims are only available after shipment and the local 48-hour window.
+  if (tx.status !== EscrowStatus.SHIPPED && tx.status !== EscrowStatus.DELIVERED) {
+    return NextResponse.json({ error: 'Transaction must be shipped before claiming.' }, { status: 409 });
+  }
+  const shippedAt = tx.shipped_at ? Date.parse(tx.shipped_at) : Number.NaN;
+  if (!Number.isFinite(shippedAt) || Date.now() - shippedAt < MARKETPLACE_CONSTANTS.AUTO_RELEASE_HOURS * 60 * 60 * 1000) {
+    return NextResponse.json({ error: 'The local delivery window has not elapsed yet.' }, { status: 409 });
   }
 
-  // 6. Resolve the seller's Payluk customer ID.
-  let sellerPaylukId: string;
-  try {
-    sellerPaylukId = await getPaylukCustomerId(user.id);
-  } catch (e: any) {
-    const msg: string = e?.message ?? '';
-    if (msg === 'PHONE_VERIFICATION_REQUIRED') {
-      return NextResponse.json({ error: 'PHONE_VERIFICATION_REQUIRED' }, { status: 409 });
-    }
-    return NextResponse.json({ error: 'Failed to resolve Payluk customer' }, { status: 500 });
+  // 6. Ask the shared state machine to checkpoint the one-time claim and verify
+  // Payluk's provider delivery window. CLAIMED + OPENED remains pending.
+  const claim = await requestMarketplacePaylukClaim(tx);
+  if (claim.outcome === 'not_ready') {
+    return NextResponse.json({ error: 'Payluk delivery window has not elapsed yet.', claimAvailableAt: claim.claimAvailableAt }, { status: 409 });
+  }
+  if (claim.outcome === 'pending') {
+    return NextResponse.json({
+      success: true,
+      pending: true,
+      message: 'Payluk has started the seller claim process. Funds will be marked released after the provider closes its 24-hour dispute window.',
+      claimStartedAt: claim.claimStartedAt,
+      claimAvailableAt: claim.claimAvailableAt,
+    }, { status: 202 });
+  }
+  if (claim.outcome === 'review' || claim.outcome === 'blocked') {
+    return NextResponse.json({ error: claim.reason }, { status: 409 });
   }
 
-  // 7. Call Payluk — payluk_tx_ref is the paymentToken that claimFunds expects.
-  try {
-    await PaylukService.claimFunds(sellerPaylukId, tx.payluk_tx_ref);
-  } catch (e: any) {
-    const msg: string = e?.message ?? '';
-    console.error('[claim-funds] PaylukService.claimFunds failed:', msg);
-
-    const escrow = await PaylukService.verifyEscrow(tx.payluk_tx_ref).catch(() => null);
-    const providerStatuses = [escrow?.status, escrow?.state].map(value => String(value || '').toLowerCase());
-    if (providerStatuses.some(value => ['completed', 'claimed'].includes(value))) {
-      const { error: syncError } = await supabaseAdmin.from('escrow_transactions')
-        .update({ status: EscrowStatus.COMPLETED, completed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-        .eq('id', transactionId).eq('status', EscrowStatus.PAID);
-      if (syncError) return NextResponse.json({ error: 'CLAIM_RECORDED_FAILED' }, { status: 500 });
-      return NextResponse.json({ success: true, alreadyCompleted: true });
-    }
-
-    // Payluk returns 400 with "Escrow cannot be claimed yet" if window hasn't elapsed.
-    // Surface the Payluk message directly so mobile can display it.
-    return NextResponse.json({ error: msg || 'Failed to claim funds from Payluk' }, { status: 502 });
-  }
-
-  // 8. Update local DB.
-  const { error: updateError } = await supabaseAdmin
+  // 7. Only provider-confirmed CLOSED settlement can complete the local ledger.
+  const { data: updated, error: updateError } = await supabaseAdmin
     .from('escrow_transactions')
     .update({
       status: EscrowStatus.COMPLETED,
@@ -122,15 +106,19 @@ export async function POST(request: NextRequest) {
       updated_at: new Date().toISOString(),
     })
     .eq('id', transactionId)
-    .eq('status', EscrowStatus.PAID);
+    .in('status', [EscrowStatus.SHIPPED, EscrowStatus.DELIVERED])
+    .select('id')
+    .maybeSingle();
 
   if (updateError) {
-    console.error(
-      `[claim-funds] CRITICAL: Payluk claim succeeded but DB update failed. ` +
-      `transactionId=${transactionId} error=${updateError.message}`
-    );
+    console.error('[claim-funds] Provider released funds but local completion failed:', updateError.message);
     return NextResponse.json({ error: 'CLAIM_RECORDED_FAILED' }, { status: 500 });
   }
+  if (!updated?.id) {
+    const { data: current } = await supabaseAdmin.from('escrow_transactions').select('status').eq('id', transactionId).maybeSingle();
+    if (current?.status === EscrowStatus.COMPLETED) return NextResponse.json({ success: true, alreadyCompleted: true });
+    return NextResponse.json({ error: 'Transaction state changed; refresh and try again.' }, { status: 409 });
+  }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, withdrawalRequired: true });
 }

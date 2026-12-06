@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { PaylukService } from '@/lib/payments/payluk-service';
 import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
 import { paylukAmountsMatch } from '@/lib/payments/payment-state';
+import { paylukClaimAvailableAt } from '@/lib/payments/payluk-claim-window';
 import { EventFinanceError } from './event-finance-error';
 import { paylukEventEnvironment, paylukEventFinanceEnabled, paylukEventWithdrawalsEnabled } from './payluk-event-finance-config';
 
@@ -13,18 +14,8 @@ function check(error: { message: string } | null) {
 const kobo = (value: unknown) => Math.round(Number(value) * 100);
 class WithdrawalReviewRequired extends Error {}
 
-/** Payluk's seller claim opens one day after its funded delivery window. */
-export function paylukEventClaimAvailableAt(escrow: { paidAt: unknown; maxDelivery: unknown; deliveryTimeline: unknown }): number | null {
-  const raw = escrow.paidAt;
-  const numeric = typeof raw === 'number' || (typeof raw === 'string' && /^\d+(\.\d+)?$/.test(raw)) ? Number(raw) : null;
-  const paidAt = numeric === null ? (typeof raw === 'string' ? Date.parse(raw) : NaN) : numeric < 1e12 ? numeric * 1000 : numeric;
-  const units: Record<string, number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
-  const unit = typeof escrow.deliveryTimeline === 'string' ? units[escrow.deliveryTimeline] : undefined;
-  const count = Number(escrow.maxDelivery);
-  if (!Number.isFinite(paidAt) || paidAt <= 0 || !unit || !Number.isInteger(count) || count < 1 || count > 365) return null;
-  const availableAt = paidAt + count * unit + 86_400_000;
-  return Number.isFinite(new Date(availableAt).getTime()) ? availableAt : null;
-}
+/** Backward-compatible event alias for the shared Payluk claim window. */
+export const paylukEventClaimAvailableAt = paylukClaimAvailableAt;
 
 async function payoutAccount(owner: string) {
   const result = await supabaseAdmin.from('seller_accounts').select('account_details,updated_at').eq('user_id', owner)
