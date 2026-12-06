@@ -223,3 +223,14 @@ test("web clears group mention and message notifications when the chat opens", (
   const chat = read("src/components/messages/ConversationScreen.tsx");
   assert.match(chat, /\["group_message", "group_mention", "group_invite"\]/);
 });
+
+
+test('group chat RLS policies cache auth.uid() through scalar subqueries', () => {
+  const migration = readFileSync(
+    path.resolve('supabase/migrations/20261206211623_optimize_group_chat_rls_auth_uid.sql'),
+    'utf8',
+  );
+  assert.match(migration, /created_by = \(SELECT auth\.uid\(\)\)/);
+  assert.match(migration, /sender_id = \(SELECT auth\.uid\(\)\)/);
+  assert.match(migration, /cm\.user_id = \(SELECT auth\.uid\(\)\)/);
+});
