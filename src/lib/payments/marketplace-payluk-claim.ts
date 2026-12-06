@@ -88,7 +88,15 @@ export async function requestMarketplacePaylukClaim(
       : { outcome: 'pending', claimStartedAt: tx.payluk_claim_started_at, claimAvailableAt: availableAtIso };
   }
 
-  const customerId = await getPaylukCustomerId(tx.seller_id);
+  let customerId: string;
+  try {
+    customerId = await getPaylukCustomerId(tx.seller_id);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'PHONE_VERIFICATION_REQUIRED') {
+      return { outcome: 'blocked', reason: 'PHONE_VERIFICATION_REQUIRED' };
+    }
+    throw error;
+  }
   const lockToken = randomUUID();
   let acquired = false;
   for (let attempt = 0; attempt < 20; attempt++) {
