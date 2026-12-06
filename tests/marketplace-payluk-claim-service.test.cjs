@@ -105,3 +105,11 @@ test('provider amount or escrow identity mismatch requires review', async () => 
   assert.equal(result.outcome, 'review');
   assert.equal(f.calls.claim, 0);
 });
+
+test('missing Payluk reference is escalated for review instead of silently skipped', async () => {
+  const f = fixture();
+  f.row.payluk_tx_ref = null;
+  const result = await f.service.requestMarketplacePaylukClaim(f.row, Date.parse('2026-12-10T00:00:00Z'));
+  assert.equal(result.outcome, 'review');
+  assert.equal(f.calls.claim, 0);
+});
