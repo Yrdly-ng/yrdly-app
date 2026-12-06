@@ -10,6 +10,22 @@ export class TransactionStatusService {
     await operation;
   }
 
+  static async claimFunds(transactionId: string): Promise<{ pending: boolean; message?: string; claimAvailableAt?: string }> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error('Not authenticated');
+    const response = await fetch(`/api/transactions/${transactionId}/claim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(result?.error || 'Could not request escrow release.');
+    return {
+      pending: result?.pending === true,
+      message: result?.message,
+      claimAvailableAt: result?.claimAvailableAt,
+    };
+  }
+
   private static async transition(transactionId: string, action: 'shipped' | 'delivered'): Promise<void> {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('Not authenticated');
