@@ -9,7 +9,7 @@ const migration = readFileSync(
 );
 
 test('legacy event migration safely skips clean installs without public.posts', () => {
-  assert.match(migration, /IF\\s+to_regclass\\('public\\.posts'\\)\\s+IS NOT NULL\\s+THEN/i);
-  assert.match(migration, /IF\\s+to_regclass\\('public\\.posts'\\)[\\s\\S]*?SELECT\\s+\\*\\s+FROM\\s+public\\.posts/i);
-  assert.match(migration, /END LOOP;\\s+END IF;\\s+END\\s+\\$\\$;/i);
+  assert.match(migration, /IF\s+to_regclass\('public\.posts'\)\s+IS NOT NULL\s+THEN/i);
+  assert.match(migration, /IF\s+to_regclass\('public\.posts'\)[\s\S]*?SELECT\s+\*\s+FROM\s+public\.posts/i);
+  assert.match(migration, /END LOOP;\s+END IF;\s+END\s+\$\$;/i);
 });
