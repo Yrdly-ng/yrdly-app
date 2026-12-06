@@ -3,8 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { EscrowStatus } from '@/types/escrow';
 import { MARKETPLACE_CONSTANTS } from '@/lib/shared/constants';
-import { PaylukService } from '@/lib/payments/payluk-service';
-import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
+import { requestMarketplacePaylukClaim } from '@/lib/payments/marketplace-payluk-claim';
 
 export async function POST(
   request: Request,
@@ -32,7 +31,7 @@ export async function POST(
 
     const { data: transaction, error: fetchError } = await supabaseAdmin
       .from('escrow_transactions')
-      .select('metadata, item_type, status, seller_id, shipped_at, payment_provider, payluk_tx_ref')
+      .select('metadata, item_type, status, seller_id, shipped_at, payment_provider, payluk_tx_ref, payluk_escrow_id, amount, commission, payluk_claim_started_at, payluk_claim_available_at')
       .eq('id', transactionId)
       .single();
 
@@ -64,17 +63,24 @@ export async function POST(
     }
 
     if (transaction.payment_provider === 'payluk') {
-      if (!transaction.payluk_tx_ref) return NextResponse.json({ error: 'Payluk payment token missing' }, { status: 409 });
-      try {
-        const sellerPaylukId = await getPaylukCustomerId(user.id);
-        await PaylukService.claimFunds(sellerPaylukId, transaction.payluk_tx_ref);
-      } catch (claimError) {
-        const escrow = await PaylukService.verifyEscrow(transaction.payluk_tx_ref).catch(() => null);
-        const providerStatuses = [escrow?.status, escrow?.state].map(value => String(value || '').toLowerCase());
-        if (!providerStatuses.some(value => ['completed', 'claimed'].includes(value))) {
-          console.error('Payluk claim failed:', claimError);
-          return NextResponse.json({ error: 'Payluk escrow could not be released yet' }, { status: 502 });
-        }
+      const claim = await requestMarketplacePaylukClaim(transaction);
+      if (claim.outcome === 'not_ready') {
+        return NextResponse.json({
+          error: 'Payluk delivery window has not elapsed yet.',
+          claimAvailableAt: claim.claimAvailableAt,
+        }, { status: 409 });
+      }
+      if (claim.outcome === 'pending') {
+        return NextResponse.json({
+          success: true,
+          pending: true,
+          message: 'Payluk has started the seller claim process. Funds will be marked released after the provider closes its 24-hour dispute window.',
+          claimStartedAt: claim.claimStartedAt,
+          claimAvailableAt: claim.claimAvailableAt,
+        }, { status: 202 });
+      }
+      if (claim.outcome === 'review' || claim.outcome === 'blocked') {
+        return NextResponse.json({ error: claim.reason }, { status: 409 });
       }
     }
 
