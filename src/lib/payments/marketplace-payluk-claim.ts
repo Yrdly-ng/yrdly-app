@@ -123,16 +123,24 @@ export async function requestMarketplacePaylukClaim(
 
     const startedAt = new Date(now).toISOString();
     if (!await checkpoint(tx.id, startedAt)) return { outcome: 'pending', claimStartedAt: startedAt };
+    let claimRequestError: unknown = null;
     try {
       await PaylukService.claimFunds(customerId, tx.payluk_tx_ref);
     } catch (error) {
+      claimRequestError = error;
       console.warn('[marketplace-payluk-claim] Claim response needs reconciliation:', error instanceof Error ? error.message : 'provider error');
     }
 
     escrow = await PaylukService.verifyEscrow(tx.payluk_tx_ref);
     if (!matches()) return { outcome: 'review', reason: 'Payluk claim response does not match the order.' };
     if (isPaylukEscrowReleased(escrow)) return { outcome: 'released' };
-    return { outcome: 'pending', claimStartedAt: startedAt, reason: 'Payluk is processing the claim/dispute window.' };
+    if (isPaylukClaimPending(escrow)) {
+      return { outcome: 'pending', claimStartedAt: startedAt, reason: 'Payluk is processing the claim/dispute window.' };
+    }
+    if (claimRequestError) {
+      return { outcome: 'review', reason: 'Payluk rejected the claim and the provider still shows the escrow open. Manual reconciliation is required.' };
+    }
+    return { outcome: 'pending', claimStartedAt: startedAt, reason: 'Payluk accepted the claim request; waiting for provider status confirmation.' };
   } finally {
     const { error } = await supabaseAdmin.rpc('release_payluk_customer_operation_lock', {
       p_customer_id: customerId, p_lock_token: lockToken,
