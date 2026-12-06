@@ -134,3 +134,18 @@ test('concurrent seller and cron claim attempts cannot call Payluk twice', async
   assert.equal(f.calls.claim, 1);
   assert.equal(f.row.payluk_claim_started_at, new Date(now).toISOString());
 });
+
+
+test('an unresolved Payluk dispute beyond 24 hours is escalated without repeating the claim', async () => {
+  const startedAt = '2026-12-10T00:00:00.000Z';
+  const f = fixture(
+    { status: 'CLAIMED', state: 'OPENED' },
+    { payluk_claim_started_at: startedAt },
+  );
+  const result = await f.service.requestMarketplacePaylukClaim(
+    f.row,
+    Date.parse('2026-12-11T00:00:01.000Z'),
+  );
+  assert.equal(result.outcome, 'review');
+  assert.equal(f.calls.claim, 0);
+});
