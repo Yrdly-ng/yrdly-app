@@ -149,3 +149,19 @@ test('an unresolved Payluk dispute beyond 24 hours is escalated without repeatin
   assert.equal(result.outcome, 'review');
   assert.equal(f.calls.claim, 0);
 });
+
+
+test('provider claim rejection with escrow still open is escalated for review', async () => {
+  const f = fixture();
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  f.provider.claimFunds = async () => {
+    f.calls.claim++;
+    throw new Error('Escrow cannot be claimed yet');
+  };
+  const result = await f.service.requestMarketplacePaylukClaim(f.row, now);
+  assert.equal(result.outcome, 'review');
+  assert.match(result.reason, /rejected the claim/i);
+  assert.equal(f.calls.claim, 1);
+  assert.equal(f.row.payluk_claim_started_at, new Date(now).toISOString());
+  assert.equal(f.calls.release, 1);
+});
