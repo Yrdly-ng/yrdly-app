@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 const migration = readFileSync(
-  path.resolve('supabase/migrations/20261206201000_harden_global_maintenance_pre_request.sql'),
+  path.resolve('supabase/migrations/20261206195822_harden_global_maintenance_pre_request.sql'),
   'utf8',
 );
 
