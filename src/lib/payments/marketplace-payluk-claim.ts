@@ -51,7 +51,7 @@ export async function requestMarketplacePaylukClaim(
     return { outcome: 'blocked', reason: 'Transaction must be shipped before claiming.' };
   }
   if (!tx.payluk_tx_ref || !tx.payluk_escrow_id) {
-    return { outcome: 'blocked', reason: 'Payluk escrow reference is missing.' };
+    return { outcome: 'review', reason: 'Payluk escrow reference is missing.' };
   }
 
   let escrow = await PaylukService.verifyEscrow(tx.payluk_tx_ref);
