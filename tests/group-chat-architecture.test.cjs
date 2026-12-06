@@ -226,7 +226,7 @@ test("web clears group mention and message notifications when the chat opens", (
 
 
 test('group chat RLS policies cache auth.uid() through scalar subqueries', () => {
-  const migration = readFileSync(
+  const migration = fs.readFileSync(
     path.resolve('supabase/migrations/20261206211623_optimize_group_chat_rls_auth_uid.sql'),
     'utf8',
   );
