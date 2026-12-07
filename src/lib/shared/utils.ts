@@ -38,9 +38,13 @@ export function timeAgo(date: Date | undefined | null): string {
 
 export const formatPrice = (price?: number) => {
     if (price === undefined || price === null) return "Free";
+    // Whole naira amounts read as "₦45,000", not "₦45,000.00".
+    const whole = Number.isInteger(Number(price));
     return new Intl.NumberFormat('en-NG', {
         style: 'currency',
         currency: 'NGN',
+        minimumFractionDigits: whole ? 0 : 2,
+        maximumFractionDigits: 2,
     }).format(price);
 };
 

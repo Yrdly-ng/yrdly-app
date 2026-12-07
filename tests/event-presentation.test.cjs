@@ -74,7 +74,7 @@ test("event dates have useful valid labels and omit invalid dates", () => {
   assert.equal(labels.day, "24");
   assert.equal(labels.month, "OCT");
   assert.match(labels.full, /24 Oct/);
-  assert.match(labels.time, /^\d{2}:\d{2}$/);
+  assert.match(labels.time, /^\d{1,2}:\d{2}\s?(am|pm)$/i); // 12-hour, as everywhere else
 });
 
 test("weekend means Saturday and Sunday, including Sunday of the current weekend", () => {

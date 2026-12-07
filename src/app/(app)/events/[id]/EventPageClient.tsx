@@ -49,6 +49,7 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("en-NG", {
     hour: "numeric",
     minute: "2-digit",
+    hour12: true,
   });
 }
 function formatPrice(naira: number) {

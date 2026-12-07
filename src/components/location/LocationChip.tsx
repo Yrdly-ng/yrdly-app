@@ -70,15 +70,10 @@ export function LocationChip() {
     return (
       <button
         onClick={() => router.push("/onboarding/profile")}
-        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.6875rem] font-semibold transition-all active:scale-95 text-primary"
-        style={{
-          background: "rgba(56,142,60,0.15)",
-          border: `0.5px solid ${GREEN}`,
-          fontFamily: FONT,
-        }}
+        className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--surface-container)] px-3 text-sm font-semibold text-foreground transition-all active:scale-95"
       >
-        <MapPin className="w-3.5 h-3.5" />
-        Set Location
+        <MapPin className="h-4 w-4 text-[var(--yrdly-action)]" />
+        Set your area
       </button>
     );
   }
