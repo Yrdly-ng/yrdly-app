@@ -8,6 +8,9 @@ const authFixMigration = fs.readFileSync('supabase/migrations/20261207193512_fix
 const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
 const legacyRequestMigration = fs.readFileSync('supabase/migrations/20261207194043_suspend_on_account_deletion_request.sql', 'utf8');
 const profileCleanupMigration = fs.readFileSync('supabase/migrations/20261207195000_clear_deleted_profile_preferences.sql', 'utf8');
+const rewardClaimMigration = fs.readFileSync('supabase/migrations/20261207201000_allow_reward_claim_pii_erasure.sql', 'utf8');
+const escrowPreviewMigration = fs.readFileSync('supabase/migrations/20260724120000_add_item_type_to_escrow.sql', 'utf8');
+const legacyPreviewBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
@@ -73,6 +76,11 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /status: "blocked"/);
   assert.match(handler, /status: "failed"/);
   assert.doesNotMatch(handler, /auth\.admin\.deleteUser/);
+  assert.doesNotMatch(handler, /catalog-items/);
+  assert.doesNotMatch(handler, /pending community ownership transfer/);
+  assert.match(handler, /quote_messages/);
+  assert.match(handler, /daily_challenge_reward_audit/);
+  assert.match(handler, /upcomingEvents/);
 });
 
 test('user request and admin completion use the protected Edge Function', () => {
@@ -112,4 +120,18 @@ test('final erasure clears remaining public reputation and notification preferen
   assert.match(profileCleanupMigration, /verified_seller = false, rating = 0, review_count = 0/i);
   assert.match(profileCleanupMigration, /email_reminders_enabled = false, digest_reminder_sent_at = null/i);
   assert.match(profileCleanupMigration, /profile_completed = false, onboarding_completed_at = null, tour_completed = false/i);
+});
+
+test('reward claims allow personal delivery credentials to be erased after fulfilment', () => {
+  assert.match(rewardClaimMigration, /DROP CONSTRAINT IF EXISTS daily_challenge_reward_claims_check/i);
+  assert.match(rewardClaimMigration, /bank_payload_erased_at IS NOT NULL/i);
+  assert.match(rewardClaimMigration, /phone_fingerprint IS NULL/i);
+});
+
+test('clean preview migrations restore escrow and legacy security tables before policies alter them', () => {
+  assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.escrow_transactions'));
+  assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.catalog_items'));
+  for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
+    assert.ok(legacyPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
+  }
 });
