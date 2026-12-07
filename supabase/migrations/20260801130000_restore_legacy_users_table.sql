@@ -44,7 +44,6 @@ CREATE TABLE IF NOT EXISTS public.users (
   rating numeric DEFAULT 0,
   verified_seller boolean DEFAULT false,
   phone text,
-  push_token text,
   phone_verified boolean NOT NULL DEFAULT false,
   phone_verified_at timestamptz,
   delete_requested_at timestamptz,
@@ -64,6 +63,5 @@ CREATE TABLE IF NOT EXISTS public.users (
   suspended_at timestamptz,
   nearby_enabled boolean NOT NULL DEFAULT false,
   payluk_customer_id text,
-  push_token text,
   account_erased_at timestamptz
 );
