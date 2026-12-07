@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface DeletionRequest {
@@ -28,6 +28,7 @@ export default function AdminDeletionRequestsPage() {
   const { toast } = useToast();
   const [requests, setRequests] = useState<DeletionRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
     if (!user) return;
@@ -51,6 +52,34 @@ export default function AdminDeletionRequestsPage() {
       setLoading(false);
     }
   }, [user, toast]);
+
+  const handleCompleteDeletion = async (request: DeletionRequest) => {
+    const confirmed = window.confirm(
+      `Permanently erase the personal profile and user-owned uploads for ${request.name || 'this user'}? Financial, escrow, dispute, ticketing and moderation records may be retained. This action cannot be undone.`
+    );
+    if (!confirmed) return;
+    setProcessingId(request.id);
+    try {
+      const { data, error } = await supabase.functions.invoke('process-account-deletion', {
+        body: { userId: request.id },
+      });
+      if (error) throw error;
+      if (!data?.completed) throw new Error(data?.error || 'The erasure operation did not confirm completion.');
+      toast({
+        title: 'Account erased',
+        description: `Profile erased and ${data.storage_objects_deleted ?? 0} owned uploads removed. Required financial and audit records were retained.`,
+      });
+      await fetchRequests();
+    } catch (error: any) {
+      toast({
+        title: 'Account erasure failed',
+        description: error?.message || 'The request remains pending. Resolve the issue and retry.',
+        variant: 'destructive',
+      });
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   useEffect(() => {
     void fetchRequests();
@@ -130,6 +159,10 @@ export default function AdminDeletionRequestsPage() {
                         <a href={`tel:${req.phone}`}><Phone className="h-4 w-4 mr-1.5" />Call</a>
                       </Button>
                     )}
+                    <Button variant="destructive" size="sm" disabled={processingId !== null} onClick={() => void handleCompleteDeletion(req)}>
+                      {processingId === req.id ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1.5" />}
+                      {processingId === req.id ? 'Erasing…' : 'Erase account'}
+                    </Button>
                   </div>
                 </div>
               ))}
