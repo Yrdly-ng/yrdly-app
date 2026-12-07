@@ -6,6 +6,7 @@ const auditMigration = fs.readFileSync('supabase/migrations/20261207191958_accou
 const erasureMigration = fs.readFileSync('supabase/migrations/20261207192835_account_erasure_tombstone_v2.sql', 'utf8');
 const backfillMigration = fs.readFileSync('supabase/migrations/20261207192127_backfill_account_deletion_requests.sql', 'utf8');
 const escrowBootstrap = fs.readFileSync('supabase/migrations/20260724120000_add_item_type_to_escrow.sql', 'utf8');
+const legacyBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
 const adminPage = fs.readFileSync('src/app/(app)/admin/requests/page.tsx', 'utf8');
@@ -90,4 +91,10 @@ test('fresh preview databases receive the escrow base schema before additive esc
   assert.match(escrowBootstrap, /CREATE TYPE public\.escrow_status AS ENUM/);
   assert.match(escrowBootstrap, /CREATE TYPE public\.payment_method AS ENUM/);
   assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\.catalog_items/);
+});
+
+test('clean preview branches restore legacy tables before their RLS migrations', () => {
+  for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
+    assert.match(legacyBaseline, new RegExp('CREATE TABLE IF NOT EXISTS public\\\\.' + table));
+  }
 });
