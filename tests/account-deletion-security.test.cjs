@@ -76,6 +76,11 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /status: "blocked"/);
   assert.match(handler, /status: "failed"/);
   assert.doesNotMatch(handler, /auth\.admin\.deleteUser/);
+  assert.doesNotMatch(handler, /catalog-items/);
+  assert.doesNotMatch(handler, /pending community ownership transfer/);
+  assert.match(handler, /quote_messages/);
+  assert.match(handler, /daily_challenge_reward_audit/);
+  assert.match(handler, /upcomingEvents/);
 });
 
 test('user request and admin completion use the protected Edge Function', () => {
@@ -124,8 +129,8 @@ test('reward claims allow personal delivery credentials to be erased after fulfi
 });
 
 test('clean preview migrations restore escrow and legacy security tables before policies alter them', () => {
-  assert.match(escrowPreviewMigration, /CREATE TABLE IF NOT EXISTS public\\.escrow_transactions/i);
-  assert.match(escrowPreviewMigration, /CREATE TABLE IF NOT EXISTS public\\.catalog_items/i);
+  assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.escrow_transactions'));
+  assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.catalog_items'));
   for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
     assert.ok(legacyPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
   }
