@@ -71,3 +71,13 @@ CREATE TABLE IF NOT EXISTS public.comments (
   like_count integer DEFAULT 0,
   moderation_hidden boolean NOT NULL DEFAULT false
 );
+
+-- Legacy post-comment reactions were present in production but absent from the
+-- checked-in migration history. Restore the composite-key table before later
+-- engagement-guard migrations attach their triggers.
+CREATE TABLE IF NOT EXISTS public.comment_likes (
+  comment_id uuid NOT NULL REFERENCES public.comments(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  created_at timestamptz DEFAULT now(),
+  PRIMARY KEY (comment_id, user_id)
+);
