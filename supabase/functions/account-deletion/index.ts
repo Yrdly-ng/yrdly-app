@@ -30,9 +30,7 @@ async function hasRows(admin: any, table: string, build: (query: any) => any) {
 }
 
 async function removeOwnedStorage(admin: any, userId: string) {
-  const { data, error } = await admin.schema("storage").from("objects")
-    .select("bucket_id,name")
-    .or("owner.eq." + userId + ",owner_id.eq." + userId);
+  const { data, error } = await admin.rpc("account_deletion_storage_objects", { p_user_id: userId });
   failIf(error, "Could not enumerate account-owned storage objects");
 
   const grouped = new Map<string, string[]>();
