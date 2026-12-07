@@ -26,7 +26,7 @@ ALTER TABLE public.community_invites DROP CONSTRAINT IF EXISTS community_invites
 ALTER TABLE public.community_invites ADD CONSTRAINT community_invites_status_check CHECK(status IN ('pending','accepted','declined','revoked','expired'));
 ALTER TABLE public.community_invites ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT now()+interval '7 days';
 
-CREATE TABLE public.community_ownership_transfers(
+CREATE TABLE IF NOT EXISTS public.community_ownership_transfers(
   community_id uuid PRIMARY KEY REFERENCES public.communities(id) ON DELETE CASCADE,
   offered_by uuid NOT NULL REFERENCES public.users(id),
   recipient_id uuid NOT NULL REFERENCES public.users(id),
@@ -35,6 +35,7 @@ CREATE TABLE public.community_ownership_transfers(
 ALTER TABLE public.community_ownership_transfers ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.community_ownership_transfers FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.community_ownership_transfers TO authenticated;
+DROP POLICY IF EXISTS ownership_visible ON public.community_ownership_transfers;
 CREATE POLICY ownership_visible ON public.community_ownership_transfers FOR SELECT TO authenticated
   USING(public.is_current_session_active() AND (offered_by=auth.uid() OR recipient_id=auth.uid()));
 
@@ -74,7 +75,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT coalesce(private.community_role(p_community_id,p_user_id) IN ('staff','owner','admin','moderator'),false);
 $$;
 
-CREATE TABLE public.community_content_reviews(
+CREATE TABLE IF NOT EXISTS public.community_content_reviews(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), community_id uuid NOT NULL REFERENCES public.communities(id) ON DELETE CASCADE,
   kind text NOT NULL CHECK(kind IN ('post','comment')), target_id uuid NOT NULL, author_id uuid NOT NULL REFERENCES public.users(id),
   content text NOT NULL, image_urls text[] NOT NULL DEFAULT '{}', video_urls text[] NOT NULL DEFAULT '{}',
@@ -82,14 +83,15 @@ CREATE TABLE public.community_content_reviews(
   is_revision boolean NOT NULL DEFAULT false, status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','superseded')),
   reason text, created_at timestamptz NOT NULL DEFAULT now(), reviewed_at timestamptz, reviewed_by uuid
 );
-CREATE INDEX community_reviews_pending ON public.community_content_reviews(community_id,created_at) WHERE status='pending';
+CREATE INDEX IF NOT EXISTS community_reviews_pending ON public.community_content_reviews(community_id,created_at) WHERE status='pending';
 ALTER TABLE public.community_content_reviews ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.community_content_reviews FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.community_content_reviews TO authenticated;
+DROP POLICY IF EXISTS reviews_visible ON public.community_content_reviews;
 CREATE POLICY reviews_visible ON public.community_content_reviews FOR SELECT TO authenticated USING(
   public.is_current_session_active() AND (author_id=auth.uid() OR public.is_community_mod_or_admin(community_id,auth.uid())));
 
-CREATE TABLE public.community_reports(
+CREATE TABLE IF NOT EXISTS public.community_reports(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), community_id uuid NOT NULL REFERENCES public.communities(id) ON DELETE CASCADE,
   reporter_id uuid NOT NULL REFERENCES public.users(id), target_id uuid NOT NULL, kind text NOT NULL CHECK(kind IN ('post','comment')),
   reason text NOT NULL,status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','resolved')),created_at timestamptz NOT NULL DEFAULT now(),
@@ -98,16 +100,17 @@ CREATE TABLE public.community_reports(
 ALTER TABLE public.community_reports ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.community_reports FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public.community_reports TO authenticated;
+DROP POLICY IF EXISTS reports_visible ON public.community_reports;
 CREATE POLICY reports_visible ON public.community_reports FOR SELECT TO authenticated USING(
   public.is_current_session_active() AND (reporter_id=auth.uid() OR public.is_community_mod_or_admin(community_id,auth.uid())));
 
-CREATE TABLE public.community_jobs(
+CREATE TABLE IF NOT EXISTS public.community_jobs(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),community_id uuid NOT NULL REFERENCES public.communities(id) ON DELETE CASCADE,
   kind text NOT NULL CHECK(kind IN ('moderation','notification')),payload jsonb NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','processing','done','failed')),attempt_count int NOT NULL DEFAULT 0,
   next_attempt_at timestamptz NOT NULL DEFAULT now(),claimed_at timestamptz,last_error text,created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX community_jobs_due ON public.community_jobs(next_attempt_at) WHERE status IN ('queued','processing');
+CREATE INDEX IF NOT EXISTS community_jobs_due ON public.community_jobs(next_attempt_at) WHERE status IN ('queued','processing');
 ALTER TABLE public.community_jobs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.community_jobs FROM PUBLIC,anon,authenticated;
 GRANT ALL ON public.community_jobs,public.community_content_reviews,public.community_reports,public.community_ownership_transfers TO service_role;
@@ -168,7 +171,7 @@ BEGIN
  END IF;
 END; $$;
 REVOKE ALL ON FUNCTION private.resolve_community_content(uuid,text,text) FROM PUBLIC,anon,authenticated;
-CREATE FUNCTION public.community_review_content(p_review_id uuid,p_decision text,p_reason text DEFAULT NULL) RETURNS void
+CREATE OR REPLACE FUNCTION public.community_review_content(p_review_id uuid,p_decision text,p_reason text DEFAULT NULL) RETURNS void
 LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT private.resolve_community_content(p_review_id,p_decision,p_reason) $$;
 REVOKE ALL ON FUNCTION public.community_review_content(uuid,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.community_review_content(uuid,text,text),private.resolve_community_content(uuid,text,text) TO service_role;
@@ -483,7 +486,9 @@ GRANT EXECUTE ON FUNCTION private.community_can_read_media(text) TO authenticate
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 VALUES('community-media','community-media',false,41943040,ARRAY['image/jpeg','image/png','image/webp','image/gif','image/avif','video/mp4','video/quicktime','video/webm'])
 ON CONFLICT(id) DO UPDATE SET public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+DROP POLICY IF EXISTS community_media_read ON storage.objects;
 CREATE POLICY community_media_read ON storage.objects FOR SELECT TO authenticated USING(bucket_id='community-media' AND private.community_can_read_media(name));
+DROP POLICY IF EXISTS community_media_upload ON storage.objects;
 CREATE POLICY community_media_upload ON storage.objects FOR INSERT TO authenticated WITH CHECK(
  bucket_id='community-media' AND public.is_current_session_active() AND split_part(name,'/',2)=auth.uid()::text
  AND EXISTS(SELECT 1 FROM public.community_memberships m WHERE m.community_id::text=split_part(name,'/',1) AND m.user_id=auth.uid() AND m.status='active')
@@ -507,7 +512,7 @@ CREATE POLICY comm_comments_select ON public.community_comments FOR SELECT TO au
    AND EXISTS(SELECT 1 FROM public.community_posts WHERE id=community_comments.post_id AND community_id=community_comments.community_id)
    AND (moderation_status='approved' OR author_id=auth.uid() OR public.is_community_mod_or_admin(community_id,auth.uid())))));
 
-CREATE FUNCTION private.community_invite_candidates(cid uuid,q text) RETURNS TABLE(id uuid,name text,avatar_url text,phone_verified boolean)
+CREATE OR REPLACE FUNCTION private.community_invite_candidates(cid uuid,q text) RETURNS TABLE(id uuid,name text,avatar_url text,phone_verified boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF NOT public.is_community_mod_or_admin(cid,auth.uid()) THEN RAISE EXCEPTION 'Not authorized'; END IF;
@@ -518,12 +523,12 @@ BEGIN
  AND NOT EXISTS(SELECT 1 FROM public.community_memberships WHERE community_id=cid AND user_id=u.id AND status IN ('active','banned'))
  AND u.name ILIKE '%'||left(coalesce(q,''),60)||'%' ORDER BY u.name LIMIT 50;
 END; $$;
-CREATE FUNCTION public.community_invite_candidates(p_community_id uuid,p_query text DEFAULT '') RETURNS TABLE(id uuid,name text,avatar_url text,phone_verified boolean)
+CREATE OR REPLACE FUNCTION public.community_invite_candidates(p_community_id uuid,p_query text DEFAULT '') RETURNS TABLE(id uuid,name text,avatar_url text,phone_verified boolean)
 LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM private.community_invite_candidates(p_community_id,p_query) $$;
 REVOKE ALL ON FUNCTION private.community_invite_candidates(uuid,text),public.community_invite_candidates(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION private.community_invite_candidates(uuid,text),public.community_invite_candidates(uuid,text) TO authenticated;
 
-CREATE FUNCTION public.claim_community_jobs(p_limit int DEFAULT 20) RETURNS SETOF public.community_jobs
+CREATE OR REPLACE FUNCTION public.claim_community_jobs(p_limit int DEFAULT 20) RETURNS SETOF public.community_jobs
 LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
  WITH due AS(SELECT id FROM public.community_jobs WHERE (status='queued' OR (status='processing' AND claimed_at<now()-interval '5 minutes'))
    AND attempt_count<3 AND next_attempt_at<=now() ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT least(greatest(p_limit,1),50))
@@ -575,7 +580,7 @@ DO $schedule$ BEGIN
 END $schedule$;
 -- Older installed clients still use table writes. Route membership writes
 -- through the same commands; privileged internal writes bypass this adapter.
-CREATE FUNCTION private.community_legacy_membership() RETURNS trigger
+CREATE OR REPLACE FUNCTION private.community_legacy_membership() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 BEGIN
  IF current_user<>'authenticated' THEN
@@ -604,11 +609,12 @@ BEGIN
  END IF;
  RETURN NULL;
 END; $$;
+DROP TRIGGER IF EXISTS community_legacy_membership ON public.community_memberships;
 CREATE TRIGGER community_legacy_membership BEFORE INSERT OR UPDATE OR DELETE ON public.community_memberships
  FOR EACH ROW EXECUTE FUNCTION private.community_legacy_membership();
 GRANT INSERT,UPDATE,DELETE ON public.community_memberships TO authenticated;
 
-CREATE FUNCTION private.community_legacy_request() RETURNS trigger
+CREATE OR REPLACE FUNCTION private.community_legacy_request() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 BEGIN
  IF current_user<>'authenticated' THEN RETURN NEW; END IF;
@@ -621,13 +627,14 @@ BEGIN
  END IF;
  RETURN NULL;
 END; $$;
+DROP TRIGGER IF EXISTS community_legacy_request ON public.community_join_requests;
 CREATE TRIGGER community_legacy_request BEFORE INSERT OR UPDATE ON public.community_join_requests
  FOR EACH ROW EXECUTE FUNCTION private.community_legacy_request();
 GRANT INSERT,UPDATE ON public.community_join_requests TO authenticated;
 
 -- Content INSERT returns a real row for older .select().single() callers.
 -- It always enters trusted moderation; clients cannot publish it themselves.
-CREATE FUNCTION private.community_legacy_content() RETURNS trigger
+CREATE OR REPLACE FUNCTION private.community_legacy_content() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE cid uuid; author uuid; is_post boolean:=TG_TABLE_NAME='community_posts'; images text[]:='{}'; videos text[]:='{}';
 BEGIN
@@ -663,13 +670,15 @@ BEGIN
  NEW.moderation_status:='pending'; NEW.mentioned_user_ids:='{}'; NEW.created_at:=now();
  RETURN NEW;
 END; $$;
+DROP TRIGGER IF EXISTS a_community_legacy_post ON public.community_posts;
 CREATE TRIGGER a_community_legacy_post BEFORE INSERT OR UPDATE OR DELETE ON public.community_posts
  FOR EACH ROW EXECUTE FUNCTION private.community_legacy_content();
+DROP TRIGGER IF EXISTS a_community_legacy_comment ON public.community_comments;
 CREATE TRIGGER a_community_legacy_comment BEFORE INSERT OR UPDATE OR DELETE ON public.community_comments
  FOR EACH ROW EXECUTE FUNCTION private.community_legacy_content();
 GRANT INSERT,UPDATE,DELETE ON public.community_posts,public.community_comments TO authenticated;
 
-CREATE FUNCTION private.community_queue_inserted_content() RETURNS trigger
+CREATE OR REPLACE FUNCTION private.community_queue_inserted_content() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE rid uuid; is_post boolean:=TG_TABLE_NAME='community_posts';
 BEGIN
@@ -682,7 +691,9 @@ BEGIN
  RETURN NULL;
 END; $$;
 REVOKE ALL ON FUNCTION private.community_queue_inserted_content() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS community_queue_inserted_post ON public.community_posts;
 CREATE TRIGGER community_queue_inserted_post AFTER INSERT ON public.community_posts FOR EACH ROW WHEN (CURRENT_USER='authenticated') EXECUTE FUNCTION private.community_queue_inserted_content();
+DROP TRIGGER IF EXISTS community_queue_inserted_comment ON public.community_comments;
 CREATE TRIGGER community_queue_inserted_comment AFTER INSERT ON public.community_comments FOR EACH ROW WHEN (CURRENT_USER='authenticated') EXECUTE FUNCTION private.community_queue_inserted_content();
 
 
