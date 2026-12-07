@@ -53,6 +53,7 @@ async function ensureUser(client, role, email, password, onAuthUser) {
     const { data, error } = await client.auth.admin.updateUserById(existing.id, {
       password,
       email_confirm: true,
+      ban_duration: 'none',
       user_metadata: { ...existing.user_metadata, qa_prefix: QA_PREFIX, qa_role: role.key, name: `${QA_PREFIX} ${role.label}` },
     });
     if (error) throw new Error(`Update ${role.key}: ${error.message}`);
