@@ -300,6 +300,48 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
   }).eq("created_by", id);
   failIf(blogError, "Could not anonymise authored editorial metadata");
 
+  const deletedEmail = "deleted+" + id + "@deleted.yrdly.invalid";
+  const { error: sentEmailDeliveryError } = await admin.from("event_cancellation_deliveries").update({
+    attendee_name: "Deleted User",
+    email: deletedEmail,
+    recipient_key: deletedEmail,
+    last_error: null,
+    lease_token: null,
+    locked_until: null,
+    notification_id: null,
+  }).eq("buyer_id", id).eq("channel", "email").eq("status", "sent");
+  failIf(sentEmailDeliveryError, "Could not anonymise sent cancellation email records");
+
+  const { error: sentPushDeliveryError } = await admin.from("event_cancellation_deliveries").update({
+    attendee_name: "Deleted User",
+    last_error: null,
+    lease_token: null,
+    locked_until: null,
+    notification_id: null,
+  }).eq("buyer_id", id).eq("channel", "push").eq("status", "sent");
+  failIf(sentPushDeliveryError, "Could not anonymise sent cancellation push records");
+
+  const { error: quoteRedactionError } = await admin.from("quote_requests").update({
+    title: "Deleted User service request",
+    description: "[Request details removed at account holder's request]",
+    images: [],
+    location_text: null,
+    urgency: null,
+    estimate_notes: null,
+    staff_id: null,
+  }).or("customer_id.eq." + id + ",staff_id.eq." + id);
+  failIf(quoteRedactionError, "Could not redact retained service quote requests");
+
+  const { error: rewardClaimRedactionError } = await admin.from("daily_challenge_reward_claims").update({
+    network: null,
+    phone_confirmed_at: null,
+    phone_fingerprint: null,
+    bank_payload_ciphertext: null,
+    account_last4: null,
+    bank_payload_erased_at: now,
+  }).eq("user_id", id);
+  failIf(rewardClaimRedactionError, "Could not erase retained reward payout credentials");
+
   const { error: businessReviewsError } = await admin.from("business_reviews").update({
     user_id: null,
     comment: null,
@@ -505,18 +547,18 @@ Deno.serve(async (req: Request) => {
     ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
     ["pending community ownership transfer", "community_ownership_transfers", (q) => q.or("offered_by.eq." + targetId + ",recipient_id.eq." + targetId)],
     ["active safety alert ownership", "alerts", (q) => q.eq("created_by", targetId).eq("is_resolved", false)],
-    ["event cancellation delivery", "event_cancellation_deliveries", (q) => q.eq("buyer_id", targetId)],
-    ["campaign sale evidence", "campaign_sale_evidence", (q) => q.or("seller_id.eq." + targetId + ",buyer_id.eq." + targetId)],
+    ["active event cancellation delivery", "event_cancellation_deliveries", (q) => q.eq("buyer_id", targetId).in("status", ["pending", "processing", "review"])],
+    ["unsettled campaign sale evidence", "campaign_sale_evidence", (q) => q.or("seller_id.eq." + targetId + ",buyer_id.eq." + targetId).or("manual_hold.eq.true,and(provider_status.is.null,refund_confirmed_at.is.null),and(provider_status.neq.COMPLETED,refund_confirmed_at.is.null)")],
     ["active ticket checkout reservation", "ticket_checkout_reservations", (q) => q.eq("buyer_id", targetId).gt("expires_at", new Date().toISOString())],
     ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
     ["unsettled business orders", "business_orders", (q) => q.not("status", "in", '("completed","cancelled","refunded")').or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["dispute evidence retention", "disputes", (q) => q.eq("opened_by", targetId)],
     ["pending payouts", "payout_requests", (q) => q.eq("status", "pending").eq("seller_id", targetId)],
-    ["paid event tickets", "tickets", (q) => q.eq("status", "PAID").eq("buyer_id", targetId)],
-    ["daily challenge reward records", "daily_challenge_winners", (q) => q.eq("user_id", targetId)],
-    ["reward claims", "daily_challenge_reward_claims", (q) => q.eq("user_id", targetId)],
-    ["open service quote requests", "quote_requests", (q) => q.eq("customer_id", targetId)],
+    ["active paid event tickets", "tickets", (q) => q.eq("status", "PAID").eq("buyer_id", targetId).eq("is_used", false).or("expires_at.is.null,expires_at.gt." + new Date().toISOString())],
+    ["pending daily challenge reward approval", "daily_challenge_winners", (q) => q.eq("user_id", targetId).eq("approval_status", "pending")],
+    ["unsettled daily challenge reward delivery", "daily_challenge_winners", (q) => q.eq("user_id", targetId).eq("approval_status", "approved").not("delivery_status", "in", '("delivered","cancelled")')],
+    ["open service quote requests", "quote_requests", (q) => q.or("customer_id.eq." + targetId + ",staff_id.eq." + targetId).in("status", ["pending", "estimated", "accepted"])],
     ["unsettled platform transactions", "transactions", (q) => q.not("status", "in", '("completed","cancelled","failed","refunded")').eq("user_id", targetId)],
   ];
 
