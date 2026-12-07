@@ -18,7 +18,9 @@ function namedKey(name: string): string {
 }
 
 function failIf(error: { message?: string } | null, operation: string) {
-  if (error) throw new Error(operation + ": " + (error.message || "database operation failed"));
+  if (error) {
+    throw new Error(operation + ": " + (error.message || "database operation failed"), { cause: error });
+  }
 }
 
 async function hasRows(admin: any, table: string, build: (query: any) => any) {
@@ -262,7 +264,10 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
   const { error: sellerAccountError } = await admin.from("seller_accounts").delete().eq("user_id", id);
   failIf(sellerAccountError, "Could not remove saved seller bank and payout credentials");
 
-  const { error: alertsError } = await admin.from("alerts").update({ created_by: null }).eq("created_by", id);
+  const { error: alertsError } = await admin.from("alerts").update({
+    created_by: null,
+    contact_info: null,
+  }).eq("created_by", id);
   failIf(alertsError, "Could not anonymise retained safety alert attribution");
 
   const { error: profileError } = await admin.from("public_profile_data").update({
