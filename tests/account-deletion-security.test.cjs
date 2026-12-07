@@ -11,6 +11,7 @@ const profileCleanupMigration = fs.readFileSync('supabase/migrations/20261207195
 const rewardClaimMigration = fs.readFileSync('supabase/migrations/20261207201000_allow_reward_claim_pii_erasure.sql', 'utf8');
 const escrowPreviewMigration = fs.readFileSync('supabase/migrations/20260724120000_add_item_type_to_escrow.sql', 'utf8');
 const legacyPreviewBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
+const userPreviewBaseline = fs.readFileSync('supabase/migrations/20260801130000_restore_legacy_users_table.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
@@ -131,6 +132,8 @@ test('reward claims allow personal delivery credentials to be erased after fulfi
 test('clean preview migrations restore escrow and legacy security tables before policies alter them', () => {
   assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.escrow_transactions'));
   assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.catalog_items'));
+  assert.ok(userPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.users'));
+  assert.ok(userPreviewBaseline.includes('CREATE TYPE public.onboarding_step AS ENUM'));
   for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
     assert.ok(legacyPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
   }
