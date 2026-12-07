@@ -30,10 +30,9 @@ BEGIN
 
   ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
   EXECUTE format(
-    'ALTER TABLE public.notifications ADD CONSTRAINT notifications_type_check CHECK ((%s) OR type = %L) NOT VALID',
+    'ALTER TABLE public.notifications ADD CONSTRAINT notifications_type_check CHECK ((%s) OR type = %L)',
     existing_expression, 'event_team_invite'
   );
 END;
 $migration$;
 
-ALTER TABLE public.notifications VALIDATE CONSTRAINT notifications_type_check;
