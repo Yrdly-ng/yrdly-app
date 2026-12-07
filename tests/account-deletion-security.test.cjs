@@ -182,7 +182,7 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.bookings'));
   assert.ok(moderationQueueBaseline.includes('CREATE TABLE IF NOT EXISTS public.moderation_queue'));
   assert.doesNotMatch(securityBaseline, /provider_settlement/);
-  assert.match(disputeSettlementMigration, /ADD COLUMN provider_settlement jsonb/);
+  assert.match(disputeSettlementMigration, /ADD COLUMN IF NOT EXISTS provider_settlement jsonb/);
   assert.match(serviceBookingBaseline, /DROP POLICY IF EXISTS/);
   assert.doesNotMatch(serviceBookingBaseline, /CREATE POLICY "Customers create bookings"/);
   assert.match(launchLockdownMigration, /DROP POLICY IF EXISTS/);
