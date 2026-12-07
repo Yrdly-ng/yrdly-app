@@ -88,8 +88,8 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /active escrow transactions/);
   assert.match(handler, /pending payouts/);
   assert.match(handler, /unsettled campaign sale evidence/);
-  assert.match(handler, /and\\(seller_id\\.eq\\./);
-  assert.match(handler, /and\\(buyer_id\\.eq\\./);
+  assert.match(handler, /and\(seller_id\.eq\./);
+  assert.match(handler, /and\(buyer_id\.eq\./);
   assert.match(handler, /active event cancellation delivery/);
   assert.match(handler, /active paid event tickets/);
   assert.match(handler, /pending daily challenge reward approval/);
