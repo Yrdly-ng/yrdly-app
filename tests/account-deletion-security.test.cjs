@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const migration = fs.readFileSync('supabase/migrations/20261207190000_account_deletion_audit.sql', 'utf8');
 const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_account_erasure_tombstone.sql', 'utf8');
 const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
-const handler = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
+const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
 const adminPage = fs.readFileSync('src/app/(app)/admin/requests/page.tsx', 'utf8');
 
@@ -14,8 +14,8 @@ test('deletion audit and storage helpers are private to the service role', () =>
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /REVOKE ALL ON public\.account_deletion_audit FROM public, anon, authenticated/);
   assert.match(migration, /GRANT ALL ON public\.account_deletion_audit TO service_role/);
-  assert.match(migration, /REVOKE ALL ON FUNCTION public\.account_deletion_storage_objects\(uuid\) FROM public, anon, authenticated/);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.account_deletion_storage_objects\(uuid\) TO service_role/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.list_account_storage_objects\(uuid\) FROM public, anon, authenticated/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.list_account_storage_objects\(uuid\) TO service_role/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.account_deletion_redact_conversations\(uuid\) FROM public, anon, authenticated/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.account_deletion_remove_social_references\(uuid\) FROM public, anon, authenticated/);
 });
@@ -32,14 +32,17 @@ test('erasure revokes server sessions and preserves a pseudonymous financial tom
 });
 
 test('edge function authenticates requester and administrator and checks retention blockers', () => {
-  assert.match(handler, /auth\.auth\.getUser\(token\)/);
+  assert.match(handler, /auth\\.auth\\.getUser\\(token\\)/);
+  assert.match(handler, /authClient\\.rpc\\("is_current_session_active"\\)/);
+  assert.doesNotMatch(handler, /auth\\.admin\\.deleteUser/);
+  assert.match(handler, /complete_account_erasure_for_case/);
   assert.match(handler, /auth\.rpc\("is_current_session_active"\)/);
   assert.match(handler, /Administrator access required/);
   assert.match(handler, /business ownership/);
   assert.match(handler, /active escrow transactions/);
   assert.match(handler, /pending payouts/);
   assert.match(handler, /reward claims/);
-  assert.match(handler, /account_deletion_storage_objects/);
+  assert.match(handler, /list_account_storage_objects/);
   assert.match(handler, /admin\.storage\.from\(bucket\)\.remove/);
   assert.match(handler, /status: "blocked"/);
   assert.match(handler, /status: "failed"/);
