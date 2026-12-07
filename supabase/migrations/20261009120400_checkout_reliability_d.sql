@@ -1,10 +1,12 @@
 -- Additive prerequisite for the new checkout and webhook code; review before applying.
 BEGIN;
+DROP INDEX IF EXISTS public.idx_escrow_transactions_single_active_post;
 CREATE UNIQUE INDEX idx_escrow_transactions_single_active_post
 ON public.escrow_transactions(item_id)
 WHERE coalesce(item_type,'post') = 'post' AND status NOT IN ('cancelled','completed');
 -- Prevent a buyer double-submitting an identical active catalog order.
 -- Read-only preflight found no existing violations before drafting this index.
+DROP INDEX IF EXISTS public.idx_escrow_transactions_single_active_catalog_buyer;
 CREATE UNIQUE INDEX idx_escrow_transactions_single_active_catalog_buyer
 ON public.escrow_transactions(item_id,buyer_id)
 WHERE item_type = 'catalog_item' AND status NOT IN ('cancelled','completed');

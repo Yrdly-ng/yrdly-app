@@ -14,12 +14,27 @@ $$;
 REVOKE ALL ON FUNCTION public.is_community_mod_or_admin(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.is_community_mod_or_admin(uuid,uuid) TO anon,authenticated,service_role;
 
-REVOKE EXECUTE ON FUNCTION public.accept_community_invite(uuid),
-  public.approve_community_join_request(uuid,uuid),
-  public.community_toggle_post_like(uuid,uuid,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.accept_community_invite(uuid),
-  public.approve_community_join_request(uuid,uuid),
-  public.community_toggle_post_like(uuid,uuid,text) TO authenticated,service_role;
+-- These wrappers are introduced by the later community lifecycle migration.
+-- A clean preview replays this historical ACL migration before those wrappers
+-- exist, while production already has them. Guard each ACL change so both
+-- environments replay safely; the defining migration grants authenticated
+-- access after creating the wrappers.
+DO $community_rpc_acl$
+BEGIN
+  IF to_regprocedure('public.accept_community_invite(uuid)') IS NOT NULL THEN
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.accept_community_invite(uuid) FROM PUBLIC,anon';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.accept_community_invite(uuid) TO authenticated,service_role';
+  END IF;
+  IF to_regprocedure('public.approve_community_join_request(uuid,uuid)') IS NOT NULL THEN
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.approve_community_join_request(uuid,uuid) FROM PUBLIC,anon';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.approve_community_join_request(uuid,uuid) TO authenticated,service_role';
+  END IF;
+  IF to_regprocedure('public.community_toggle_post_like(uuid,uuid,text)') IS NOT NULL THEN
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.community_toggle_post_like(uuid,uuid,text) FROM PUBLIC,anon';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.community_toggle_post_like(uuid,uuid,text) TO authenticated,service_role';
+  END IF;
+END
+$community_rpc_acl$;
 REVOKE EXECUTE ON FUNCTION public.fn_community_comment_count(),
   public.fn_auto_join_ward_community(),
   public.fn_check_community_post_rate_limit(),
