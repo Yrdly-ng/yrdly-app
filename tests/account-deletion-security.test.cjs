@@ -13,6 +13,7 @@ const escrowPreviewMigration = fs.readFileSync('supabase/migrations/202607241200
 const legacyPreviewBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
 const userPreviewBaseline = fs.readFileSync('supabase/migrations/20260801130000_restore_legacy_users_table.sql', 'utf8');
 const contentPreviewBaseline = fs.readFileSync('supabase/migrations/20260807113950_restore_legacy_posts_comments.sql', 'utf8');
+const businessPreviewBaseline = fs.readFileSync('supabase/migrations/20260807113955_restore_legacy_businesses.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
@@ -137,6 +138,7 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(userPreviewBaseline.includes('CREATE TYPE public.onboarding_step AS ENUM'));
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.posts'));
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.comments'));
+  assert.ok(businessPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.businesses'));
   for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
     assert.ok(legacyPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
   }
