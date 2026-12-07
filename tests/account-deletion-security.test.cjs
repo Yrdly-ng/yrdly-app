@@ -16,6 +16,7 @@ const contentPreviewBaseline = fs.readFileSync('supabase/migrations/202608071139
 const businessPreviewBaseline = fs.readFileSync('supabase/migrations/20260807113955_restore_legacy_businesses.sql', 'utf8');
 const postgisSearchPathMigration = fs.readFileSync('supabase/migrations/20261207202000_fix_postgis_rpc_search_path.sql', 'utf8');
 const sellerAccountsBaseline = fs.readFileSync('supabase/migrations/20260817000000_restore_legacy_seller_accounts.sql', 'utf8');
+const escrowStatusMigration = fs.readFileSync('supabase/migrations/20260908140000_add_funds_held_escrow_status.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
@@ -143,6 +144,7 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(businessPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.businesses'));
   assert.ok(sellerAccountsBaseline.includes('CREATE TABLE IF NOT EXISTS public.seller_accounts'));
   assert.match(postgisSearchPathMigration, /SET search_path = public, extensions/i);
+  assert.match(escrowStatusMigration, /ADD VALUE IF NOT EXISTS 'funds_held'/i);
   for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
     assert.ok(legacyPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
   }
