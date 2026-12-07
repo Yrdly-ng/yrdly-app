@@ -36,7 +36,7 @@ async function loginQaBuyer(page: import("@playwright/test").Page) {
   await expect(page, "Seeded QA buyer must reach home, not onboarding").toHaveURL(/\/home(?:[?#].*)?$/, { timeout: 30000 });
   await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name.includes("auth-token"))).toBe(true);
   // Desktop uses the sidebar control ("Profile menu"); compact layouts use the topbar ("Open profile").
-  const profileControl = page.locator('button[aria-label="Open profile"]:visible, button[aria-label="Profile menu"]:visible');
+  const profileControl = page.locator('button[aria-label="Open profile"]:visible, button[aria-label="Profile menu"]:visible, a[href="/profile"]:visible');
   await expect(profileControl).toHaveCount(1, { timeout: 30000 });
   await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
 }
@@ -50,7 +50,7 @@ async function waitForLoadedContent(
   // own content, then for its loading placeholders and category requests.
   if (route === "/home") {
     await expect(
-      main.getByRole("button", { name: "Post", exact: true }),
+      page.getByRole("button", { name: "Post", exact: true }),
     ).toBeVisible({ timeout: 30000 });
   } else {
     await expect(main.getByRole("heading").first()).toBeVisible({ timeout: 30000 });
@@ -694,7 +694,7 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.goto("/marketplace");
     const listings = page.getByRole("region", { name: "Marketplace listings", exact: true });
-    const cards = listings.getByRole("link", { name: /^View / });
+    const cards = listings.locator('a[href^="/marketplace/"]');
     const budgets = page.getByRole("group", { name: "Listing budget", exact: true });
     const categories = page.getByRole("group", { name: "Listing categories", exact: true });
     const search = page.getByRole("searchbox", { name: "Search marketplace", exact: true });
