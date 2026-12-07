@@ -10,7 +10,7 @@ DO $ BEGIN
     SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
     WHERE n.nspname='private' AND t.typname='booking_staff_range'
   ) THEN
-    CREATE TYPE private.booking_staff_range AS RANGE (subtype = uuid);
+    EXECUTE 'CREATE TYPE private.booking_staff_range AS RANGE (subtype = uuid)';
   END IF;
 END $;
 
