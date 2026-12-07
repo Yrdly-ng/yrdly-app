@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from "@/lib/supabase/supabase-server";
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { sendPushNotification } from '@/lib/notifications/server-push-notification';
-import { EventFinanceError, requestTicketRefund } from '@/lib/events/paystack-event-finance';
 
 import { requestPaylukTicketRefund } from '@/lib/events/payluk-event-finance';
 
@@ -39,8 +38,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (ticket.payment_provider === 'paystack') {
-      const refund = await requestTicketRefund(ticket_id, user.id);
-      return NextResponse.json({ success: true, refund, message: refund.status === 'processed' ? 'Refund confirmed.' : 'Refund requested. Its status will update after Paystack confirms it.' });
+      return NextResponse.json({ error: 'This ticket was bought through a retired payment provider. Contact support to resolve the refund.' }, { status: 409 });
     }
 
     if (ticket.payment_provider === 'payluk' && Number(ticket.amount_paid) > 0) {
@@ -104,7 +102,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: 'Free ticket cancelled successfully' });
   } catch (error) {
-    if (error instanceof EventFinanceError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Ticket refund error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

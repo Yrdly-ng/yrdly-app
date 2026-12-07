@@ -2,7 +2,6 @@ import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { PaylukService } from '@/lib/payments/payluk-service';
 import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
 import { TicketService } from '@/lib/events/ticket-service';
-import { cancelPaystackTicketCheckout, verifyPaystackTicketCheckout } from '@/lib/events/paystack-ticket-service';
 import { paylukEventCheckoutEnabled, paylukEventDeliveryDays } from './payluk-event-checkout';
 import { assertPaylukEventEnvironment, paylukEventEnvironment } from './payluk-event-finance-config';
 import { flagPayment } from '@/lib/payments/payment-reconciliation';
@@ -28,7 +27,6 @@ export async function cancelTicketCheckout(transactionId: string, expectedBuyerI
     .eq('id', transactionId).eq('item_type', 'ticket').maybeSingle();
   if (error) throw error;
   if (!tx || (expectedBuyerId && tx.buyer_id !== expectedBuyerId)) throw new TicketCheckoutError('Checkout not found', 404);
-  if (tx.payment_provider === 'paystack') return cancelPaystackTicketCheckout(tx.id, expectedBuyerId);
   if (tx.payment_provider !== 'payluk') throw new TicketCheckoutError('Unsupported checkout provider.');
   assertPaylukEventEnvironment(tx);
   if (tx.status === 'cancelled') return;
@@ -100,7 +98,6 @@ export async function verifyTicketCheckout(reference: string, expectedBuyerId?: 
   if (!transaction || (expectedBuyerId && transaction.buyer_id !== expectedBuyerId)) {
     throw new TicketCheckoutError('Checkout not found.', 404);
   }
-  if (transaction.payment_provider === 'paystack') return verifyPaystackTicketCheckout(transaction.id, expectedBuyerId);
   if (transaction.payment_provider !== 'payluk') throw new TicketCheckoutError('Unsupported checkout provider.');
   assertPaylukEventEnvironment(transaction);
   const ticket = await TicketService.verifyAndProcessTicket(transaction.id, expectedBuyerId);

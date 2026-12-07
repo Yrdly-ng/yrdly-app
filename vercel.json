@@ -4,10 +4,6 @@
   "framework": "nextjs",
   "crons": [
     {
-      "path": "/api/cron/reconcile-paystack-events",
-      "schedule": "0 7 * * *"
-    },
-    {
       "path": "/api/cron/auto-release",
       "schedule": "0 0 * * *"
     },

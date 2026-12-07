@@ -236,39 +236,6 @@ test('booking verification measures confirmed live full and staged principal, bu
   await assert.rejects(verify({}, {amount: 1}), /reconciliation/);
 });
 
-test('Paystack verifies a multi-ticket order once using live principal, excluding sandbox and failed payments', async () => {
-  const tx = { id, buyer_id: owner, seller_id: order2, item_id: order2, amount: 4500, total_amount: 4700, payment_reference: 'paystack-ref', metadata: {quantity:3,event_id:order2} };
-  let fulfilled = 0;
-  const verify = async (domain, provider = {}, env = liveEnv, buyer = owner) => {
-    const service = loadModule('src/lib/events/paystack-ticket-service.ts', {
-      'server-only': {}, qrcode: {}, 'next/server': {after: () => {}},
-      '@/lib/supabase/supabase-admin': {supabaseAdmin: {
-        from: table => query(table === 'escrow_transactions' ? tx : {domain}),
-        rpc: async (name, args) => { assert.equal(name, 'fulfill_paystack_ticket_checkout'); assert.equal(args.p_tickets.length,3); fulfilled++; return {data:{tickets:[{id:order2,event_id:order2}]}}; },
-      }},
-      '@/lib/payments/paystack-service': {PaystackService: {verifyTransaction: async () => ({status:'success',reference:tx.payment_reference,domain,currency:'NGN',amount:470000,fees:20000,paid_at:'2026-01-01T00:00:00Z',metadata:{yrdly_transaction_id:id},...provider})},paystackKeyMode:()=>domain,getPaystackEventMode:()=>domain,paystackSandboxUserAllowed:()=>true},
-      '@/lib/payments/payment-state': paymentState,
-      '@/lib/payments/payment-reconciliation': {flagPayment:async()=>{}},
-      './ticket-checkout': {TicketCheckoutError:Error},
-      '@/lib/email/resend-service': {},
-      '@/lib/notifications/server-push-notification': {},
-      './paystack-event-finance': {},
-    }, {env});
-    return service.verifyPaystackTicketCheckout(id, buyer);
-  };
-  const live = await verify('live');
-  assert.equal(live.measurementAmount,4500);
-  assert.equal(live.transaction_id,id);
-  assert.equal(live.quantity,3);
-  assert.equal((await verify('test')).measurementAmount,undefined);
-  assert.equal((await verify('live',{}, {...liveEnv,QA_ENVIRONMENT:'staging'})).measurementAmount,undefined);
-  await assert.rejects(verify('live',{status:'failed'}), /not been confirmed/);
-  await assert.rejects(verify('live',{amount:10}), /needs review/);
-  await assert.rejects(verify('live',{},liveEnv,order2),/not found/);
-  assert.equal(fulfilled,3);
-});
-
-
 test('legacy Google Ads tag is loaded only after explicit consent on the production app origin', () => {
   const denied = setup({ consent: null, mode: 'legacy' });
   assert.equal(denied.api.loadLegacyGoogleAds(), false);

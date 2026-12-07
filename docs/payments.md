@@ -238,3 +238,9 @@ Unpaid item checkout reservations expire ten minutes after created_at, independe
 ### Delayed withdrawal reconciliation
 
 The scheduled maintenance endpoint checks one submitted Payluk withdrawal at a time, using payment history only. It never calls payment verify or creates another intent. A unique matching successful history record with a valid debit within the reservation completes the ledger; a confirmed failed/reversed outcome releases the hold. Missing, ambiguous, unknown, invalid-amount or unavailable responses leave funds held. After fifteen minutes a transactional one-time alert notifies seller and admins; subsequent provider checks continue at most once per five minutes per withdrawal. No automatic resend is permitted. Apply 20261022163313_reconcile_delayed_manual_withdrawals.sql before deploying the server.
+
+## Paystack code removal (7 Dec 2026)
+
+Payluk is the only payment provider. The Paystack event-ticket checkout, webhook (`/api/webhooks/paystack`), reconciliation cron, organiser earnings and withdrawal routes, bank-lookup route, adapter, and the web earnings panel are removed.
+
+Database tables and columns (`paystack_*`, `tickets.payment_provider = 'paystack'`, `escrow_transactions.payment_provider = 'paystack'`, `seller_accounts.paystack_*`) are intentionally kept as audit history. At removal time they held 7 orders (mostly `example.test` accounts, one real ₦1,200 order with a processed refund), 2 withdrawals and 2 refunds. Legacy Paystack tickets now fail closed: verify and cancel report an unsupported provider, and refunds return "contact support".
