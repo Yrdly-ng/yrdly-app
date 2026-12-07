@@ -97,3 +97,13 @@ CREATE TABLE IF NOT EXISTS public.messages (
   deleted_for_everyone_by uuid,
   reply_to_message_id uuid
 );
+
+-- Legacy administrator session registry referenced by later security hardening.
+CREATE TABLE IF NOT EXISTS public.admin_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_token text NOT NULL UNIQUE,
+  ip_address text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz DEFAULT now()
+);
+ALTER TABLE public.admin_sessions ENABLE ROW LEVEL SECURITY;
