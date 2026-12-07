@@ -4,6 +4,7 @@ const fs = require('node:fs');
 
 const migration = fs.readFileSync('supabase/migrations/20261207190000_account_deletion_audit.sql', 'utf8');
 const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_account_erasure_tombstone.sql', 'utf8');
+const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
 const adminPage = fs.readFileSync('src/app/(app)/admin/requests/page.tsx', 'utf8');
@@ -51,4 +52,11 @@ test('user request and admin completion use the protected server-side operation'
   assert.match(adminPage, /body: \{ action: 'list' \}/);
   assert.match(adminPage, /body: \{ action: 'finalize', user_id: requestId \}/);
   assert.match(adminPage, /AlertDialogAction/);
+});
+
+test('legacy deletion requests are imported into the queue and immediately suspended', () => {
+  assert.match(backfillMigration, /INSERT INTO public\\.account_deletion_audit/);
+  assert.match(backfillMigration, /WHERE u\\.delete_requested IS TRUE/);
+  assert.match(backfillMigration, /SET is_suspended = true/);
+  assert.match(backfillMigration, /suspension_reason = 'Account deletion requested'/);
 });
