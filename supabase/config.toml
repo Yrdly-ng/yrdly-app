@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.process-account-deletion]
 verify_jwt = true
+
+[functions.account-deletion]
+verify_jwt = true
