@@ -197,7 +197,7 @@ async function erasePersonalData(admin: any, userId: string) {
 
   const { error: profileError } = await admin.from("public_profile_data").update({
     name: "Deleted User",
-    username: "deleted-" + id,
+    username: null,
     avatar_url: null,
     bio: null,
     interests: [],
@@ -219,7 +219,7 @@ async function erasePersonalData(admin: any, userId: string) {
   const { error: userError } = await admin.from("users").update({
     name: "Deleted User",
     email: null,
-    username: "deleted-" + id,
+    username: null,
     avatar_url: null,
     bio: null,
     location: null,
