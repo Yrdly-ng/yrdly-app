@@ -139,6 +139,7 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.escrow_transactions'));
   assert.ok(escrowPreviewMigration.includes('CREATE TABLE IF NOT EXISTS public.catalog_items'));
   assert.ok(userPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.users'));
+  assert.ok(userPreviewBaseline.includes('push_token text'));
   assert.ok(userPreviewBaseline.includes('CREATE TYPE public.onboarding_step AS ENUM'));
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.posts'));
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.comments'));
