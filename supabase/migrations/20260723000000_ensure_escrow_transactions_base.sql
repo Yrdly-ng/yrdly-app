@@ -36,8 +36,13 @@ CREATE TABLE IF NOT EXISTS public.escrow_transactions (
   updated_at timestamptz DEFAULT now(),
   payment_reference text,
   payment_provider text DEFAULT 'flutterwave',
-  flutterwave_tx_ref text
+  flutterwave_tx_ref text,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb
 );
+
+-- Production already has this field, but clean preview reconstruction did not.
+ALTER TABLE public.escrow_transactions
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE TABLE IF NOT EXISTS public.catalog_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
