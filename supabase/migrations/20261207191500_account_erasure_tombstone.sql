@@ -74,9 +74,18 @@ begin
   v_requested_at := v_user.delete_requested_at;
   v_deleted_email := 'deleted+' || replace(p_user_id::text, '-', '') || '@deleted.yrdly.invalid';
 
+  -- Remove every credential/provider artifact while retaining only the
+  -- non-authenticating Auth row needed by restrictive financial foreign keys.
+  delete from private.active_account_sessions where user_id = p_user_id;
   delete from auth.one_time_tokens where user_id = p_user_id;
   delete from auth.identities where user_id = p_user_id;
   delete from auth.mfa_factors where user_id = p_user_id;
+  delete from auth.mfa_recovery_code_sets where user_id = p_user_id;
+  delete from auth.oauth_authorizations where user_id = p_user_id;
+  delete from auth.oauth_consents where user_id = p_user_id;
+  delete from auth.webauthn_challenges where user_id = p_user_id;
+  delete from auth.webauthn_credentials where user_id = p_user_id;
+  update auth.scim_users set user_id = null where user_id = p_user_id;
   delete from auth.refresh_tokens where user_id = p_user_id::text;
   get diagnostics v_refresh_deleted = row_count;
   delete from auth.sessions where user_id = p_user_id;
