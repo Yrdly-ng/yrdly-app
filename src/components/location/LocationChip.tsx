@@ -131,24 +131,18 @@ export function LocationChip() {
           setShowStatePicker(false);
           setStateSearch("");
         }}
-        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.6875rem] font-semibold transition-all active:scale-95"
-        style={{
-          background: `${chipColor}18`,
-          color: chipColor,
-          border: `0.5px solid ${chipColor}66`,
-          fontFamily: FONT,
-        }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-[var(--surface-container)] px-3 text-sm font-medium text-[var(--c-text)] transition-colors hover:bg-[var(--surface-container-high)] active:scale-95"
       >
-        {scope === "all" ? (
-          <MapPin className="w-3.5 h-3.5" />
-        ) : scope === "other_state" ? (
-          <Map className="w-3.5 h-3.5" />
+        {scope === "other_state" ? (
+          <Map className="h-4 w-4 shrink-0" style={{ color: chipColor }} />
         ) : (
-          <MapPin className="w-3.5 h-3.5" />
+          <MapPin className="h-4 w-4 shrink-0 text-[var(--yrdly-action)]" />
         )}
-        <span className="max-w-[160px] truncate">{displayLabel}</span>
+        <span className="min-w-0 truncate">{displayLabel}</span>
         <ChevronDown
-          className="w-3 h-3 transition-transform"
+          className="h-4 w-4 shrink-0 text-[var(--c-text-muted)] transition-transform"
           style={{ transform: open ? "rotate(180deg)" : "none" }}
         />
       </button>

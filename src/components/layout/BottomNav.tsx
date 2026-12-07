@@ -36,14 +36,14 @@ export function BottomNav({ navItems, pathname, onCreateMenu, unreadMessages = 0
         href={href}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex min-h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[11px] font-semibold leading-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
-          active ? "text-[var(--primary)]" : "text-[var(--c-text-muted)]"
+          "relative flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-[11px] font-medium leading-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+          active ? "text-[var(--yrdly-action)] font-semibold" : "text-[var(--c-text-muted)]"
         )}
       >
         <div className="relative">
           <Icon size={24} weight={active ? "fill" : "regular"} className="flex-shrink-0" />
           {isMessages && unreadMessages > 0 && (
-            <span className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full bg-[#82DB7E] text-black text-[0.6rem] font-extrabold leading-none shadow-sm">
+            <span className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full bg-[var(--yrdly-action)] text-white text-[0.6rem] font-bold leading-none ring-2 ring-[var(--c-card)]">
               {unreadMessages > 9 ? "9+" : unreadMessages}
             </span>
           )}
@@ -57,26 +57,27 @@ export function BottomNav({ navItems, pathname, onCreateMenu, unreadMessages = 0
   const leftItems = navItems.slice(0, 2);
   const rightItems = navItems.slice(2);
 
+  // Solid surface with a hairline: a translucent bar let page content show
+  // through the labels. "Post" is an ordinary labelled tab, not a floating
+  // button that covers content.
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 flex lg:hidden items-center justify-around bg-[var(--c-card)]/95 backdrop-blur-lg border-t border-[var(--c-border)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.10)] [transform:translateZ(0)] [will-change:transform]"
-      style={{
-        WebkitBackfaceVisibility: 'hidden',
-        backfaceVisibility: 'hidden',
-        WebkitTransform: 'translateZ(0)',
-        transform: 'translateZ(0)',
-      }}
+      className="fixed bottom-0 left-0 right-0 z-50 flex items-stretch justify-around border-t border-[var(--c-border)] bg-[var(--c-card)] pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {leftItems.map(renderItem)}
 
       {onCreateMenu && (
         <button
+          type="button"
           onClick={onCreateMenu}
-          aria-label="Create a post, listing, event or safety alert"
-          className="relative -translate-y-2 flex h-14 w-14 items-center justify-center rounded-[19px] border-4 border-[var(--c-card)] bg-[#82DB7E] text-black font-extrabold shadow-lg shadow-black/20 transition-transform duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          aria-label="Post: create a post, listing, event or safety alert"
+          className="flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-[11px] font-medium leading-tight text-[var(--c-text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
-          <Plus size={26} weight="bold" />
+          <span className="flex h-7 w-9 items-center justify-center rounded-[9px] bg-[hsl(var(--primary))] text-white transition-transform active:scale-95">
+            <Plus size={18} weight="bold" />
+          </span>
+          <span>Post</span>
         </button>
       )}
 

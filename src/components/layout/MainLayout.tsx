@@ -60,6 +60,13 @@ export function MainLayout({ children }: MainLayoutProps) {
   const isMapPage = pathname === "/map";
   const isCreationPage = ["/posts/create", "/marketplace/create", "/events/create"].includes(pathname);
   const isHomePage = pathname === "/home";
+  // Detail pages (a listing, business, event, post or someone's profile) bring
+  // their own back control and actions, so on phones they get the whole screen:
+  // no global top bar above them and no tab bar under their action bar.
+  const detailMatch = pathname.match(/^\/(marketplace|businesses|events|posts|profile)\/([^/]+)\/?$/);
+  const isDetailPage =
+    !!detailMatch &&
+    !["create", "edit", "new", "payouts", "payout-settings", "purchases", "sold-items"].includes(detailMatch[2]);
   const isMessagesPage = pathname === "/messages" || pathname.startsWith("/messages");
   const isExplorePage = pathname === "/explore";
   const isEdgeToEdgePage = isMessagesPage || isExplorePage;
@@ -276,7 +283,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         />
       )}
 
-      {!isChatPage && !isMapPage && !isCreationPage && (
+      {!isChatPage && !isMapPage && !isCreationPage && !isDetailPage && (
         <Topbar
           unreadMessages={unreadMessagesCount}
           unreadNotifications={unreadCount}
@@ -296,9 +303,9 @@ export function MainLayout({ children }: MainLayoutProps) {
           "flex min-h-[100dvh] bg-[var(--c-bg)]",
           isMapPage
             ? ""
-            : isChatPage || isCreationPage
+            : isChatPage || isCreationPage || isDetailPage
             ? "pt-0 lg:pl-64"
-            : "pt-[64px] md:pt-[84px] lg:pt-0 lg:pl-64"
+            : "pt-[calc(56px+env(safe-area-inset-top))] lg:pt-0 lg:pl-64"
         )}
       >
         <main
@@ -309,13 +316,15 @@ export function MainLayout({ children }: MainLayoutProps) {
               : isMapPage || isChatPage
               ? "h-[100dvh] p-0 overflow-hidden"
               : isEdgeToEdgePage
-              ? "h-[calc(100dvh-64px)] md:h-[calc(100dvh-84px)] lg:h-[100dvh] p-0 pb-20 lg:pb-0 overflow-y-auto overflow-x-hidden"
-              : "px-3 sm:px-4 md:px-6 py-4 pb-20 lg:pb-4"
+              ? "h-[calc(100dvh-56px-env(safe-area-inset-top))] lg:h-[100dvh] p-0 pb-20 lg:pb-0 overflow-y-auto overflow-x-hidden"
+              : isDetailPage
+              ? "p-0 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:px-6 lg:py-4"
+              : "px-4 md:px-6 py-4 pb-24 lg:pb-4"
           )}
         >
           {showUrgentBanner && urgentAlert && (
             <div
-              className="sticky top-[64px] md:top-[84px] lg:top-4 z-40 flex items-start gap-3 px-4 py-3 rounded-2xl mb-3 shadow-lg"
+              className="sticky top-[calc(56px+env(safe-area-inset-top))] lg:top-4 z-40 flex items-start gap-3 px-4 py-3 rounded-2xl mb-3 shadow-lg"
               style={{
                 background: "rgba(239,68,68,0.10)",
                 border: "1px solid rgba(239,68,68,0.3)",
@@ -380,7 +389,7 @@ export function MainLayout({ children }: MainLayoutProps) {
 
       </div>
 
-      {!isChatPage && !isMapPage && !isCreationPage && (
+      {!isChatPage && !isMapPage && !isCreationPage && !isDetailPage && (
         <BottomNav
           navItems={navItems.filter((i) => i.href !== "/map")}
           pathname={pathname}
