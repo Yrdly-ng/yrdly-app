@@ -27,6 +27,8 @@ const eventPayoutReportsBaseline = fs.readFileSync('supabase/migrations/20260808
 const reportsMigration = fs.readFileSync('supabase/migrations/20260909000001_create_reports_bucket_and_table.sql', 'utf8');
 const serviceBookingBaseline = fs.readFileSync('supabase/migrations/20260923000001_restore_legacy_service_booking_core.sql', 'utf8');
 const moderationQueueBaseline = fs.readFileSync('supabase/migrations/20261002000000_restore_legacy_moderation_queue.sql', 'utf8');
+const securityBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
+const disputeSettlementMigration = fs.readFileSync('supabase/migrations/20261011153000_reconcile_payluk_dispute_allocations.sql', 'utf8');
 const launchLockdownMigration = fs.readFileSync('supabase/migrations/20261009120100_launch_lockdown_a.sql', 'utf8');
 const scannerAclMigration = fs.readFileSync('supabase/migrations/20261009120300_ticket_scanning_c.sql', 'utf8');
 const searchPathMigration = fs.readFileSync('supabase/migrations/20261010145624_pin_function_search_paths.sql', 'utf8');
@@ -179,6 +181,8 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.availability_exceptions'));
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.bookings'));
   assert.ok(moderationQueueBaseline.includes('CREATE TABLE IF NOT EXISTS public.moderation_queue'));
+  assert.doesNotMatch(securityBaseline, /provider_settlement/);
+  assert.match(disputeSettlementMigration, /ADD COLUMN provider_settlement jsonb/);
   assert.match(serviceBookingBaseline, /DROP POLICY IF EXISTS/);
   assert.doesNotMatch(serviceBookingBaseline, /CREATE POLICY "Customers create bookings"/);
   assert.match(launchLockdownMigration, /DROP POLICY IF EXISTS/);
