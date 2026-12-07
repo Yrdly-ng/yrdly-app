@@ -59,6 +59,17 @@ CREATE POLICY invites_select_visible ON public.community_invites FOR SELECT TO a
 );
 GRANT SELECT ON public.community_invites TO authenticated;
 
+-- The earlier community-access migration runs before this table exists, so
+-- attach its restrictive approval controls here once invitations are created.
+DROP POLICY IF EXISTS approved_community_only ON public.community_invites;
+CREATE POLICY approved_community_only ON public.community_invites AS RESTRICTIVE FOR ALL TO authenticated,anon
+USING (private.community_is_approved(community_id))
+WITH CHECK (private.community_is_approved(community_id));
+DROP TRIGGER IF EXISTS enforce_approved_community ON public.community_invites;
+CREATE TRIGGER enforce_approved_community
+BEFORE INSERT OR UPDATE OR DELETE ON public.community_invites
+FOR EACH ROW EXECUTE FUNCTION private.guard_approved_community_write();
+
 CREATE OR REPLACE FUNCTION private.community_role(cid uuid, uid uuid) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   SELECT CASE WHEN NOT public.is_current_session_active() OR uid IS DISTINCT FROM auth.uid() THEN NULL
