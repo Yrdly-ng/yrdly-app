@@ -31,13 +31,9 @@ export default function DeleteAccountPage() {
     setLoading(true);
 
     try {
-      const { error } = await supabase
-        .from('users')
-        .update({
-          delete_requested: true,
-          delete_requested_at: new Date().toISOString(),
-        })
-        .eq('id', user.id);
+      const { error } = await supabase.functions.invoke('account-deletion', {
+        body: { action: 'request' },
+      });
 
       if (error) throw error;
 
@@ -76,12 +72,12 @@ export default function DeleteAccountPage() {
             <CardTitle className="text-xl font-yrdly-display">Account Deletion Request</CardTitle>
           </div>
           <CardDescription className="text-base text-[var(--yrdly-label)]">
-            Submitting an account deletion request will schedule your account and all associated data (posts, messages, transaction history) to be permanently deleted from our servers.
+            Submitting this request immediately suspends access to your account. Our team will review outstanding transactions, payouts, bookings and other retention obligations before completing erasure.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-[var(--yrdly-label)]">
-            This action is irreversible. For security reasons, the deletion process may take up to 30 days to complete, but you will lose access to your account immediately.
+            Your profile and personal data will be erased or anonymised where permitted. Financial, safety and legally required records may be retained in a pseudonymised form. Business ownership, active payments or unresolved cases must be settled or transferred first.
           </p>
 
           <AlertDialog>
@@ -95,7 +91,7 @@ export default function DeleteAccountPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle className="font-yrdly-display">Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription className="text-[var(--yrdly-label)]">
-                  This action cannot be undone. All your data, messages, posts, and transactions will be permanently scheduled for deletion.
+                  Your account will be suspended immediately. Personal profile data, private messages, posts and account-owned media will be erased or anonymised after retention checks. Required transaction and safety records may remain.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
