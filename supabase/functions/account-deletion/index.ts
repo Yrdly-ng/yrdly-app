@@ -314,7 +314,6 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     phone: null,
     phone_verified: false,
     phone_verified_at: null,
-    delete_requested: false,
     home_state: null,
     home_lga: null,
     home_ward: null,
@@ -550,6 +549,9 @@ Deno.serve(async (req: Request) => {
     // Preserve completed financial/audit records, but remove delivery and payout PII.
     const { error: signOutError } = await admin.auth.admin.deleteUser(targetId);
     if (signOutError && !/user not found/i.test(signOutError.message)) throw signOutError;
+
+    const { error: queueError } = await admin.from("users").update({ delete_requested: false }).eq("id", targetId);
+    failIf(queueError, "Could not close the completed deletion request");
 
     const { error: completeError } = await admin.from("account_deletion_audit").update({
       status: "completed",
