@@ -524,7 +524,13 @@ Deno.serve(async (req: Request) => {
     try {
       if (await hasRows(admin, table, build)) blockers.push(label);
     } catch (error) {
-      return json({ error: error instanceof Error ? error.message : "Retention checks failed" }, 503);
+      const message = error instanceof Error ? error.message : "Retention checks failed";
+      await admin.from("account_deletion_audit").update({
+        status: "failed",
+        retention_reason: message.slice(0, 1000),
+        updated_at: new Date().toISOString(),
+      }).eq("id", caseId);
+      return json({ error: message, status: "failed" }, 503);
     }
   }
 
@@ -555,21 +561,13 @@ Deno.serve(async (req: Request) => {
     // so legally required financial, escrow, ticketing and audit records stay intact.
     await erasePersonalData(admin, targetId, target.payluk_customer_id || null);
 
-    const { data: erasureResult, error: erasureError } = await admin.rpc("complete_account_erasure", {
+    const { data: erasureResult, error: erasureError } = await admin.rpc("complete_account_erasure_for_case", {
       p_user_id: targetId,
       p_operator_user_id: actorId,
       p_storage_objects_deleted: storageObjectsRemoved,
+      p_case_id: caseId,
     });
     failIf(erasureError, "Could not revoke authentication and complete profile erasure");
-
-    const { error: completeError } = await admin.from("account_deletion_audit").update({
-      status: "completed",
-      processed_at: new Date().toISOString(),
-      retention_reason: "Completed financial and moderation records remain pseudonymised against a non-authenticating Deleted User tombstone where retention is required.",
-      result: { storage_objects_removed: storageObjectsRemoved, authentication_disabled: true, identity_tombstone_retained: true, personal_profile_anonymised: true },
-      updated_at: new Date().toISOString(),
-    }) .eq("id", caseId);
-    failIf(completeError, "Could not record deletion completion");
 
     return json({ success: true, status: "completed", storage_objects_removed: storageObjectsRemoved, erasure: erasureResult });
   } catch (error) {
