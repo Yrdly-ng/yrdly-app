@@ -12,6 +12,8 @@ on:
       - 'playwright.qa.config.ts'
       - 'qa-scripts/**'
       - 'tests/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/mobile-web-visual-review.yml'
   workflow_dispatch:
 
