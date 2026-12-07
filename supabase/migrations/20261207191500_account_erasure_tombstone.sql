@@ -39,6 +39,9 @@ begin
   v_requested_at := v_user.delete_requested_at;
   v_deleted_email := 'deleted+' || replace(p_user_id::text, '-', '') || '@deleted.yrdly.invalid';
 
+  delete from auth.one_time_tokens where user_id = p_user_id;
+  delete from auth.identities where user_id = p_user_id;
+  delete from auth.mfa_factors where user_id = p_user_id;
   delete from auth.refresh_tokens where user_id = p_user_id::text;
   get diagnostics v_refresh_deleted = row_count;
   delete from auth.sessions where user_id = p_user_id;
@@ -48,6 +51,10 @@ begin
   set email = v_deleted_email, phone = null,
       encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf')),
       raw_user_meta_data = jsonb_build_object('account_deleted', true),
+      raw_app_meta_data = jsonb_build_object('account_deleted', true),
+      email_confirmed_at = null,
+      phone_confirmed_at = null,
+      confirmed_at = null,
       banned_until = now() + interval '100 years', deleted_at = now(),
       confirmation_token = '', recovery_token = '',
       email_change_token_new = '', email_change_token_current = '', email_change = '',
