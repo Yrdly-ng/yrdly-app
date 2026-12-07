@@ -27,7 +27,7 @@ const check = async (name, run) => {
     results.push({ name, passed: true });
     console.log(`PASS ${name}`);
   } catch (error) {
-    throw new Error(`${name}: ${error.message}`);
+    throw new Error(`${name}: ${error.message}`, { cause: error });
   }
 };
 const role = (client, userId) => client.rpc('is_community_mod_or_admin', { p_community_id: communityId, p_user_id: userId });
