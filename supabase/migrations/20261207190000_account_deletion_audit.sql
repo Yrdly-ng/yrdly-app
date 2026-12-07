@@ -23,3 +23,20 @@ create index if not exists account_deletion_audit_status_requested_idx
 alter table public.account_deletion_audit enable row level security;
 revoke all on public.account_deletion_audit from public, anon, authenticated;
 grant all on public.account_deletion_audit to service_role;
+
+-- Return only object paths owned by the requested account. The Edge Function
+-- removes these through the Storage API (never by deleting storage.objects rows).
+create or replace function public.account_deletion_storage_objects(p_user_id uuid)
+returns table(bucket_id text, name text)
+language sql
+security definer
+set search_path = ''
+as $$
+  select o.bucket_id, o.name
+  from storage.objects o
+  where o.owner = p_user_id
+     or o.owner_id = p_user_id::text;
+$$;
+
+revoke all on function public.account_deletion_storage_objects(uuid) from public, anon, authenticated;
+grant execute on function public.account_deletion_storage_objects(uuid) to service_role;
