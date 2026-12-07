@@ -34,11 +34,18 @@ async function hasRows(admin: any, table: string, build: (query: any) => any) {
 }
 
 async function removeOwnedStorage(admin: any, userId: string) {
-  const { data: objects, error } = await admin.rpc("list_account_storage_objects", { p_user_id: userId });
-  failIf(error, "Could not inspect user-owned uploads");
+  // PostgREST caps each response page. Gather every page before deleting so
+  // removing an early page cannot shift later objects past the offset.
+  const objects: any[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await admin.rpc("list_account_storage_objects", { p_user_id: userId }).range(offset, offset + 999);
+    failIf(error, "Could not inspect user-owned uploads");
+    objects.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
 
   const byBucket = new Map<string, string[]>();
-  for (const object of objects || []) {
+  for (const object of objects) {
     if (!ERASABLE_BUCKETS.has(object.bucket_id) || !object.name) continue;
     const names = byBucket.get(object.bucket_id) || [];
     names.push(object.name);
