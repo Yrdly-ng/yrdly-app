@@ -592,7 +592,7 @@ Deno.serve(async (req: Request) => {
       "and(buyer_id.eq." + targetId + ",provider_status.neq.COMPLETED,refund_confirmed_at.is.null)"
     )],
     ["active ticket checkout reservation", "ticket_checkout_reservations", (q) => q.eq("buyer_id", targetId).gt("expires_at", new Date().toISOString())],
-    ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
+    ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling", "funds_held", "processing", "reconciliation_required"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
     ["unsettled business orders", "business_orders", (q) => q.not("status", "in", '("completed","cancelled","refunded")').or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["unresolved dispute evidence", "disputes", (q) => q.eq("opened_by", targetId).not("status", "in", '("resolved","closed","cancelled")')],
