@@ -29,7 +29,7 @@ create or replace function search_posts_by_distance(
 ) returns setof public.posts
 language sql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
   select *
   from public.posts
