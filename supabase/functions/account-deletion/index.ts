@@ -50,9 +50,14 @@ async function removeOwnedStorage(admin: any, userId: string) {
   return [...grouped.values()].reduce((total, paths) => total + paths.length, 0);
 }
 
-async function erasePersonalData(admin: any, userId: string) {
+async function erasePersonalData(admin: any, userId: string, paylukCustomerId: string | null) {
   const id = userId;
   const now = new Date().toISOString();
+
+  if (paylukCustomerId) {
+    const { error } = await admin.from("payluk_customer_operation_locks").delete().eq("customer_id", paylukCustomerId);
+    failIf(error, "Could not clear Payluk customer operation locks");
+  }
 
   // Remove private communications and transient account/device data.
   const deletes: Array<[string, string, string]> = [
@@ -77,6 +82,7 @@ async function erasePersonalData(admin: any, userId: string) {
     ["phone_verification_challenges", "user_id", id],
     ["rate_limits", "user_id", id],
     ["business_staff", "user_id", id],
+    ["seller_accounts", "user_id", id],
     ["community_memberships", "user_id", id],
     ["community_join_requests", "user_id", id],
     ["conversation_members", "user_id", id],
@@ -153,6 +159,24 @@ async function erasePersonalData(admin: any, userId: string) {
     updated_at: now,
   }).eq("author_id", id);
   failIf(communityCommentsError, "Could not redact community comments");
+
+  const { error: blogError } = await admin.from("blog_posts").update({
+    created_by: null,
+    author_name: "YRDLY Editorial Team",
+    author_role: "Editorial",
+    updated_at: now,
+  }).eq("created_by", id);
+  failIf(blogError, "Could not anonymise authored editorial metadata");
+
+  const { error: cancellationDeliveryError } = await admin.from("event_cancellation_deliveries").update({
+    attendee_name: "Deleted User",
+    email: null,
+    recipient_key: "deleted:" + id,
+    last_error: null,
+    lease_token: null,
+    locked_until: null,
+  }).eq("buyer_id", id);
+  failIf(cancellationDeliveryError, "Could not anonymise event cancellation delivery records");
 
   const { error: businessReviewsError } = await admin.from("business_reviews").update({
     user_id: null,
@@ -252,6 +276,9 @@ async function erasePersonalData(admin: any, userId: string) {
     home_lng: null,
     payluk_customer_id: null,
     home_location_geom: null,
+    no_show_count: 0,
+    late_cancellation_count: 0,
+    is_flagged: false,
     is_suspended: true,
     is_banned: false,
     status: "deleted",
@@ -382,7 +409,7 @@ Deno.serve(async (req: Request) => {
   if (targetId === actorId) return json({ error: "An administrator cannot finalize their own account deletion" }, 409);
 
   const { data: target, error: targetError } = await admin.from("users")
-    .select("id,is_admin,delete_requested,status,delete_requested_at")
+    .select("id,is_admin,delete_requested,status,delete_requested_at,payluk_customer_id")
     .eq("id", targetId)
     .maybeSingle();
   if (targetError || !target) return json({ error: "Deletion request not found" }, 404);
@@ -426,6 +453,8 @@ Deno.serve(async (req: Request) => {
     ["business ownership", "businesses", (q) => q.eq("owner_id", targetId)],
     ["event ownership", "events", (q) => q.eq("organizer_id", targetId)],
     ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
+    ["active safety alert ownership", "alerts", (q) => q.eq("created_by", targetId).eq("is_resolved", false)],
+    ["event cancellation delivery", "event_cancellation_deliveries", (q) => q.eq("buyer_id", targetId)],
     ["pending community ownership transfer", "community_ownership_transfers", (q) => q.or("offered_by.eq." + targetId + ",recipient_id.eq." + targetId)],
     ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
@@ -468,7 +497,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const storageObjectsRemoved = await removeOwnedStorage(admin, targetId);
-    await erasePersonalData(admin, targetId);
+    await erasePersonalData(admin, targetId, target.payluk_customer_id || null);
 
     // Preserve completed financial/audit records, but remove delivery and payout PII.
     const { error: signOutError } = await admin.auth.admin.deleteUser(targetId);
