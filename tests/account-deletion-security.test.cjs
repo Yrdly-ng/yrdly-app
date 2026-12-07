@@ -35,6 +35,7 @@ test('erasure revokes auth sessions and keeps a pseudonymous tombstone for retai
   assert.match(erasureMigration, /DELETE FROM auth\.sessions WHERE user_id = p_user_id/i);
   assert.match(erasureMigration, /UPDATE auth\.users[\s\S]*deleted_at = now\(\)/i);
   assert.match(erasureMigration, /email = v_deleted_email/i);
+  assert.doesNotMatch(erasureMigration, /,\\s*confirmed_at\\s*=/i);
   assert.match(erasureMigration, /name = 'Deleted User'/i);
   assert.match(erasureMigration, /account_erased_at = now\(\)/i);
   assert.match(erasureMigration, /identity_tombstone_retained/i);
