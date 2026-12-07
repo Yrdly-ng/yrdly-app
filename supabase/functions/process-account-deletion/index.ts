@@ -368,6 +368,19 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     updated_at: now,
   }).eq("id", id);
   failIf(profileError, "Could not anonymise public profile");
+
+  const { error: userMetadataError } = await admin.from("users").update({
+    is_admin: false,
+    role: "user",
+    verified_seller: false,
+    rating: 0,
+    review_count: 0,
+    no_show_count: 0,
+    late_cancellation_count: 0,
+    email_reminders_enabled: false,
+    digest_reminder_sent_at: null,
+  }).eq("id", id);
+  failIf(userMetadataError, "Could not clear retained profile reputation metadata");
 }
 
 Deno.serve(async (req: Request) => {
