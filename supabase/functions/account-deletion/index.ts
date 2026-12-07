@@ -345,7 +345,7 @@ Deno.serve(async (req: Request) => {
     return json({ success: true, status: "pending" });
   }
 
-  if (body.action !== "finalize" || typeof body.user_id !== "string") {
+  if (!["list", "finalize"].includes(body.action || "")) {
     return json({ error: "Invalid action" }, 400);
   }
 
@@ -355,6 +355,27 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
   if (actorError || !actor?.is_admin) return json({ error: "Administrator access required" }, 403);
 
+  if (body.action === "list") {
+    const { data: pendingUsers, error: pendingError } = await admin.from("users")
+      .select("id,name,email,phone,avatar_url,created_at,delete_requested_at")
+      .eq("delete_requested", true)
+      .order("delete_requested_at", { ascending: false, nullsFirst: false });
+    failIf(pendingError, "Could not load pending deletion requests");
+    const { data: cases, error: auditError } = await admin.from("account_deletion_audit")
+      .select("user_id,status,retention_reason,requested_at")
+      .in("status", ["pending", "blocked", "processing", "failed"]);
+    failIf(auditError, "Could not load deletion case statuses");
+    const byUser = new Map((cases || []).map((item: any) => [item.user_id, item]));
+    return json({
+      requests: (pendingUsers || []).map((item: any) => ({
+        ...item,
+        deletion_status: (byUser.get(item.id) as any)?.status || "pending",
+        retention_reason: (byUser.get(item.id) as any)?.retention_reason || null,
+      })),
+    });
+  }
+
+  if (typeof body.user_id !== "string") return json({ error: "Invalid target account" }, 400);
   const targetId = body.user_id;
   if (targetId === actorId) return json({ error: "An administrator cannot finalize their own account deletion" }, 409);
 
