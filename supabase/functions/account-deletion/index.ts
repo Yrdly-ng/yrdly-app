@@ -167,7 +167,7 @@ async function erasePersonalData(admin: any, userId: string) {
 
   const { error: bookingError } = await admin.from("bookings").update({
     notes: null,
-  }).eq("customer_id", id);
+  }).or("customer_id.eq." + id + ",staff_id.eq." + id);
   failIf(bookingError, "Could not redact retained booking notes");
 
   const { error: escrowError } = await admin.from("escrow_transactions").update({
@@ -423,6 +423,7 @@ Deno.serve(async (req: Request) => {
     ["business ownership", "businesses", (q) => q.eq("owner_id", targetId)],
     ["event ownership", "events", (q) => q.eq("organizer_id", targetId)],
     ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
+    ["pending community ownership transfer", "community_ownership_transfers", (q) => q.or("offered_by.eq." + targetId + ",recipient_id.eq." + targetId)],
     ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
     ["unsettled business orders", "business_orders", (q) => q.not("status", "in", '("completed","cancelled","refunded")').or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
