@@ -131,7 +131,7 @@ jobs:
     concurrency:
       group: isolated-yrdly-qa
       cancel-in-progress: false
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     # Install the lockfile-pinned browsers directly on the runner so setup
     # failures are reported as named steps instead of container initialization.
     environment: yrdly-qa
