@@ -95,7 +95,7 @@ export default function DeleteAccountPage() {
             <CardTitle className="text-xl font-yrdly-display">Account Deletion Request</CardTitle>
           </div>
           <CardDescription className="text-base text-[var(--yrdly-label)]">
-            Submitting a request starts YRDLY's account-erasure review. Our team will remove personal data that is not required to be retained for legal, financial, security or fraud-prevention obligations.
+            Submitting a request starts YRDLY&apos;s account-erasure review. Our team will remove personal data that is not required to be retained for legal, financial, security or fraud-prevention obligations.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
