@@ -12,3 +12,20 @@ ON CONFLICT (id) DO UPDATE SET
   public = false,
   file_size_limit = EXCLUDED.file_size_limit,
   allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- The group-chat deletion trigger relies on this function. It is defined here
+-- before later security migrations revoke direct execution from client roles.
+CREATE OR REPLACE FUNCTION public.reset_conversation_deleted_by()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  UPDATE public.conversations
+  SET deleted_by = '{}'::text[],
+      updated_at = NOW()
+  WHERE id = NEW.conversation_id;
+  RETURN NEW;
+END;
+$function$;
