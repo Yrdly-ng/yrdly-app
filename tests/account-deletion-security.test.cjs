@@ -4,7 +4,7 @@ const fs = require('node:fs');
 
 const auditMigration = fs.readFileSync('supabase/migrations/20261207190000_account_deletion_audit.sql', 'utf8');
 const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_account_erasure_tombstone.sql', 'utf8');
-const authFixMigration = fs.readFileSync('supabase/migrations/20261207193500_fix_generated_auth_confirmed_at.sql', 'utf8');
+const authFixMigration = fs.readFileSync('supabase/migrations/20261207193512_fix_generated_auth_confirmed_at.sql', 'utf8');
 const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
