@@ -366,12 +366,13 @@ Deno.serve(async (req: Request) => {
       .in("status", ["pending", "blocked", "processing", "failed"])
       .order("requested_at", { ascending: true });
     failIf(auditError, "Could not load deletion case statuses");
-    const byUser = new Map((cases || []).map((item: any) => [item.user_id, item]));
+    const byUser: Record<string, any> = {};
+    for (const item of cases || []) byUser[item.user_id] = item;
     return json({
       requests: (pendingUsers || []).map((item: any) => ({
         ...item,
-        deletion_status: (byUser.get(item.id) as any)?.status || "pending",
-        retention_reason: (byUser.get(item.id) as any)?.retention_reason || null,
+        deletion_status: byUser[item.id]?.status || "pending",
+        retention_reason: byUser[item.id]?.retention_reason || null,
       })),
     });
   }
@@ -418,6 +419,8 @@ Deno.serve(async (req: Request) => {
     return json({ error: "This deletion is already being processed. Retry after 15 minutes if it remains stuck." }, 409);
   }
 
+  if (!caseId) return json({ error: "Deletion audit case could not be created" }, 503);
+
   const blockers: string[] = [];
   const checks: Array<[string, string, (query: any) => any]> = [
     ["business ownership", "businesses", (q) => q.eq("owner_id", targetId)],
@@ -446,20 +449,22 @@ Deno.serve(async (req: Request) => {
 
   if (blockers.length) {
     const reason = "Manual review required before erasure: " + blockers.join(", ") + ".";
-    await admin.from("account_deletion_audit").update({
+    const { error: blockedError } = await admin.from("account_deletion_audit").update({
       status: "blocked",
       retention_reason: reason,
       updated_at: new Date().toISOString(),
-    }) .eq("id", caseId);
+    }).eq("id", caseId);
+    failIf(blockedError, "Could not record the retention hold");
     return json({ error: reason, status: "blocked", blockers }, 409);
   }
 
-  await admin.from("account_deletion_audit").update({
+  const { error: processingError } = await admin.from("account_deletion_audit").update({
     status: "processing",
     processed_by: actorId,
     retention_reason: null,
     updated_at: new Date().toISOString(),
-  }) .eq("id", caseId);
+  }).eq("id", caseId);
+  failIf(processingError, "Could not mark the deletion case as processing");
 
   try {
     const storageObjectsRemoved = await removeOwnedStorage(admin, targetId);
