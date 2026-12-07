@@ -2,9 +2,9 @@
 -- Additive prerequisites; install in QA before deploying the matching settlement handlers.
 BEGIN;
 ALTER TABLE public.dispute_resolution_operations
- ADD COLUMN provider_plan jsonb,
- ADD COLUMN provider_settlement jsonb;
-ALTER TABLE public.disputes ADD COLUMN provider_settlement jsonb;
+ ADD COLUMN IF NOT EXISTS provider_plan jsonb,
+ ADD COLUMN IF NOT EXISTS provider_settlement jsonb;
+ALTER TABLE public.disputes ADD COLUMN IF NOT EXISTS provider_settlement jsonb;
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.disputes d JOIN public.escrow_transactions t ON t.id=d.transaction_id
    WHERE d.status='resolved' AND d.refund_amount>0 AND d.seller_amount>0 AND t.status='completed') THEN
