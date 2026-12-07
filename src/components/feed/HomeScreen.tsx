@@ -492,7 +492,7 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
                 unoptimized
               />
             ) : (
-              <span className="text-sm font-bold text-[#82DB7E] font-yrdly-display">
+              <span className="text-sm font-bold text-[var(--yrdly-action)] font-yrdly-display">
                 {profile?.name?.charAt(0)?.toUpperCase() ||
                   user?.email?.charAt(0)?.toUpperCase() ||
                   "?"}

@@ -198,7 +198,7 @@ export default function PayoutSettingsPage() {
                 </p>
               </div>
               <div className="px-2.5 py-1 rounded-[8px] bg-[rgba(130,219,126,0.1)] border border-[rgba(130,219,126,0.2)]">
-                <span className="text-[11px] font-bold text-[#82DB7E] font-yrdly-display uppercase">
+                <span className="text-[11px] font-bold text-[var(--yrdly-action)] font-yrdly-display uppercase">
                   ACTIVE
                 </span>
               </div>
@@ -209,7 +209,7 @@ export default function PayoutSettingsPage() {
             </p>
 
             <div className="flex items-center gap-1.5 pt-1 text-[12px] text-[var(--yrdly-label)] font-yrdly-body">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#82DB7E]" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--yrdly-action)]" />
               <span>Verified by Payluk</span>
             </div>
           </div>
@@ -344,7 +344,7 @@ export default function PayoutSettingsPage() {
                 {step === "verifying" && (
                   <div className="w-5 h-5 border-2 border-[#82DB7E] border-t-transparent rounded-full animate-spin" />
                 )}
-                {step === "confirmed" && <Check className="w-5 h-5 text-[#82DB7E]" />}
+                {step === "confirmed" && <Check className="w-5 h-5 text-[var(--yrdly-action)]" />}
               </div>
               <p className="text-[12px] text-[var(--yrdly-label)] mt-1.5 ml-1 font-yrdly-body">
                 {accountNumber.length}/10 digits
@@ -362,7 +362,7 @@ export default function PayoutSettingsPage() {
             {step === "confirmed" && (
               <div className="flex items-center gap-4 px-4 py-4 bg-[rgba(130,219,126,0.06)] border border-[rgba(130,219,126,0.25)] rounded-[18px]">
                 <div className="w-10 h-10 rounded-full bg-[rgba(130,219,126,0.1)] border border-[rgba(130,219,126,0.25)] flex items-center justify-center flex-shrink-0">
-                  <Check className="w-5 h-5 text-[#82DB7E]" />
+                  <Check className="w-5 h-5 text-[var(--yrdly-action)]" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[11px] text-[var(--yrdly-label)] mb-0.5 font-yrdly-body">
@@ -371,7 +371,7 @@ export default function PayoutSettingsPage() {
                   <p className="text-[18px] font-bold text-[var(--yrdly-text)] truncate font-yrdly-display">
                     {resolvedName}
                   </p>
-                  <p className="text-[12px] text-[#82DB7E] mt-0.5 font-yrdly-body">
+                  <p className="text-[12px] text-[var(--yrdly-action)] mt-0.5 font-yrdly-body">
                     Verified by Payluk ✓
                   </p>
                 </div>

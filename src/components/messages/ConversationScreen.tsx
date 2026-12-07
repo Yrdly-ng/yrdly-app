@@ -1174,7 +1174,7 @@ export function ConversationScreen({
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full min-h-[300px] py-12 px-4 text-center">
             <div className="w-16 h-16 rounded-full bg-[#82DB7E]/10 border border-[#82DB7E]/20 flex items-center justify-center mb-3">
-              <MessageCircle className="w-8 h-8 text-[#82DB7E]" />
+              <MessageCircle className="w-8 h-8 text-[var(--yrdly-action)]" />
             </div>
             <p className="text-foreground text-base font-bold font-yrdly-display">
               No messages yet

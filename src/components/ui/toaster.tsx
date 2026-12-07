@@ -28,7 +28,7 @@ export function Toaster() {
                   "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border shadow-inner transition-all",
                   isDestructive
                     ? "bg-red-500/15 border-red-500/30 text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.2)]"
-                    : "bg-[#82DB7E]/15 border-[#82DB7E]/30 text-[#82DB7E] shadow-[0_0_12px_rgba(130,219,126,0.2)]"
+                    : "bg-[#82DB7E]/15 border-[#82DB7E]/30 text-[var(--yrdly-action)] shadow-[0_0_12px_rgba(130,219,126,0.2)]"
                 )}
               >
                 {isDestructive ? (

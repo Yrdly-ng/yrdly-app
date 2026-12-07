@@ -207,7 +207,7 @@ export function CatalogItemScreen({
                 {business.name}
                 {((business as any).verified_seller ||
                   (business as any).is_verified) && (
-                  <BadgeCheck className="w-4 h-4 text-[#82DB7E] fill-[#82DB7E]/20 shrink-0" />
+                  <BadgeCheck className="w-4 h-4 text-[var(--yrdly-action)] fill-[#82DB7E]/20 shrink-0" />
                 )}
               </h3>
               <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">

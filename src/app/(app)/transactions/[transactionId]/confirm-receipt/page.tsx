@@ -115,7 +115,7 @@ export default function ConfirmReceiptPage() {
               <circle cx="96" cy="96" r="90" fill="none" className="stroke-[#82db7e] stroke-[6px]" strokeLinecap="round" strokeDasharray="565.48" strokeDashoffset={strokeOffset}></circle>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center pt-2">
-              <span className="font-brand text-[2.5rem] text-primary leading-none" style={{ fontFamily: "Jersey 25, cursive" }}>{timerDisplay}</span>
+              <span className="font-brand text-[2.5rem] text-primary leading-none" style={{ fontFamily: "var(--yrdly-font-display)" }}>{timerDisplay}</span>
             </div>
           </div>
           <p className="font-editorial text-[0.6875rem] text-on-surface-variant mt-4 uppercase tracking-widest text-center">

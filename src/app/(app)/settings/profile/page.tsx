@@ -124,7 +124,7 @@ export default function EditProfilePage() {
           disabled={loading}
           className={`h-9 px-5 rounded-full text-xs font-bold font-yrdly-display transition-all ${
             saved
-              ? "bg-[#82DB7E]/15 border border-[#82DB7E] text-[#82DB7E]"
+              ? "bg-[#82DB7E]/15 border border-[#82DB7E] text-[var(--yrdly-action)]"
               : "bg-[#82DB7E] text-black hover:opacity-90 active:scale-95"
           } disabled:opacity-50`}
         >
@@ -165,7 +165,7 @@ export default function EditProfilePage() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="text-xs font-semibold text-[#82DB7E] hover:underline font-yrdly-body"
+            className="text-xs font-semibold text-[var(--yrdly-action)] hover:underline font-yrdly-body"
           >
             Change photo
           </button>
@@ -200,7 +200,7 @@ export default function EditProfilePage() {
               USERNAME
             </label>
             <div className="flex items-center h-14 px-4 rounded-2xl bg-card border border-[var(--yrdly-glass-border)] focus-within:border-[#82DB7E]/40 transition-all">
-              <span className="text-base font-bold text-[#82DB7E] font-yrdly-display mr-1">@</span>
+              <span className="text-base font-bold text-[var(--yrdly-action)] font-yrdly-display mr-1">@</span>
               <input
                 type="text"
                 value={handle}
@@ -271,7 +271,7 @@ export default function EditProfilePage() {
                     {(authProfile as any)?.phone || user?.phone || "Verified Number"}
                   </span>
                 </div>
-                <div className="flex items-center gap-1 text-[#82DB7E] text-xs font-semibold">
+                <div className="flex items-center gap-1 text-[var(--yrdly-action)] text-xs font-semibold">
                   <Check className="w-3.5 h-3.5" />
                   <span>Verified</span>
                 </div>

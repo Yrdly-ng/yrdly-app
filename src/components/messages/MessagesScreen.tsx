@@ -115,7 +115,7 @@ function ConversationItem({
             unoptimized
           />
         ) : (
-          <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg font-yrdly-display bg-[#82DB7E]/10 text-[#82DB7E]">
+          <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg font-yrdly-display bg-[#82DB7E]/10 text-[var(--yrdly-action)]">
             {item.participantName.charAt(0).toUpperCase()}
           </div>
         )}
@@ -581,7 +581,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                   setSearching(false);
                   setSearchQuery("");
                 }}
-                className="text-sm font-semibold text-[#82DB7E] hover:opacity-80"
+                className="text-sm font-semibold text-[var(--yrdly-action)] hover:opacity-80"
               >
                 Cancel
               </button>
@@ -697,7 +697,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                     className={cn(
                       "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all border flex-shrink-0",
                       active
-                        ? "bg-[#82DB7E]/10 border-[#82DB7E]/30 text-[#82DB7E] font-bold"
+                        ? "bg-[#82DB7E]/10 border-[#82DB7E]/30 text-[var(--yrdly-action)] font-bold"
                         : "bg-transparent border-[var(--yrdly-glass-border)] text-foreground/75 hover:text-foreground",
                     )}
                   >
@@ -729,7 +729,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           ) : filteredConversations.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full px-6 text-center gap-4">
               <div className="w-16 h-16 rounded-3xl bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center">
-                <MessageSquare className="w-8 h-8 text-[#82DB7E]" />
+                <MessageSquare className="w-8 h-8 text-[var(--yrdly-action)]" />
               </div>
               <div>
                 <h3 className="text-base font-bold font-yrdly-display text-foreground mb-1">
@@ -782,7 +782,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           />
         ) : (
           <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-[var(--yrdly-dark)]">
-            <div className="w-20 h-20 rounded-3xl bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center mb-4 text-[#82DB7E]">
+            <div className="w-20 h-20 rounded-3xl bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center mb-4 text-[var(--yrdly-action)]">
               <MessageSquare className="w-10 h-10" />
             </div>
             <h2 className="text-xl font-bold font-yrdly-display text-foreground mb-1">

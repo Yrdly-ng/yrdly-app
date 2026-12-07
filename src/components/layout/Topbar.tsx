@@ -53,10 +53,10 @@ export function Topbar({
     >
       <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3 md:gap-4">
         <Link href="/home" className="flex shrink-0 items-center gap-2">
-          <span className="hidden font-wordmark text-2xl tracking-tight text-[#82DB7E] min-[380px]:inline">
+          <span className="hidden font-wordmark text-2xl tracking-tight text-[var(--yrdly-action)] min-[380px]:inline">
             YRDLY
           </span>
-          <span className="font-wordmark text-2xl tracking-tight text-[#82DB7E] min-[380px]:hidden" aria-label="YRDLY">
+          <span className="font-wordmark text-2xl tracking-tight text-[var(--yrdly-action)] min-[380px]:hidden" aria-label="YRDLY">
             Y
           </span>
         </Link>

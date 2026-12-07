@@ -80,7 +80,7 @@ export default function AdminCreateAlertPage() {
     return (
       <div className="min-h-screen bg-[var(--yrdly-dark)] flex flex-col items-center justify-center p-6 text-center text-foreground font-yrdly-body space-y-4">
         <div className="w-18 h-18 rounded-3xl bg-[#82DB7E]/10 border border-[#82DB7E]/25 flex items-center justify-center p-4">
-          <Check className="w-10 h-10 text-[#82DB7E]" />
+          <Check className="w-10 h-10 text-[var(--yrdly-action)]" />
         </div>
         <h1 className="text-2xl font-bold font-yrdly-display">Alert Submitted</h1>
         <p className="text-sm text-[var(--yrdly-label)] max-w-sm">

@@ -45,7 +45,7 @@ import TextareaAutosize from 'react-textarea-autosize';
 /* ─── design tokens ─────────────────────────────────────────────── */
 const BG = 'var(--c-bg)';
 const CARD_BG = 'var(--c-card)';
-const FONT_RALEWAY = 'Figtree, sans-serif';
+const FONT_RALEWAY = 'var(--font-sans)';
 const FONT_PACIFICO = "var(--font-jersey25)";
 
 import { VerifiedBadge } from '@/components/VerifiedBadge';
@@ -465,8 +465,8 @@ export function CommentSection({
                             onClick={() => handleLikeComment(comment.id)} 
                             className="flex items-center gap-1.5 group"
                         >
-                            <Heart className={cn("w-3.5 h-3.5 transition-colors", isLiked ? "fill-[#82DB7E] text-[#82DB7E]" : "text-muted-foreground group-hover:text-[#82DB7E]")} />
-                            {comment.likeCount > 0 && <span className={cn("text-xs font-medium transition-colors", isLiked ? "text-[#82DB7E]" : "text-muted-foreground")}>{fmt(comment.likeCount)}</span>}
+                            <Heart className={cn("w-3.5 h-3.5 transition-colors", isLiked ? "fill-[var(--yrdly-action)] text-[var(--yrdly-action)]" : "text-muted-foreground group-hover:text-[var(--yrdly-action)]")} />
+                            {comment.likeCount > 0 && <span className={cn("text-xs font-medium transition-colors", isLiked ? "text-[var(--yrdly-action)]" : "text-muted-foreground")}>{fmt(comment.likeCount)}</span>}
                         </motion.button>
 
                         <button

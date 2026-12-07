@@ -597,7 +597,7 @@ export default function EventDetailPage() {
                 {(event.organizer as any)?.name || "Organizer"}
                 {((event.organizer as any)?.verified_seller ||
                   (event.organizer as any)?.is_verified) && (
-                  <BadgeCheck className="w-4 h-4 text-[#82DB7E] fill-[#82DB7E]/20 shrink-0" />
+                  <BadgeCheck className="w-4 h-4 text-[var(--yrdly-action)] fill-[#82DB7E]/20 shrink-0" />
                 )}
               </p>
             </div>

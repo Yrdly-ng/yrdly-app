@@ -222,7 +222,7 @@ export default function PayoutsDashboardPage() {
               className="w-8 h-8 rounded-[10px] flex items-center justify-center flex-shrink-0"
               style={{ backgroundColor: "rgba(130,219,126,0.08)" }}
             >
-              <Building2 className="w-4 h-4 text-[#82DB7E]" />
+              <Building2 className="w-4 h-4 text-[var(--yrdly-action)]" />
             </div>
             {bankInfo ? (
               <>
@@ -285,7 +285,7 @@ export default function PayoutsDashboardPage() {
             </h2>
             <button
               onClick={() => router.push("/settings/payout-settings")}
-              className="text-[12px] text-[#82DB7E] hover:underline font-yrdly-body"
+              className="text-[12px] text-[var(--yrdly-action)] hover:underline font-yrdly-body"
             >
               Change Bank
             </button>

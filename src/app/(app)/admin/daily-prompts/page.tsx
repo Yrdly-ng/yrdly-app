@@ -66,7 +66,7 @@ export default function AdminDailyPromptsPage() {
         </div>
       </section>
       {error&&<p role="alert" className="rounded-xl border border-red-500/30 p-3 text-red-400 text-sm">{error}</p>}
-      {message&&<p role="status" className="text-[#82DB7E] text-sm">{message}</p>}
+      {message&&<p role="status" className="text-[var(--yrdly-action)] text-sm">{message}</p>}
       {loading?<p>Loading editorial queue…</p>:
        <div className="space-y-3">{items.length===0?
          <p className="text-sm text-muted-foreground">No questions scheduled yet.</p>:items.map(item=>(

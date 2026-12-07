@@ -202,7 +202,7 @@ export default function LocationSettingsPage() {
         {/* Current Location Card */}
         <div className="flex items-center gap-3 p-4 bg-[var(--yrdly-surface)] border border-[var(--yrdly-glass-border)] rounded-[16px]">
           <div className="w-9 h-9 rounded-full bg-[rgba(130,219,126,0.1)] flex items-center justify-center flex-shrink-0">
-            <MapPin className="w-[18px] h-[18px] text-[#82DB7E]" />
+            <MapPin className="w-[18px] h-[18px] text-[var(--yrdly-action)]" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.8px] text-[var(--yrdly-muted)] mb-1 font-yrdly-body">
@@ -232,7 +232,7 @@ export default function LocationSettingsPage() {
 
         {/* Outside Nigeria warning */}
         {outsideNigeriaMsg && (
-          <div className="p-4 rounded-[16px] bg-[rgba(130,219,126,0.1)] border border-[rgba(130,219,126,0.3)] text-[13px] font-medium text-[#82DB7E]">
+          <div className="p-4 rounded-[16px] bg-[rgba(130,219,126,0.1)] border border-[rgba(130,219,126,0.3)] text-[13px] font-medium text-[var(--yrdly-action)]">
             It looks like you&apos;re currently outside Nigeria. Please select your home community below.
           </div>
         )}

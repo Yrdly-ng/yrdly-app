@@ -106,7 +106,7 @@ export default function ReviewPage() {
             {sellerName.charAt(0).toUpperCase()}
           </div>
           <div className="flex flex-col gap-1">
-            <h2 className="font-editorial font-bold text-lg leading-tight" style={{ fontFamily: "Raleway, sans-serif" }}>{sellerName}</h2>
+            <h2 className="font-editorial font-bold text-lg leading-tight" style={{ fontFamily: "var(--yrdly-font-display)" }}>{sellerName}</h2>
             <div className="flex">
               <span className="text-[0.625rem] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container">Seller</span>
             </div>
@@ -131,7 +131,7 @@ export default function ReviewPage() {
               </svg>
             ))}
           </div>
-          <p className="font-editorial text-primary-fixed-dim text-lg font-semibold" style={{ fontFamily: "Raleway, sans-serif" }}>
+          <p className="font-editorial text-primary-fixed-dim text-lg font-semibold" style={{ fontFamily: "var(--yrdly-font-display)" }}>
             {STAR_LABELS[display]}
           </p>
         </section>
@@ -143,7 +143,7 @@ export default function ReviewPage() {
               value={text}
               onChange={(e) => setText(e.target.value.slice(0, 120))}
               className="w-full bg-surface-container-high border-0 focus:ring-2 focus:ring-primary rounded-[11px] p-4 font-editorial italic font-light text-on-surface-variant placeholder:text-on-surface-variant/40 resize-none transition-all"
-              style={{ fontFamily: "Raleway, sans-serif" }}
+              style={{ fontFamily: "var(--yrdly-font-display)" }}
               placeholder="Share your experience... (optional)"
               rows={5}
             ></textarea>
@@ -168,7 +168,7 @@ export default function ReviewPage() {
                       ? "bg-[#06171B] border border-primary text-[#BBF7D0]" 
                       : "bg-surface-container border border-border/10 text-on-surface-variant hover:border-border/20"
                   }`}
-                  style={{ fontFamily: "Raleway, sans-serif" }}
+                  style={{ fontFamily: "var(--yrdly-font-display)" }}
                 >
                   {t}
                 </button>
@@ -183,14 +183,14 @@ export default function ReviewPage() {
             onClick={handleSubmit}
             disabled={!rating || loading}
             className="w-full py-4 bg-primary text-on-primary font-editorial font-bold text-lg rounded-full shadow-lg active:scale-95 transition-all disabled:opacity-50 disabled:active:scale-100"
-            style={{ fontFamily: "Raleway, sans-serif" }}
+            style={{ fontFamily: "var(--yrdly-font-display)" }}
           >
             {loading ? "Submitting..." : "Submit Review"}
           </button>
           <button 
             onClick={() => router.back()}
             className="text-outline font-editorial text-sm font-semibold hover:text-on-surface transition-colors"
-            style={{ fontFamily: "Raleway, sans-serif" }}
+            style={{ fontFamily: "var(--yrdly-font-display)" }}
           >
             Skip for now
           </button>

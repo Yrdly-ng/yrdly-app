@@ -422,7 +422,7 @@ export function PostDetailView({
                   <Heart
                     className={cn(
                       "w-5 h-5",
-                      isLiked && "fill-[#82DB7E] text-[#82DB7E]",
+                      isLiked && "fill-[var(--yrdly-action)] text-[var(--yrdly-action)]",
                     )}
                   />
                 </button>

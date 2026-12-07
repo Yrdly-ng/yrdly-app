@@ -520,7 +520,7 @@ export default function CreatePostPage() {
           )}
           {dailyPrompt && (
             <aside className="rounded-2xl border border-[#82DB7E]/30 bg-[#82DB7E]/10 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#82DB7E]">Answering today&apos;s question</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--yrdly-action)]">Answering today&apos;s question</p>
               <p className="mt-1 text-sm font-semibold">{dailyPrompt.question}</p>
               <p className="mt-1 text-xs text-[var(--yrdly-label)]">Your response will be a public neighbourhood post.</p>
             </aside>
@@ -532,7 +532,7 @@ export default function CreatePostPage() {
           )}
           {dailyChallenge && (
             <aside className="rounded-2xl border border-[#82DB7E]/30 bg-[#82DB7E]/10 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#82DB7E]">YRDLY challenge entry</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--yrdly-action)]">YRDLY challenge entry</p>
               <p className="mt-1 text-sm font-bold">{dailyChallenge.title}</p>
               <p className="mt-1 text-sm">{dailyChallenge.prompt}</p>
               <p className="mt-1 text-xs text-[var(--yrdly-label)]">Your response will be public and linked to this challenge.</p>

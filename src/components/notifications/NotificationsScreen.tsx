@@ -313,7 +313,7 @@ export function NotificationsScreen() {
         <button
           type="button"
           onClick={markAllRead}
-          className="px-3 py-1.5 rounded-xl border border-[var(--yrdly-glass-border)] bg-surface text-xs font-bold text-[#82DB7E] hover:bg-white/5 transition-all"
+          className="px-3 py-1.5 rounded-xl border border-[var(--yrdly-glass-border)] bg-surface text-xs font-bold text-[var(--yrdly-action)] hover:bg-white/5 transition-all"
         >
           Mark Read
         </button>
@@ -332,7 +332,7 @@ export function NotificationsScreen() {
                 className={cn(
                   "px-4 py-1.5 rounded-full text-xs font-semibold transition-all border flex-shrink-0",
                   active
-                    ? "bg-[#82DB7E]/10 border-[#82DB7E]/30 text-[#82DB7E] font-bold"
+                    ? "bg-[#82DB7E]/10 border-[#82DB7E]/30 text-[var(--yrdly-action)] font-bold"
                     : "bg-transparent border-[var(--yrdly-glass-border)] text-[var(--yrdly-label)] hover:text-foreground"
                 )}
               >
@@ -386,13 +386,13 @@ export function NotificationsScreen() {
                   {item.from_user_avatar ? (
                     <Avatar className="w-11 h-11">
                       <AvatarImage src={item.from_user_avatar} />
-                      <AvatarFallback className="bg-[#82DB7E]/10 text-[#82DB7E] font-bold font-yrdly-display">
+                      <AvatarFallback className="bg-[#82DB7E]/10 text-[var(--yrdly-action)] font-bold font-yrdly-display">
                         {item.from_user_name?.charAt(0).toUpperCase() || "N"}
                       </AvatarFallback>
                     </Avatar>
                   ) : (
                     <div className="w-11 h-11 rounded-full bg-[#82DB7E]/10 border border-[#82DB7E]/20 flex items-center justify-center">
-                      <Bell className="w-5 h-5 text-[#82DB7E]" />
+                      <Bell className="w-5 h-5 text-[var(--yrdly-action)]" />
                     </div>
                   )}
                   {isUnread && (

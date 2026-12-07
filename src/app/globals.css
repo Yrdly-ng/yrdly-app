@@ -4,11 +4,13 @@
 
 @layer base {
   :root {
-    --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-raleway: "Bricolage Grotesque", "Figtree", sans-serif;
-    --font-jersey25: "Bricolage Grotesque", "Figtree", sans-serif;
-    --font-pacifico: "Bricolage Grotesque", "Figtree", sans-serif;
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-raleway: "Outfit", "Inter", sans-serif;
+    --font-jersey25: "Outfit", "Inter", sans-serif;
+    --font-pacifico: "Outfit", "Inter", sans-serif;
     --font-mono: ui-monospace, monospace;
+    /* Legacy alias still used by inline styles; it is the body face. */
+    --font-work-sans: var(--font-sans);
     
     /* Emil Kowalski Spacing & Border Radius */
     --radius-sm: 6px;
@@ -36,25 +38,25 @@
     --safe-right: env(safe-area-inset-right, 0px);
 
     /* Light Theme (Clean, SaaS-like) */
-    --background: 240 5% 96%;        /* #F4F4F5 - Very subtle gray */
-    --foreground: 0 0% 9%;           /* #171717 - Near black */
+    --background: 60 17% 95%;        /* #F4F4F5 - Very subtle gray */
+    --foreground: 120 13% 7%;           /* #171717 - Near black */
     --card: 0 0% 100%;               /* #FFFFFF */
-    --card-foreground: 0 0% 9%;
+    --card-foreground: 120 13% 7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 9%;
-    --primary: 142 45% 39%;          /* #388E3C - Yrdly green */
+    --popover-foreground: 120 13% 7%;
+    --primary: 143 55% 31%;          /* #388E3C - Yrdly green */
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 5% 92%;         /* #EBEBEF */
-    --secondary-foreground: 0 0% 9%;
-    --muted: 240 5% 92%;
-    --muted-foreground: 240 4% 46%;  /* #71717A - Subtle text */
-    --accent: 142 45% 93%;
-    --accent-foreground: 142 45% 25%;
+    --secondary: 80 11% 92%;         /* #EBEBEF */
+    --secondary-foreground: 120 13% 7%;
+    --muted: 80 11% 92%;
+    --muted-foreground: 130 5% 38%;  /* #71717A - Subtle text */
+    --accent: 106 52% 94%;
+    --accent-foreground: 144 52% 24%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 100%;
-    --border: 240 6% 90%;            /* #E4E4E7 */
-    --input: 240 6% 90%;
-    --ring: 142 45% 39%;
+    --border: 80 11% 89%;            /* #E4E4E7 */
+    --input: 80 11% 82%;
+    --ring: 143 55% 31%;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -62,46 +64,48 @@
     --chart-5: 27 87% 67%;
     
     --sidebar: 0 0% 100%;
-    --sidebar-foreground: 240 4% 16%;
-    --sidebar-primary: 142 45% 39%;
+    --sidebar-foreground: 120 13% 12%;
+    --sidebar-primary: 143 55% 31%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 142 45% 93%;
-    --sidebar-accent-foreground: 142 45% 25%;
-    --sidebar-border: 240 6% 90%;
-    --sidebar-ring: 142 45% 39%;
+    --sidebar-accent: 106 52% 94%;
+    --sidebar-accent-foreground: 144 52% 24%;
+    --sidebar-border: 80 11% 89%;
+    --sidebar-ring: 143 55% 31%;
 
     /* Surface Tokens */
-    --surface-dim: #F4F4F5;
+    --surface-dim: #F6F6F2;
     --surface-container-lowest: #FFFFFF;
-    --surface-container-low: #FAFAFA;
-    --surface-container: #F4F4F5;
-    --surface-container-high: #E4E4E7;
-    --surface-container-highest: #D4D4D8;
-    --on-surface: #171717;
-    --on-surface-variant: #71717A;
+    --surface-container-low: #FAFAF7;
+    --surface-container: #F1F3EE;
+    --surface-container-high: #E6E8E2;
+    --surface-container-highest: #D5D9D1;
+    --on-surface: #111511;
+    --on-surface-variant: #5D665F;
 
     /* YRDLY Design Tokens (Light) */
-    --yrdly-font-display: "Bricolage Grotesque", "Figtree", sans-serif;
-    --yrdly-font-body: "Figtree", sans-serif;
+    --yrdly-font-display: "Outfit", "Inter", sans-serif;
+    --yrdly-font-body: "Inter", sans-serif;
     --yrdly-g: #82DB7E;
+    --yrdly-action: #237A45;
+    --yrdly-lime-tint: #EAF7E6;
     --yrdly-glow: rgba(130,219,126,0.26);
     --yrdly-glow-strong: rgba(130,219,126,0.45);
     --yrdly-dark: #FFFFFF;
-    --yrdly-surface-alt: #F9F9F9;
-    --yrdly-glass-bg: rgba(255,255,255,0.74);
-    --yrdly-glass-border: rgba(0,0,0,0.09);
-    --yrdly-surface: rgba(0,0,0,0.055);
-    --yrdly-label: rgba(0,0,0,0.45);
-    --yrdly-muted: rgba(0,0,0,0.6);
-    --yrdly-text-primary: #1C1C1C;
-    --yrdly-text-secondary: #757575;
+    --yrdly-surface-alt: #FAFAF7;
+    --yrdly-glass-bg: rgba(255,255,255,0.92);
+    --yrdly-glass-border: rgba(17,21,17,0.1);
+    --yrdly-surface: rgba(17,21,17,0.05);
+    --yrdly-label: rgba(17,21,17,0.62);
+    --yrdly-muted: rgba(17,21,17,0.7);
+    --yrdly-text-primary: #111511;
+    --yrdly-text-secondary: #5D665F;
     --yrdly-gold: #F59E0B;
     --yrdly-blue: #2196F3;
     --yrdly-amber: #E65100;
     --yrdly-red: #EF4444;
     --yrdly-danger: #FF5C5C;
     --yrdly-warning: #FFB648;
-    --yrdly-divider: rgba(0,0,0,0.09);
+    --yrdly-divider: rgba(17,21,17,0.1);
 
     --yrdly-severity-info-bg: rgba(33,150,243,0.08);
     --yrdly-severity-info-border: rgba(33,150,243,0.25);
@@ -119,83 +123,85 @@
 
   /* Keep the display utility on the display face; body typography stays in --font-sans. */
   button.font-yrdly-display, a.font-yrdly-display { font-family: var(--yrdly-font-display), sans-serif; }
-  .font-wordmark { font-family: "Unbounded", "Bricolage Grotesque", sans-serif; font-weight: 800; letter-spacing: -0.04em; }
+  .font-wordmark { font-family: "Unbounded", "Outfit", sans-serif; font-weight: 800; letter-spacing: -0.04em; }
 
   /* Inline-style color tokens */
   :root {
-    --c-bg:        #F4F4F5;
+    --c-bg:        #F6F6F2;
     --c-card:      #FFFFFF;
-    --c-card2:     #FAFAFA;
-    --c-text:      #171717;
-    --c-text-muted:#71717A;
-    --c-border:    #E4E4E7;
+    --c-card2:     #FAFAF7;
+    --c-text:      #111511;
+    --c-text-muted:#5D665F;
+    --c-border:    #E6E8E2;
     --c-shadow:    rgba(0,0,0,0.04);
   }
 
   .dark {
-    --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     
-    --c-bg:        #0A0A0A;
-    --c-card:      #121212;
-    --c-card2:     #171717;
-    --c-text:      #FAFAFA;
-    --c-text-muted:#A1A1AA;
-    --c-border:    #27272A;
+    --c-bg:        #0C100D;
+    --c-card:      #141A15;
+    --c-card2:     #182019;
+    --c-text:      #EEF2EC;
+    --c-text-muted:#A9B3AA;
+    --c-border:    #27302A;
     --c-shadow:    rgba(0,0,0,0.4);
     
-    --background: 0 0% 4%;           /* #0A0A0A */
-    --foreground: 0 0% 98%;          /* #FAFAFA */
-    --card: 0 0% 7%;                 /* #121212 */
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 7%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 142 45% 45%;          /* Slightly brighter green for dark mode */
+    --background: 135 14% 5%;           /* #0A0A0A */
+    --foreground: 100 14% 94%;          /* #FAFAFA */
+    --card: 128 13% 9%;                 /* #121212 */
+    --card-foreground: 100 14% 94%;
+    --popover: 128 13% 9%;
+    --popover-foreground: 100 14% 94%;
+    --primary: 143 50% 36%;          /* Slightly brighter green for dark mode */
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 12%;           /* #1F1F1F */
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 15%; 
-    --muted-foreground: 240 5% 65%;  /* #A1A1AA */
-    --accent: 142 45% 20%;
+    --secondary: 130 12% 13%;           /* #1F1F1F */
+    --secondary-foreground: 100 14% 94%;
+    --muted: 130 12% 13%; 
+    --muted-foreground: 125 6% 68%;  /* #A1A1AA */
+    --accent: 140 30% 16%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 15%;              /* #27272A */
-    --input: 0 0% 15%;
-    --ring: 142 45% 45%;
+    --border: 140 9% 17%;              /* #27272A */
+    --input: 140 9% 22%;
+    --ring: 143 50% 45%;
     
-    --sidebar: 0 0% 7%; 
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 142 45% 45%;
+    --sidebar: 128 13% 9%; 
+    --sidebar-foreground: 100 14% 94%;
+    --sidebar-primary: 143 50% 36%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 12%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 0 0% 15%;
-    --sidebar-ring: 142 45% 45%;
+    --sidebar-accent: 130 12% 13%;
+    --sidebar-accent-foreground: 100 14% 94%;
+    --sidebar-border: 140 9% 17%;
+    --sidebar-ring: 143 50% 45%;
 
-    --surface-dim: #0A0A0A;
+    --surface-dim: #0C100D;
     --surface-container-lowest: #000000;
-    --surface-container-low: #0A0A0A;
-    --surface-container: #121212;
-    --surface-container-high: #171717;
-    --surface-container-highest: #1F1F1F;
-    --on-surface: #FAFAFA;
-    --on-surface-variant: #A1A1AA;
+    --surface-container-low: #0C100D;
+    --surface-container: #141A15;
+    --surface-container-high: #182019;
+    --surface-container-highest: #1F2820;
+    --on-surface: #EEF2EC;
+    --on-surface-variant: #A9B3AA;
 
     /* YRDLY Design Tokens (Dark) */
-    --yrdly-font-display: "Bricolage Grotesque", "Figtree", sans-serif;
-    --yrdly-font-body: "Figtree", sans-serif;
+    --yrdly-font-display: "Outfit", "Inter", sans-serif;
+    --yrdly-font-body: "Inter", sans-serif;
     --yrdly-g: #82DB7E;
+    --yrdly-action: #6FD08A;
+    --yrdly-lime-tint: rgba(130,219,126,0.12);
     --yrdly-glow: rgba(130,219,126,0.26);
     --yrdly-glow-strong: rgba(130,219,126,0.45);
-    --yrdly-dark: #050505;
-    --yrdly-surface-alt: #0A0A0A;
-    --yrdly-glass-bg: rgba(8,8,8,0.74);
+    --yrdly-dark: #080B09;
+    --yrdly-surface-alt: #0C100D;
+    --yrdly-glass-bg: rgba(12,16,13,0.92);
     --yrdly-glass-border: rgba(255,255,255,0.09);
     --yrdly-surface: rgba(255,255,255,0.055);
-    --yrdly-label: rgba(255,255,255,0.38);
-    --yrdly-muted: rgba(255,255,255,0.55);
-    --yrdly-text-primary: #FFFFFF;
-    --yrdly-text-secondary: #A0A0A0;
+    --yrdly-label: rgba(238,242,236,0.6);
+    --yrdly-muted: rgba(238,242,236,0.7);
+    --yrdly-text-primary: #EEF2EC;
+    --yrdly-text-secondary: #A9B3AA;
     --yrdly-gold: #F59E0B;
     --yrdly-blue: #2196F3;
     --yrdly-amber: #E65100;
@@ -487,18 +493,18 @@ div[id*="launcher"] {
   );
 }
 @font-face {
-  font-family: 'Bricolage Grotesque';
-  src: url('./fonts/bricolage-grotesque.woff2') format('woff2');
+  font-family: 'Outfit';
+  src: url('./fonts/outfit.woff2') format('woff2');
   font-style: normal;
-  font-weight: 200 800;
+  font-weight: 100 900;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Figtree';
-  src: url('./fonts/figtree.woff2') format('woff2');
+  font-family: 'Inter';
+  src: url('./fonts/inter.woff2') format('woff2');
   font-style: normal;
-  font-weight: 300 900;
+  font-weight: 100 900;
   font-display: swap;
 }
 
