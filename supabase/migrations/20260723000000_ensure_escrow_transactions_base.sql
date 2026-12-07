@@ -6,7 +6,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'escrow_status' AND typnamespace = 'public'::regnamespace) THEN
     CREATE TYPE public.escrow_status AS ENUM (
       'pending', 'paid', 'shipped', 'delivered', 'completed', 'disputed',
-      'cancelled', 'creating_escrow', 'reconciling', 'funds_held', 'funds_held'
+      'cancelled', 'creating_escrow', 'reconciling', 'funds_held', 'processing', 'reconciliation_required', 'funds_held'
     );
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'payment_method' AND typnamespace = 'public'::regnamespace) THEN
