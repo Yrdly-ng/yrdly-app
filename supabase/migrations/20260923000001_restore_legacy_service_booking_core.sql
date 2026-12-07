@@ -89,34 +89,39 @@ ALTER TABLE public.provider_availability ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.availability_exceptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Owners manage service offerings" ON public.service_offerings;
 CREATE POLICY "Owners manage service offerings" ON public.service_offerings FOR ALL
 USING (auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = service_offerings.business_id))
 WITH CHECK (auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = service_offerings.business_id));
 
+DROP POLICY IF EXISTS "Public read service offerings" ON public.service_offerings;
 CREATE POLICY "Public read service offerings" ON public.service_offerings FOR SELECT
 USING (is_active = true OR auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = service_offerings.business_id));
 
+DROP POLICY IF EXISTS "Owners manage provider availability" ON public.provider_availability;
 CREATE POLICY "Owners manage provider availability" ON public.provider_availability FOR ALL
 USING (auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = provider_availability.business_id))
 WITH CHECK (auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = provider_availability.business_id));
 
+DROP POLICY IF EXISTS "Public read provider availability" ON public.provider_availability;
 CREATE POLICY "Public read provider availability" ON public.provider_availability FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Owners manage availability exceptions" ON public.availability_exceptions;
 CREATE POLICY "Owners manage availability exceptions" ON public.availability_exceptions FOR ALL
 USING (auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = availability_exceptions.business_id))
 WITH CHECK (auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = availability_exceptions.business_id));
 
+DROP POLICY IF EXISTS "Public read availability exceptions" ON public.availability_exceptions;
 CREATE POLICY "Public read availability exceptions" ON public.availability_exceptions FOR SELECT USING (true);
 
-CREATE POLICY "Customers create bookings" ON public.bookings FOR INSERT
-WITH CHECK (customer_id = auth.uid());
-
+DROP POLICY IF EXISTS "Customers and Providers update bookings" ON public.bookings;
 CREATE POLICY "Customers and Providers update bookings" ON public.bookings FOR UPDATE
 USING (
   auth.uid() = customer_id OR
   auth.uid() IN (SELECT b.owner_id FROM public.businesses b WHERE b.id = bookings.business_id)
 );
 
+DROP POLICY IF EXISTS "Users view own bookings as customer or provider" ON public.bookings;
 CREATE POLICY "Users view own bookings as customer or provider" ON public.bookings FOR SELECT
 USING (
   auth.uid() = customer_id OR
