@@ -82,7 +82,6 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     ["phone_verification_challenges", "user_id", id],
     ["rate_limits", "user_id", id],
     ["business_staff", "user_id", id],
-    ["seller_accounts", "user_id", id],
     ["community_memberships", "user_id", id],
     ["community_join_requests", "user_id", id],
     ["conversation_members", "user_id", id],
@@ -218,6 +217,12 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     receipt_snapshot: null,
   }).eq("seller_id", id);
   failIf(payoutError, "Could not redact retained payout details");
+
+  const { error: sellerAccountError } = await admin.from("seller_accounts").delete().eq("user_id", id);
+  failIf(sellerAccountError, "Could not remove saved seller bank and payout credentials");
+
+  const { error: alertsError } = await admin.from("alerts").update({ created_by: null }).eq("created_by", id);
+  failIf(alertsError, "Could not anonymise retained safety alert attribution");
 
   const { error: profileError } = await admin.from("public_profile_data").update({
     name: "Deleted User",
