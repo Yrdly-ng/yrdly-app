@@ -203,7 +203,7 @@ export default function AdminDeletionRequestsPage() {
           )}
           <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-[var(--yrdly-label)]">
             <p className="font-semibold text-foreground">Completion requires verified erasure</p>
-            <p className="mt-1">The server-side erasure operation checks financial and business holds, removes account-owned Storage objects through the Storage API, redacts personal profile and authored content, removes the Auth user, and records the outcome. Do not manually clear <code>delete_requested</code> to dismiss a request.</p>
+            <p className="mt-1">The server-side erasure operation checks financial and business holds, removes account-owned Storage objects through the Storage API, redacts personal profile and authored content, revokes sessions, and disables the Auth identity while retaining a pseudonymous tombstone for required financial references. Do not manually clear <code>delete_requested</code> to dismiss a request.</p>
           </div>
         </CardContent>
       </Card>
