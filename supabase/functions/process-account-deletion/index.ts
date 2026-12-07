@@ -11,7 +11,7 @@ const corsHeaders = {
 const ERASABLE_BUCKETS = new Set([
   "user-avatars", "post-images", "post-videos", "chat-images", "chat-videos",
   "community-images", "community-media", "pending-moderation",
-  "quarantine", "catalog-items",
+  "quarantine",
 ]);
 
 function response(body: unknown, status = 200) {
