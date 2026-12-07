@@ -31,20 +31,39 @@ export default function DeleteAccountPage() {
     setLoading(true);
 
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('users')
         .update({
           delete_requested: true,
           delete_requested_at: new Date().toISOString(),
         })
-        .eq('id', user.id);
+        .eq('id', user.id)
+        .eq('delete_requested', false)
+        .select('id')
+        .maybeSingle();
 
       if (error) throw error;
 
-      toast({
-        title: "Request Submitted",
-        description: "Your account deletion request has been submitted. You will be signed out now.",
-      });
+      if (!data) {
+        const { data: existing, error: lookupError } = await supabase
+          .from('users')
+          .select('delete_requested')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (lookupError) throw lookupError;
+        if (!existing?.delete_requested) {
+          throw new Error('We could not confirm that your request was saved. Please try again or contact support@yrdly.ng.');
+        }
+        toast({
+          title: "Request Already Pending",
+          description: "Your account deletion request is already in our queue. You will be signed out now.",
+        });
+      } else {
+        toast({
+          title: "Request Submitted",
+          description: "Your account deletion request has been saved. You will be signed out now.",
+        });
+      }
 
       await signOut();
       router.push('/login');
@@ -76,12 +95,12 @@ export default function DeleteAccountPage() {
             <CardTitle className="text-xl font-yrdly-display">Account Deletion Request</CardTitle>
           </div>
           <CardDescription className="text-base text-[var(--yrdly-label)]">
-            Submitting an account deletion request will schedule your account and all associated data (posts, messages, transaction history) to be permanently deleted from our servers.
+            Submitting a request starts YRDLY's account-erasure review. Our team will remove personal data that is not required to be retained for legal, financial, security or fraud-prevention obligations.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-[var(--yrdly-label)]">
-            This action is irreversible. For security reasons, the deletion process may take up to 30 days to complete, but you will lose access to your account immediately.
+            Your request is not an instant deletion. You will be signed out after submitting it, and the request will remain pending until the approved erasure process is completed. Some records may be retained where the law or legitimate financial and security obligations require it.
           </p>
 
           <AlertDialog>
@@ -95,7 +114,7 @@ export default function DeleteAccountPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle className="font-yrdly-display">Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription className="text-[var(--yrdly-label)]">
-                  This action cannot be undone. All your data, messages, posts, and transactions will be permanently scheduled for deletion.
+                  This submits an account-erasure request. You will be signed out after it is saved. Personal data will be erased subject to legally required retention and the approved deletion process.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
