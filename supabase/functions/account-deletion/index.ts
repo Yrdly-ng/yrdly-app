@@ -545,26 +545,28 @@ Deno.serve(async (req: Request) => {
   try {
     const storageObjectsRemoved = await removeOwnedStorage(admin, targetId);
 
-    // Delete Auth first so the active-session FK is removed immediately. The public
-    // tombstone remains available to the service-role erasure pass and audit records.
-    const { error: signOutError } = await admin.auth.admin.deleteUser(targetId);
-    if (signOutError && !/user not found/i.test(signOutError.message)) throw signOutError;
-
+    // Erase personal content while the profile row still exists. Then revoke all
+    // auth sessions, disable the Auth identity and retain a pseudonymous FK tombstone
+    // so legally required financial, escrow, ticketing and audit records stay intact.
     await erasePersonalData(admin, targetId, target.payluk_customer_id || null);
 
-    const { error: queueError } = await admin.from("users").update({ delete_requested: false }).eq("id", targetId);
-    failIf(queueError, "Could not close the completed deletion request");
+    const { data: erasureResult, error: erasureError } = await admin.rpc("complete_account_erasure", {
+      p_user_id: targetId,
+      p_operator_user_id: actorId,
+      p_storage_objects_deleted: storageObjectsRemoved,
+    });
+    failIf(erasureError, "Could not revoke authentication and complete profile erasure");
 
     const { error: completeError } = await admin.from("account_deletion_audit").update({
       status: "completed",
       processed_at: new Date().toISOString(),
       retention_reason: "Completed financial and moderation records remain pseudonymised against a non-authenticating Deleted User tombstone where retention is required.",
-      result: { storage_objects_removed: storageObjectsRemoved, authentication_deleted: true, personal_profile_anonymised: true },
+      result: { storage_objects_removed: storageObjectsRemoved, authentication_disabled: true, identity_tombstone_retained: true, personal_profile_anonymised: true },
       updated_at: new Date().toISOString(),
     }) .eq("id", caseId);
     failIf(completeError, "Could not record deletion completion");
 
-    return json({ success: true, status: "completed", storage_objects_removed: storageObjectsRemoved });
+    return json({ success: true, status: "completed", storage_objects_removed: storageObjectsRemoved, erasure: erasureResult });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Account erasure failed";
     await admin.from("account_deletion_audit").update({
