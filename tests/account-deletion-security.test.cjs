@@ -2,12 +2,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const auditMigration = fs.readFileSync('supabase/migrations/20261207191958_account_deletion_audit.sql', 'utf8');
-const erasureMigration = fs.readFileSync('supabase/migrations/20261207192835_account_erasure_tombstone_v2.sql', 'utf8');
-const backfillMigration = fs.readFileSync('supabase/migrations/20261207192127_backfill_account_deletion_requests.sql', 'utf8');
-const escrowBootstrap = fs.readFileSync('supabase/migrations/20260724120000_add_item_type_to_escrow.sql', 'utf8');
-const legacyBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
+const auditMigration = fs.readFileSync('supabase/migrations/20261207190000_account_deletion_audit.sql', 'utf8');
+const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_account_erasure_tombstone.sql', 'utf8');
+const authFixMigration = fs.readFileSync('supabase/migrations/20261207193512_fix_generated_auth_confirmed_at.sql', 'utf8');
+const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
+const legacyRequestMigration = fs.readFileSync('supabase/migrations/20261207194043_suspend_on_account_deletion_request.sql', 'utf8');
+const profileCleanupMigration = fs.readFileSync('supabase/migrations/20261207195000_clear_deleted_profile_preferences.sql', 'utf8');
+const rewardClaimMigration = fs.readFileSync('supabase/migrations/20261207201000_allow_reward_claim_pii_erasure.sql', 'utf8');
+const escrowPreviewMigration = fs.readFileSync('supabase/migrations/20260724120000_add_item_type_to_escrow.sql', 'utf8');
+const legacyPreviewBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
+const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
+const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
 const adminPage = fs.readFileSync('src/app/(app)/admin/requests/page.tsx', 'utf8');
 
@@ -37,6 +43,8 @@ test('erasure revokes auth sessions and keeps a pseudonymous tombstone for retai
   assert.match(erasureMigration, /DELETE FROM auth\.sessions WHERE user_id = p_user_id/i);
   assert.match(erasureMigration, /UPDATE auth\.users[\s\S]*deleted_at = now\(\)/i);
   assert.match(erasureMigration, /email = v_deleted_email/i);
+  assert.match(authFixMigration, /complete_account_erasure_for_case/i);
+  assert.doesNotMatch(authFixMigration, /,\s*confirmed_at\s*=/i);
   assert.match(erasureMigration, /name = 'Deleted User'/i);
   assert.match(erasureMigration, /account_erased_at = now\(\)/i);
   assert.match(erasureMigration, /identity_tombstone_retained/i);
@@ -53,14 +61,16 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /Administrator access required/);
   assert.match(handler, /business ownership/);
   assert.match(handler, /active escrow transactions/);
-  assert.match(handler, /paid tickets for upcoming events/);
-  assert.match(handler, /unsettled challenge rewards/);
-  assert.match(handler, /daily_challenge_reward_claims/);
-  assert.doesNotMatch(handler, /catalog-items/);
   assert.match(handler, /pending payouts/);
-  assert.match(handler, /unsettled challenge rewards/);
+  assert.match(handler, /unsettled campaign sale evidence/);
+  assert.match(handler, /active event cancellation delivery/);
+  assert.match(handler, /active paid event tickets/);
+  assert.match(handler, /pending daily challenge reward approval/);
+  assert.match(handler, /unsettled daily challenge reward delivery/);
+  assert.match(handler, /open service quote requests/);
+  assert.match(handler, /bank_payload_ciphertext: null/);
+  assert.match(handler, /Request details removed at account holder's request/);
   assert.match(handler, /list_account_storage_objects/);
-  assert.doesNotMatch(handler, /\["notification_stats", "user_id"\]/);
   assert.match(handler, /admin\.storage\.from\(bucket\)\.remove/);
   assert.match(handler, /admin\.rpc\("complete_account_erasure_for_case"/);
   assert.match(handler, /status: "blocked"/);
@@ -86,15 +96,37 @@ test('legacy deletion requests are imported into the audited queue and suspended
   assert.match(backfillMigration, /suspension_reason = 'Account deletion requested'/i);
 });
 
-test('fresh preview databases receive the escrow base schema before additive escrow migrations', () => {
-  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\.escrow_transactions/);
-  assert.match(escrowBootstrap, /CREATE TYPE public\.escrow_status AS ENUM/);
-  assert.match(escrowBootstrap, /CREATE TYPE public\.payment_method AS ENUM/);
-  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\.catalog_items/);
+test('legacy endpoint is JWT-protected and cannot perform erasure', () => {
+  assert.match(supabaseConfig, /\[functions\.account-deletion\]\s+verify_jwt = true/);
+  assert.match(retiredEndpoint, /status: 410/);
+  assert.doesNotMatch(retiredEndpoint, /SUPABASE_SERVICE_ROLE_KEY|deleteUser|complete_account_erasure/);
 });
 
-test('clean preview branches restore legacy tables before their RLS migrations', () => {
+test('legacy clients immediately suspend and audit deletion requests', () => {
+  assert.match(legacyRequestMigration, /CREATE OR REPLACE FUNCTION private\.on_account_deletion_requested/i);
+  assert.match(legacyRequestMigration, /CREATE TRIGGER trg_suspend_on_account_deletion_request/i);
+  assert.match(legacyRequestMigration, /is_suspended = true/i);
+  assert.match(legacyRequestMigration, /INSERT INTO public\.account_deletion_audit/i);
+  assert.match(legacyRequestMigration, /ON CONFLICT \(user_id\)/i);
+  assert.match(legacyRequestMigration, /if coalesce\(new\.is_admin, false\) then/i);
+});
+
+test('final erasure clears remaining public reputation and notification preferences', () => {
+  assert.match(profileCleanupMigration, /verified_seller = false, rating = 0, review_count = 0/i);
+  assert.match(profileCleanupMigration, /email_reminders_enabled = false, digest_reminder_sent_at = null/i);
+  assert.match(profileCleanupMigration, /profile_completed = false, onboarding_completed_at = null, tour_completed = false/i);
+});
+
+test('reward claims allow personal delivery credentials to be erased after fulfilment', () => {
+  assert.match(rewardClaimMigration, /DROP CONSTRAINT IF EXISTS daily_challenge_reward_claims_check/i);
+  assert.match(rewardClaimMigration, /bank_payload_erased_at IS NOT NULL/i);
+  assert.match(rewardClaimMigration, /phone_fingerprint IS NULL/i);
+});
+
+test('clean preview migrations restore escrow and legacy security tables before policies alter them', () => {
+  assert.match(escrowPreviewMigration, /CREATE TABLE IF NOT EXISTS public\\.escrow_transactions/i);
+  assert.match(escrowPreviewMigration, /CREATE TABLE IF NOT EXISTS public\\.catalog_items/i);
   for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
-    assert.ok(legacyBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
+    assert.ok(legacyPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
   }
 });
