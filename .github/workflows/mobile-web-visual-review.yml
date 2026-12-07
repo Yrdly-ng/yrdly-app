@@ -2,7 +2,7 @@ name: Mobile-first web visual review (isolated QA)
 
 on:
   push:
-    branches: [main, feat/actual-account-deletion, fix/account-erasure-green-release]
+    branches: [main, feat/actual-account-deletion]
     paths:
       - 'src/app/**'
       - 'src/components/**'
