@@ -1,3 +1,5 @@
--- A historical marketplace index uses funds_held as an escrow status.
--- Add it before that migration is replayed on clean preview databases.
+-- Marketplace indexes include these lifecycle values. Add them before the
+-- historical safety and escrow concurrency migrations are replayed.
 ALTER TYPE public.escrow_status ADD VALUE IF NOT EXISTS 'funds_held';
+ALTER TYPE public.escrow_status ADD VALUE IF NOT EXISTS 'processing';
+ALTER TYPE public.escrow_status ADD VALUE IF NOT EXISTS 'reconciliation_required';
