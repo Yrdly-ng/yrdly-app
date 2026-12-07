@@ -52,6 +52,10 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /Administrator access required/);
   assert.match(handler, /business ownership/);
   assert.match(handler, /active escrow transactions/);
+  assert.match(handler, /paid tickets for upcoming events/);
+  assert.match(handler, /unsettled challenge rewards/);
+  assert.match(handler, /daily_challenge_reward_claims/);
+  assert.doesNotMatch(handler, /catalog-items/);
   assert.match(handler, /pending payouts/);
   assert.match(handler, /unsettled challenge rewards/);
   assert.match(handler, /list_account_storage_objects/);
