@@ -52,7 +52,7 @@ as $$
 begin
   update public.conversations
   set participant_ids = array_remove(participant_ids, p_user_id),
-      admin_ids = array_remove(admin_ids, p_user_id),
+      admin_ids = array_remove(admin_ids, p_user_id::text),
       last_message_text = case when last_message_sender_id = p_user_id then null else last_message_text end,
       last_message_sender_id = case when last_message_sender_id = p_user_id then null else last_message_sender_id end,
       last_message_id = case when last_message_sender_id = p_user_id then null else last_message_id end,
@@ -61,7 +61,7 @@ begin
       updated_at = now()
   where p_user_id = any(participant_ids)
      or created_by = p_user_id
-     or p_user_id = any(coalesce(admin_ids, '{}'::uuid[]));
+     or p_user_id::text = any(coalesce(admin_ids, '{}'::text[]));
 
   update public.conversation_members
   set added_by = case when added_by = p_user_id then null else added_by end,
