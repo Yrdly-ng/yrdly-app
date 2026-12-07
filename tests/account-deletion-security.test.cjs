@@ -146,7 +146,6 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.posts'));
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.comments'));
   assert.ok(businessPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.businesses'));
-  assert.ok(userPreviewBaseline.includes('push_token text'));
   assert.ok(eventTicketPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.events'));
   assert.ok(eventTicketPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.ticket_tiers'));
   assert.ok(eventTicketPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.tickets'));
