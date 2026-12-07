@@ -115,6 +115,7 @@ export function BuyButton({
     }
 
     setLoading(true);
+    let checkoutWidgetOpened = false;
     try {
       // Get current session token for auth
       const { data: { session } } = await supabase.auth.getSession();
@@ -263,56 +264,36 @@ export function BuyButton({
             brand: 'Yrdly',
             customerId: data.buyerPaylukId,
             callback: async (result: any) => {
-              console.log('[BuyButton] Payluk callback result:', JSON.stringify(result));
-              const statusLower = String(result?.status || result?.state || '').toLowerCase();
-              const eventLower = String(result?.event || '').toLowerCase();
-              const msgLower = String(result?.message || '').toLowerCase();
-
-              const isSuccess =
-                statusLower === 'success' ||
-                statusLower === 'paid' ||
-                statusLower === 'completed' ||
-                statusLower === 'ongoing' ||
-                statusLower === 'opened' ||
-                eventLower.includes('ongoing') ||
-                eventLower.includes('success') ||
-                msgLower.includes('success') ||
-                msgLower.includes('paid');
-
-              if (isSuccess) {
-                // An SDK callback is a signal to verify, never proof of settlement.
-                try {
-                  const verification = await fetch('/api/payment/verify', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'Authorization': `Bearer ${session.access_token}`,
-                    },
-                    body: JSON.stringify({ txRef: data.transactionId }),
-                  });
-                  const verified = await verification.json();
-                  if (verification.ok && verified.success) {
-                    reportVerifiedMarketplacePurchase(verified);
-                    paymentSucceeded = true;
-                    clearPending();
-                    toast({ title: 'Payment Successful', description: 'Your purchase is confirmed.' });
-                    router.push(`/transactions/${data.transactionId}`);
-                  } else {
-                    toast({ title: 'Payment still processing', description: 'Your checkout is saved. Check it after Payluk reconciliation.' });
-                  }
-                } catch (verifyErr) {
-                  console.error('[BuyButton] Payment verification error:', verifyErr);
-                  toast({ title: 'Verification pending', description: 'Your checkout is saved. Do not transfer again.' });
+              // The SDK documents paymentId/reference in its callback payload;
+              // status is not guaranteed. Verify every callback server-side.
+              console.info('[BuyButton] Payluk checkout callback received.');
+              try {
+                const verification = await fetch('/api/payment/verify', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`,
+                  },
+                  body: JSON.stringify({ txRef: data.transactionId }),
+                });
+                const verified = await verification.json();
+                if (verification.ok && verified.success) {
+                  reportVerifiedMarketplacePurchase(verified);
+                  paymentSucceeded = true;
+                  clearPending();
+                  toast({ title: 'Payment Successful', description: 'Your purchase is confirmed.' });
+                  router.push(`/transactions/${data.transactionId}`);
+                } else {
+                  toast({ title: 'Payment still processing', description: 'Your checkout is saved. Check it after Payluk reconciliation.' });
                 }
-              } else {
-                console.warn('[BuyButton] Payluk callback with non-success result:', result);
+              } catch (verifyErr) {
+                console.error('[BuyButton] Payment verification error:', verifyErr);
+                toast({ title: 'Verification pending', description: 'Your checkout is saved. Do not transfer again.' });
               }
             },
             onClose: async () => {
-              // Payluk fires onClose when modal closes.
-              // If callback didn't flag success, verify with backend before showing "Cancelled"
-              if (!paymentSucceeded) {
-                try {
+              try {
+                if (!paymentSucceeded) {
                   const verifyRes = await fetch('/api/payment/verify', {
                     method: 'POST',
                     headers: {
@@ -328,17 +309,20 @@ export function BuyButton({
                     clearPending();
                     toast({ title: "Payment Successful", description: "Your purchase is confirmed." });
                     router.push(`/transactions/${data.transactionId}`);
-                    return;
+                  } else {
+                    toast({ title: 'Checkout saved', description: 'Your transfer may still be reconciling. Return to check or resume; do not transfer again.' });
                   }
-                } catch (err) {
-                  console.warn('[BuyButton] onClose verification check error:', err);
                 }
-
-                // Backgrounding the dialog does not cancel the remote escrow.
+              } catch (err) {
+                console.warn('[BuyButton] onClose verification check error:', err);
                 toast({ title: 'Checkout saved', description: 'Your transfer may still be reconciling. Return to check or resume; do not transfer again.' });
+              } finally {
+                setLoading(false);
               }
             },
           });
+          // The SDK promise resolves when the widget opens, not when payment ends.
+          checkoutWidgetOpened = true;
         } catch (sdkErr: any) {
           console.error("[BuyButton] Payluk SDK error:", sdkErr);
           toast({ title: "Payment Error", description: sdkErr?.message || "An error occurred during payment.", variant: "destructive" });
@@ -349,7 +333,7 @@ export function BuyButton({
     } catch {
       toast({ title: "Error", description: "Something went wrong. Please try again.", variant: "destructive" });
     } finally {
-      setLoading(false);
+      if (!checkoutWidgetOpened) setLoading(false);
     }
   };
 
