@@ -14,7 +14,7 @@ DO $ BEGIN
   END IF;
 END $;
 
-DO $$ BEGIN
+DO $ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.bookings a JOIN public.bookings b
       ON a.business_id=b.business_id AND a.id<b.id
