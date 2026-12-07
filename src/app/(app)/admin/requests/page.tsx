@@ -9,8 +9,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 interface DeletionRequest {
   id: string;
@@ -20,6 +31,8 @@ interface DeletionRequest {
   avatar_url: string | null;
   created_at: string;
   delete_requested_at: string | null;
+  deletion_status: 'pending' | 'blocked' | 'processing' | 'failed';
+  retention_reason: string | null;
 }
 
 export default function AdminDeletionRequestsPage() {
@@ -28,18 +41,17 @@ export default function AdminDeletionRequestsPage() {
   const { toast } = useToast();
   const [requests, setRequests] = useState<DeletionRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
     if (!user) return;
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, name, email, phone, avatar_url, created_at, delete_requested_at')
-        .eq('delete_requested', true)
-        .order('delete_requested_at', { ascending: false, nullsFirst: false });
+      const { data, error } = await supabase.functions.invoke('process-account-deletion', {
+        body: { action: 'list' },
+      });
       if (error) throw error;
-      setRequests(data || []);
+      setRequests(data?.requests || []);
     } catch (error) {
       console.error('Failed to load account deletion requests:', error);
       toast({
@@ -55,6 +67,37 @@ export default function AdminDeletionRequestsPage() {
   useEffect(() => {
     void fetchRequests();
   }, [fetchRequests]);
+
+  const handleFinalize = async (requestId: string) => {
+    setProcessingId(requestId);
+    try {
+      const { data, error } = await supabase.functions.invoke('process-account-deletion', {
+        body: { action: 'finalize', user_id: requestId },
+      });
+      if (error) {
+        let message = error.message || 'Account erasure failed.';
+        try {
+          const payload = await (error as any).context?.json?.();
+          if (payload?.error) message = payload.error;
+        } catch {}
+        throw new Error(message);
+      }
+      toast({
+        title: 'Account erased',
+        description: 'Authentication access was removed and non-retained personal data was erased or anonymised.',
+      });
+      await fetchRequests();
+    } catch (error: any) {
+      toast({
+        title: 'Deletion could not be completed',
+        description: error.message || 'The request remains pending for review.',
+        variant: 'destructive',
+      });
+      await fetchRequests();
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   return (
     <div className="container max-w-4xl py-6 space-y-6 font-yrdly-body text-foreground">
@@ -76,7 +119,7 @@ export default function AdminDeletionRequestsPage() {
             Pending Deletion Queue
           </CardTitle>
           <CardDescription className="text-[var(--yrdly-label)]">
-            Contact the requester if clarification is required. Contacting a user or clearing a request flag does not delete their account.
+            Contact the requester if clarification is required. Users are suspended immediately after requesting deletion. Run the erasure check only after confirming any business ownership, active payments, bookings, payouts or legal holds have been resolved. A blocked case remains in this queue.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -110,13 +153,14 @@ export default function AdminDeletionRequestsPage() {
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-medium text-sm text-foreground">{req.name || 'Unknown User'}</p>
-                        <Badge variant="outline" className="text-xs text-amber-500 border-amber-500/30 bg-amber-500/10">Pending deletion</Badge>
+                        <Badge variant="outline" className={req.deletion_status === 'blocked' ? 'text-rose-500 border-rose-500/30 bg-rose-500/10' : 'text-amber-500 border-amber-500/30 bg-amber-500/10'}>{req.deletion_status === 'blocked' ? 'Retention hold' : req.deletion_status === 'failed' ? 'Retry required' : req.deletion_status === 'processing' ? 'Processing' : 'Pending deletion'}</Badge>
                       </div>
                       <p className="text-xs text-[var(--yrdly-label)] break-all">{req.email || req.phone || 'No contact info'}</p>
                       <div className="flex items-center gap-1 text-xs text-[var(--yrdly-label)] pt-1">
                         <Clock className="h-3 w-3" />
                         <span>Requested {new Date(req.delete_requested_at || req.created_at).toLocaleString()}</span>
                       </div>
+                      {req.retention_reason && <p className="max-w-xl text-xs text-rose-400">{req.retention_reason}</p>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -130,6 +174,28 @@ export default function AdminDeletionRequestsPage() {
                         <a href={`tel:${req.phone}`}><Phone className="h-4 w-4 mr-1.5" />Call</a>
                       </Button>
                     )}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="destructive" size="sm" disabled={processingId === req.id}>
+                          {processingId === req.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1" />}
+                          Erase account
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent className="border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-dark)] text-foreground">
+                        <AlertDialogHeader>
+                          <AlertDialogTitle className="font-yrdly-display">Permanently erase this account?</AlertDialogTitle>
+                          <AlertDialogDescription className="text-[var(--yrdly-label)]">
+                            This disables authentication, revokes active sessions, removes account-owned media and redacts personal profile/content data. Required financial, safety, ticketing and audit records remain linked to a pseudonymous Deleted User record. If an unresolved business or payment hold exists, the operation stops and the request remains queued.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel className="border-[var(--yrdly-glass-border)] bg-background/50">Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => handleFinalize(req.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                            Permanently erase
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </div>
               ))}
@@ -137,7 +203,7 @@ export default function AdminDeletionRequestsPage() {
           )}
           <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-[var(--yrdly-label)]">
             <p className="font-semibold text-foreground">Completion requires verified erasure</p>
-            <p className="mt-1">Use the approved deletion operations procedure to assess required record retention, revoke access, erase non-retained profile/content/media data, and verify the account can no longer authenticate. Keep this request pending until those checks are complete and the approved operator has completed the erasure. Do not manually clear <code>delete_requested</code> to dismiss a request.</p>
+            <p className="mt-1">The server-side erasure operation checks financial and business holds, removes account-owned Storage objects through the Storage API, redacts personal profile and authored content, revokes sessions, and disables the Auth identity while retaining a pseudonymous tombstone for required financial references. Do not manually clear <code>delete_requested</code> to dismiss a request.</p>
           </div>
         </CardContent>
       </Card>

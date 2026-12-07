@@ -31,39 +31,16 @@ export default function DeleteAccountPage() {
     setLoading(true);
 
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .update({
-          delete_requested: true,
-          delete_requested_at: new Date().toISOString(),
-        })
-        .eq('id', user.id)
-        .eq('delete_requested', false)
-        .select('id')
-        .maybeSingle();
+      const { error } = await supabase.functions.invoke('process-account-deletion', {
+        body: { action: 'request' },
+      });
 
       if (error) throw error;
 
-      if (!data) {
-        const { data: existing, error: lookupError } = await supabase
-          .from('users')
-          .select('delete_requested')
-          .eq('id', user.id)
-          .maybeSingle();
-        if (lookupError) throw lookupError;
-        if (!existing?.delete_requested) {
-          throw new Error('We could not confirm that your request was saved. Please try again or contact support@yrdly.ng.');
-        }
-        toast({
-          title: "Request Already Pending",
-          description: "Your account deletion request is already in our queue. You will be signed out now.",
-        });
-      } else {
-        toast({
-          title: "Request Submitted",
-          description: "Your account deletion request has been saved. You will be signed out now.",
-        });
-      }
+      toast({
+        title: "Request Submitted",
+        description: "Your account deletion request has been submitted. You will be signed out now.",
+      });
 
       await signOut();
       router.push('/login');
@@ -95,12 +72,12 @@ export default function DeleteAccountPage() {
             <CardTitle className="text-xl font-yrdly-display">Account Deletion Request</CardTitle>
           </div>
           <CardDescription className="text-base text-[var(--yrdly-label)]">
-            Submitting a request starts YRDLY&apos;s account-erasure review. Our team will remove personal data that is not required to be retained for legal, financial, security or fraud-prevention obligations.
+            Submitting this request immediately suspends access to your account. Our team will review outstanding transactions, payouts, bookings and other retention obligations before completing erasure.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-[var(--yrdly-label)]">
-            Your request is not an instant deletion. You will be signed out after submitting it, and the request will remain pending until the approved erasure process is completed. Some records may be retained where the law or legitimate financial and security obligations require it.
+            Your profile and personal data will be erased or anonymised where permitted. Financial, safety and legally required records may be retained in a pseudonymised form. Business ownership, active payments or unresolved cases must be settled or transferred first.
           </p>
 
           <AlertDialog>
@@ -114,7 +91,7 @@ export default function DeleteAccountPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle className="font-yrdly-display">Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription className="text-[var(--yrdly-label)]">
-                  This submits an account-erasure request. You will be signed out after it is saved. Personal data will be erased subject to legally required retention and the approved deletion process.
+                  Your account will be suspended immediately. Personal profile data, private messages, posts and account-owned media will be erased or anonymised after retention checks. Required transaction and safety records may remain.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
