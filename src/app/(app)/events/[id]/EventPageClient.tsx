@@ -47,7 +47,7 @@ function formatDate(iso: string) {
 }
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("en-NG", {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
 }
@@ -370,9 +370,9 @@ export default function EventDetailPage() {
   const hasMultipleImages = eventImages.length > 1;
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--yrdly-dark)] text-[var(--yrdly-text-primary)] font-yrdly-body pb-24">
+    <div className="min-h-[100dvh] bg-background text-foreground font-yrdly-body pb-32 lg:pb-12">
       {/* Hero Carousel */}
-      <div className="relative mx-auto w-full max-w-6xl aspect-[4/3] sm:aspect-[16/7] max-h-[420px] sm:rounded-3xl bg-card overflow-hidden">
+      <div className="relative mx-auto w-full max-w-6xl aspect-[4/3] sm:aspect-[16/7] max-h-[420px] lg:mt-4 lg:rounded-2xl bg-[var(--surface-container)] overflow-hidden">
         {eventImages.length > 0 ? (
           <>
             {/* Images — touch-swipeable strip */}
@@ -408,33 +408,33 @@ export default function EventDetailPage() {
                     )
                   }
                   aria-label="Previous event photo"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center z-10"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-[#111511] flex items-center justify-center z-10"
                 >
-                  <ChevronLeft className="w-4 h-4 text-foreground" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
                 <button
                   onClick={() =>
                     setActiveImageIndex((p) => (p + 1) % eventImages.length)
                   }
                   aria-label="Next event photo"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center z-10"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-[#111511] flex items-center justify-center z-10"
                 >
-                  <ChevronRight className="w-4 h-4 text-foreground" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </>
             )}
 
             {/* Dot indicators */}
             {hasMultipleImages && (
-              <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
                 {eventImages.map((_, i) => (
                   <button
                     key={i}
                     onClick={() => setActiveImageIndex(i)}
                     className={`rounded-full transition-all duration-200 ${
                       i === activeImageIndex
-                        ? "w-4 h-1.5 bg-background"
-                        : "w-1.5 h-1.5 bg-background/40"
+                        ? "w-4 h-1.5 bg-white"
+                        : "w-1.5 h-1.5 bg-white/50"
                     }`}
                   />
                 ))}
@@ -443,50 +443,65 @@ export default function EventDetailPage() {
 
             {/* Counter pill */}
             {hasMultipleImages && (
-              <div className="absolute bottom-3 right-3 bg-black/50 backdrop-blur-sm text-foreground text-xs font-sans px-2 py-1 rounded-full z-10">
+              <div className="absolute bottom-3 right-3 bg-black/60 text-white text-xs font-semibold px-2.5 py-1 rounded-full z-10">
                 {activeImageIndex + 1} / {eventImages.length}
               </div>
             )}
           </>
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <CalendarDays className="w-24 h-24 text-muted-foreground" />
+          // Designed fallback: the date is the picture.
+          <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(120%_90%_at_20%_10%,#EAF7E6_0%,#D3EFCB_45%,#B6E3AC_100%)] dark:bg-[radial-gradient(120%_90%_at_20%_10%,#1C2A1F_0%,#16301E_60%,#123A20_100%)]">
+            <div className="flex flex-col items-center rounded-3xl bg-white/90 px-8 py-5 text-center shadow-sm dark:bg-black/40">
+              <span className="text-sm font-semibold uppercase tracking-widest text-[var(--yrdly-action)]">
+                {new Date(event.start_time).toLocaleDateString("en-NG", { month: "short" })}
+              </span>
+              <span className="font-yrdly-display text-6xl font-bold leading-none text-foreground">
+                {new Date(event.start_time).getDate()}
+              </span>
+              <span className="mt-1 text-sm font-medium text-[var(--yrdly-label)]">
+                {new Date(event.start_time).toLocaleDateString("en-NG", { weekday: "long" })}
+              </span>
+            </div>
           </div>
         )}
 
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--c-bg)] via-[var(--c-bg)]/10 to-transparent pointer-events-none" />
+        {/* Top scrim only, so the buttons stay legible on bright photos */}
+        {eventImages.length > 0 && (
+          <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/35 to-transparent pointer-events-none" />
+        )}
 
         {/* Top nav */}
-        <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10">
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pt-[env(safe-area-inset-top)]">
           <button
             onClick={() => router.back()}
-            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center"
+            aria-label="Back"
+            className="w-10 h-10 rounded-full bg-white/95 text-[#111511] shadow-sm flex items-center justify-center"
           >
-            <ArrowLeft className="w-5 h-5 text-foreground" />
+            <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2">
             {isOrganizer && (
-              <Link href={`/events/${id}/manage`}>
-                <button className="px-4 py-2 rounded-full bg-primary/90 backdrop-blur-sm text-xs font-sans font-medium text-foreground">
-                  Manage Event
-                </button>
+              <Link
+                href={`/events/${id}/manage`}
+                className="flex h-10 items-center rounded-full bg-white/95 px-4 text-sm font-semibold text-[#111511] shadow-sm"
+              >
+                Manage
               </Link>
             )}
             <button
               onClick={handleShare}
               aria-label="Share event"
-              className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center"
+              className="w-10 h-10 rounded-full bg-white/95 text-[#111511] shadow-sm flex items-center justify-center"
             >
-              <Share2 className="w-4 h-4 text-foreground" />
+              <Share2 className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
 
         {/* Status badge */}
         {isCancelled && (
-          <div className="absolute top-16 left-4 z-10">
-            <Badge className="bg-red-500/90 text-primary-foreground border-0 font-sans">
+          <div className="absolute bottom-3 left-3 z-10">
+            <Badge className="bg-[#C4161C] text-white border-0 font-sans">
               Cancelled
             </Badge>
           </div>
@@ -503,123 +518,130 @@ export default function EventDetailPage() {
         />
       )}
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] gap-8 lg:gap-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-0 pt-5 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] gap-6 lg:gap-12">
         <div className="min-w-0 space-y-6">
           {/* Title & category */}
           <div>
-            <Badge className="bg-primary/20 text-[#4CAF50] border-primary/30 text-xs font-sans mb-3">
-              {event.category}
-            </Badge>
-            <h1 className="font-yrdly-display font-bold text-3xl sm:text-5xl text-foreground leading-tight">
+            {event.category && (
+              <p className="mb-1.5 text-[13px] font-semibold uppercase tracking-wide text-[var(--yrdly-action)]">
+                {event.category}
+              </p>
+            )}
+            <h1 className="font-yrdly-display font-bold text-[28px] sm:text-4xl text-foreground leading-tight tracking-tight">
               {event.title}
             </h1>
           </div>
 
-          {/* Meta info */}
-          <div className="space-y-3">
-            <div className="flex items-start gap-3 text-muted-foreground">
-              <CalendarDays className="w-5 h-5 flex-shrink-0 mt-0.5 text-primary" />
-              <div>
-                <p className="font-sans font-medium text-sm">
-                  {formatDate(event.start_time)}
-                </p>
-                <p className="font-sans text-xs text-muted-foreground">
+          {/* Facts: when, where, who's going, who's hosting */}
+          <ul className="divide-y divide-[var(--c-border)] rounded-2xl border border-[var(--c-border)] bg-card">
+            <li className="flex items-start gap-3 p-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--yrdly-lime-tint)] text-[var(--yrdly-action)]">
+                <CalendarDays className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold text-foreground">{formatDate(event.start_time)}</p>
+                <p className="text-sm text-[var(--yrdly-label)]">
                   {formatTime(event.start_time)}
                   {event.end_time && ` – ${formatTime(event.end_time)}`}
                 </p>
               </div>
-            </div>
+            </li>
 
-            {(event.location_address || event.state) && (
-              <div className="flex items-start gap-3 text-muted-foreground">
-                <MapPin className="w-5 h-5 flex-shrink-0 mt-0.5 text-primary" />
-                <div>
-                  <p className="font-sans font-medium text-sm">
-                    {event.location_online
-                      ? "Online Event"
-                      : event.location_address || event.state}
-                  </p>
-                  {event.lga && (
-                    <p className="font-sans text-xs text-muted-foreground">
-                      {event.lga}
-                      {event.state ? `, ${event.state}` : ""}
-                    </p>
+            {event.location_online ? (
+              <li className="flex items-start gap-3 p-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--yrdly-lime-tint)] text-[var(--yrdly-action)]">
+                  <Globe className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold text-foreground">Online event</p>
+                  {event.online_link ? (
+                    <a
+                      href={event.online_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm font-semibold text-[var(--yrdly-action)] underline underline-offset-2"
+                    >
+                      Join online
+                    </a>
+                  ) : (
+                    <p className="text-sm text-[var(--yrdly-label)]">Link shared with ticket holders</p>
                   )}
                 </div>
-              </div>
+              </li>
+            ) : (
+              <li className="flex items-start gap-3 p-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--yrdly-lime-tint)] text-[var(--yrdly-action)]">
+                  <MapPin className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold text-foreground break-words">
+                    {event.location_address || [event.lga, event.state].filter(Boolean).join(", ") || "Venue to be announced"}
+                  </p>
+                  {event.location_address && (event.lga || event.state) && (
+                    <p className="text-sm text-[var(--yrdly-label)]">
+                      {[event.lga, event.state].filter(Boolean).join(", ")}
+                    </p>
+                  )}
+                  <GetDirectionsLink target={{ type: "event", id: event.id }} className="mt-2" />
+                </div>
+              </li>
             )}
 
-            {!event.location_online && (
-              <GetDirectionsLink target={{ type: "event", id: event.id }} />
-            )}
-
-            {event.location_online && event.online_link && (
-              <div className="flex items-center gap-3 text-muted-foreground">
-                <Globe className="w-5 h-5 flex-shrink-0 text-primary" />
-                <a
-                  href={event.online_link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-sans text-sm text-[#4CAF50] underline underline-offset-2 truncate"
-                >
-                  Join Online
-                </a>
-              </div>
-            )}
-
-            <div className="flex items-center gap-3 text-muted-foreground">
+            <li className="flex items-center gap-3 p-3.5">
               <AttendeeAvatars
                 attendees={event.attendees}
                 totalCount={event.attendee_count}
                 maxVisible={4}
               />
-              <p className="font-sans text-sm">
-                {event.attendee_count} attending
+              <p className="text-sm text-[var(--yrdly-label)]">
+                <span className="font-semibold text-foreground">{event.attendee_count}</span> going
               </p>
-            </div>
-          </div>
+            </li>
 
-          <Separator className="bg-background/10" />
-
-          {/* Organizer */}
-          <div className="flex flex-wrap items-center gap-3">
-            <Avatar className="w-10 h-10 border border-border">
-              <AvatarImage src={(event.organizer as any)?.avatar_url} />
-              <AvatarFallback className="bg-primary text-primary-foreground text-sm">
-                {(event.organizer as any)?.name?.charAt(0) || "O"}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <p className="font-sans text-xs text-muted-foreground">
-                Organised by
-              </p>
-              <p className="font-sans font-semibold text-sm text-foreground flex items-center gap-1">
-                {(event.organizer as any)?.name || "Organizer"}
-                {((event.organizer as any)?.verified_seller ||
-                  (event.organizer as any)?.is_verified) && (
-                  <BadgeCheck className="w-4 h-4 text-[var(--yrdly-action)] fill-[#82DB7E]/20 shrink-0" />
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Link href={`/profile/${event.organizer_id}`} className="text-sm font-semibold underline">View organiser</Link>
-            {!isOrganizer && <Button variant="outline" size="sm" disabled={contactingOrganizer} onClick={() => void handleContactOrganizer()}>
-              <MessageCircle className="mr-2 h-4 w-4" />{contactingOrganizer ? 'Opening conversation…' : 'Contact organiser'}
-            </Button>}
-          </div>
-          <p className="text-xs text-muted-foreground">For ticket questions or refund requests, contact the organiser. You can track a submitted refund in My tickets.</p>
-
-          <Separator className="bg-background/10" />
+            <li className="flex flex-wrap items-center gap-3 p-3.5">
+              <Link href={`/profile/${event.organizer_id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                <Avatar className="w-10 h-10">
+                  <AvatarImage src={(event.organizer as any)?.avatar_url} />
+                  <AvatarFallback className="bg-[var(--yrdly-lime-tint)] text-[var(--yrdly-action)] text-sm font-bold">
+                    {(event.organizer as any)?.name?.charAt(0) || "O"}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="min-w-0">
+                  <span className="block text-[13px] text-[var(--yrdly-label)]">Hosted by</span>
+                  <span className="flex items-center gap-1 text-[15px] font-semibold text-foreground">
+                    <span className="truncate">{(event.organizer as any)?.name || "Organiser"}</span>
+                    {((event.organizer as any)?.verified_seller ||
+                      (event.organizer as any)?.is_verified) && (
+                      <BadgeCheck className="w-4 h-4 text-[var(--yrdly-action)] shrink-0" />
+                    )}
+                  </span>
+                </span>
+              </Link>
+              {!isOrganizer && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-full"
+                  disabled={contactingOrganizer}
+                  onClick={() => void handleContactOrganizer()}
+                >
+                  <MessageCircle className="mr-1.5 h-4 w-4" />
+                  {contactingOrganizer ? "Opening…" : "Message"}
+                </Button>
+              )}
+            </li>
+          </ul>
+          <p className="text-[13px] text-[var(--yrdly-label)]">
+            Questions or refunds? Message the host. You can track a refund request in My tickets.
+          </p>
 
           {/* Description */}
           {event.description && (
             <div>
-              <h2 className="font-yrdly-display font-bold text-xl text-foreground mb-3">
-                About this Event
+              <h2 className="font-yrdly-display font-semibold text-lg text-foreground mb-2">
+                About this event
               </h2>
-              <p className="font-sans text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">
+              <p className="text-[15px] text-foreground/90 leading-relaxed whitespace-pre-wrap break-words">
                 {event.description}
               </p>
             </div>
@@ -627,8 +649,8 @@ export default function EventDetailPage() {
         </div>
         {/* Ticket Tiers */}
         {!isCancelled && tiers.length > 0 && (
-          <aside className="min-w-0 rounded-3xl border border-border bg-card p-5 sm:p-6 self-start lg:sticky lg:top-6">
-            <h2 className="font-yrdly-display font-bold text-2xl text-foreground mb-3">
+          <aside id="tickets" className="min-w-0 scroll-mt-4 rounded-2xl border border-[var(--c-border)] bg-card p-4 sm:p-5 self-start lg:sticky lg:top-6">
+            <h2 className="font-yrdly-display font-semibold text-lg text-foreground mb-3">
               Tickets
             </h2>
             {hasTicket && <Link href="/my-tickets" className="mb-4 inline-flex text-sm font-semibold text-primary underline">View my tickets</Link>}
@@ -652,10 +674,10 @@ export default function EventDetailPage() {
                   return (
                     <div
                       key={tier.id}
-                      className="rounded-2xl bg-card p-4 flex flex-col gap-4 shadow-sm"
+                      className="rounded-xl border border-[var(--c-border)] p-3.5 flex flex-col gap-3"
                     >
                       <div className="flex-1 min-w-0">
-                        <p className="font-sans font-bold text-sm text-foreground">
+                        <p className="font-semibold text-[15px] text-foreground">
                           {tier.name}
                         </p>
                         {ownedCount > 0 && <p className="mt-1 text-xs font-semibold text-primary">{ownedCount} ticket{ownedCount === 1 ? '' : 's'} owned</p>}
@@ -665,8 +687,8 @@ export default function EventDetailPage() {
                           </p>
                         )}
                         {isLimited && (
-                          <p className="font-sans text-xs font-semibold text-amber-500 mt-1 flex items-center gap-1">
-                            <span>⚡</span> Limited tickets available
+                          <p className="text-xs font-semibold text-[#B45309] mt-1">
+                            Selling fast
                           </p>
                         )}
                         {tier.capacity !== null && (
@@ -676,19 +698,14 @@ export default function EventDetailPage() {
                         )}
                       </div>
                       <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                        <span className="font-sans font-bold text-[#4CAF50] text-base">
+                        <span className="font-yrdly-display font-bold text-foreground text-lg">
                           {formatPrice(tier.price)}
                         </span>
                         <Button
                           size="sm"
                           disabled={soldOut || isOrganizer || reachedLimit}
                           onClick={() => handleSelectTier(tier)}
-                          className="rounded-full font-sans text-xs text-foreground px-4"
-                          style={{
-                            background: soldOut
-                              ? "#374151"
-                              : "hsl(var(--primary))",
-                          }}
+                          className={`h-10 rounded-full px-5 text-sm font-semibold ${soldOut ? "bg-[var(--surface-container)] text-[var(--yrdly-label)]" : "bg-primary text-primary-foreground"}`}
                         >
                           {soldOut
                             ? availability.label
@@ -708,6 +725,32 @@ export default function EventDetailPage() {
           </aside>
         )}
       </div>
+
+      {/* Fixed ticket bar on phones: the price and one action, always in reach */}
+      {!isCancelled && tiers.some((t) => t.is_visible) && (
+        <div className="fixed inset-x-0 bottom-0 z-50 flex items-center gap-3 border-t border-[var(--c-border)] bg-[var(--c-card)] px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 lg:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] text-[var(--yrdly-label)]">
+              {tiers.filter((t) => t.is_visible).length > 1 ? "From" : "Price"}
+            </p>
+            <p className="font-yrdly-display text-lg font-bold leading-tight text-foreground">
+              {formatPrice(Math.min(...tiers.filter((t) => t.is_visible).map((t) => Number(t.price) || 0)))}
+            </p>
+          </div>
+          {hasTicket ? (
+            <Link href="/my-tickets" className="flex h-12 items-center rounded-full border border-[var(--c-border)] px-5 text-[15px] font-semibold">
+              My tickets
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => document.getElementById("tickets")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="flex h-12 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground"
+          >
+            {isOrganizer ? "View tickets" : "Get tickets"}
+          </button>
+        </div>
+      )}
 
       {/* Purchase drawer overlay */}
       {(purchase.step === "form" ||
