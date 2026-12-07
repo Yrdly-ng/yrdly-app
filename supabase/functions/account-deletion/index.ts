@@ -544,11 +544,13 @@ Deno.serve(async (req: Request) => {
 
   try {
     const storageObjectsRemoved = await removeOwnedStorage(admin, targetId);
-    await erasePersonalData(admin, targetId, target.payluk_customer_id || null);
 
-    // Preserve completed financial/audit records, but remove delivery and payout PII.
+    // Delete Auth first so the active-session FK is removed immediately. The public
+    // tombstone remains available to the service-role erasure pass and audit records.
     const { error: signOutError } = await admin.auth.admin.deleteUser(targetId);
     if (signOutError && !/user not found/i.test(signOutError.message)) throw signOutError;
+
+    await erasePersonalData(admin, targetId, target.payluk_customer_id || null);
 
     const { error: queueError } = await admin.from("users").update({ delete_requested: false }).eq("id", targetId);
     failIf(queueError, "Could not close the completed deletion request");
