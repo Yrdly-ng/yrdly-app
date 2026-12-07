@@ -5,16 +5,16 @@ CREATE SCHEMA IF NOT EXISTS private;
 
 -- A null staff choice consumes business-wide capacity; a named staff choice
 -- only consumes that person's capacity. Overlap is enforced across transactions.
-DO $ BEGIN
+DO $do$ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
     WHERE n.nspname='private' AND t.typname='booking_staff_range'
   ) THEN
     EXECUTE 'CREATE TYPE private.booking_staff_range AS RANGE (subtype = uuid)';
   END IF;
-END $;
+END $do$;
 
-DO $ BEGIN
+DO $do$ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.bookings a JOIN public.bookings b
       ON a.business_id=b.business_id AND a.id<b.id
