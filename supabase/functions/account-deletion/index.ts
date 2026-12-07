@@ -1,0 +1,442 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+function namedKey(name: string): string {
+  try {
+    const value = JSON.parse(Deno.env.get(name) || "{}");
+    return Object.values(value).find((item): item is string => typeof item === "string") || "";
+  } catch {
+    return "";
+  }
+}
+
+function failIf(error: { message?: string } | null, operation: string) {
+  if (error) throw new Error(operation + ": " + (error.message || "database operation failed"));
+}
+
+async function hasRows(admin: any, table: string, build: (query: any) => any) {
+  let query = admin.from(table).select("id", { count: "exact", head: true });
+  query = build(query);
+  const { count, error } = await query;
+  failIf(error, "Could not verify retention requirements in " + table);
+  return (count || 0) > 0;
+}
+
+async function removeOwnedStorage(admin: any, userId: string) {
+  const { data, error } = await admin.schema("storage").from("objects")
+    .select("bucket_id,name")
+    .or("owner.eq." + userId + ",owner_id.eq." + userId);
+  failIf(error, "Could not enumerate account-owned storage objects");
+
+  const grouped = new Map<string, string[]>();
+  for (const object of data || []) {
+    if (!object.bucket_id || !object.name) continue;
+    const paths = grouped.get(object.bucket_id) || [];
+    paths.push(object.name);
+    grouped.set(object.bucket_id, paths);
+  }
+
+  for (const [bucket, paths] of grouped) {
+    for (let offset = 0; offset < paths.length; offset += 1000) {
+      const { error: removeError } = await admin.storage.from(bucket).remove(paths.slice(offset, offset + 1000));
+      failIf(removeError, "Could not remove account-owned media from " + bucket);
+    }
+  }
+  return [...grouped.values()].reduce((total, paths) => total + paths.length, 0);
+}
+
+async function erasePersonalData(admin: any, userId: string) {
+  const id = userId;
+  const now = new Date().toISOString();
+
+  // Remove private communications and transient account/device data.
+  const deletes: Array<[string, string, string]> = [
+    ["messages", "sender_id", id],
+    ["chat_messages", "sender_id", id],
+    ["business_messages", "sender_id", id],
+    ["quote_messages", "sender_id", id],
+    ["safety_alerts", "user_id", id],
+    ["business_favorites", "user_id", id],
+    ["post_bookmarks", "user_id", id],
+    ["event_bookmarks", "user_id", id],
+    ["comment_likes", "user_id", id],
+    ["community_post_likes", "user_id", id],
+    ["community_comment_likes", "user_id", id],
+    ["community_submission_dismissals", "user_id", id],
+    ["daily_prompt_reminders", "user_id", id],
+    ["push_notification_deliveries", "user_id", id],
+    ["push_subscriptions", "user_id", id],
+    ["user_push_tokens", "user_id", id],
+    ["notifications", "user_id", id],
+    ["typing_status", "user_id", id],
+    ["phone_verification_challenges", "user_id", id],
+    ["rate_limits", "user_id", id],
+    ["business_staff", "user_id", id],
+    ["community_memberships", "user_id", id],
+    ["community_join_requests", "user_id", id],
+    ["conversation_members", "user_id", id],
+  ];
+  for (const [table, column, value] of deletes) {
+    const { error } = await admin.from(table).delete().eq(column, value);
+    failIf(error, "Could not erase account data from " + table);
+  }
+
+  const orDeletes: Array<[string, string]> = [
+    ["followers", "follower_id.eq." + id + ",following_id.eq." + id],
+    ["friend_requests", "from_user_id.eq." + id + ",to_user_id.eq." + id],
+    ["user_blocks", "blocker_id.eq." + id + ",blocked_id.eq." + id],
+  ];
+  for (const [table, filter] of orDeletes) {
+    const { error } = await admin.from(table).delete().or(filter);
+    failIf(error, "Could not erase account relationships from " + table);
+  }
+
+  // Keep moderation/financial references intact, but remove the user's authored text and media.
+  const { error: postsError } = await admin.from("posts").update({
+    user_id: null,
+    author_name: "Deleted User",
+    author_image: null,
+    text: "[Content removed at account owner's request]",
+    description: null,
+    image_url: null,
+    image_urls: null,
+    author_location: null,
+    location: null,
+    state: null,
+    lga: null,
+    ward: null,
+    video_thumbnail_url: null,
+    video_urls: null,
+    lat: null,
+    lng: null,
+    location_geom: null,
+    updated_at: now,
+  }).eq("user_id", id);
+  failIf(postsError, "Could not redact account-authored marketplace/community posts");
+
+  const { error: commentsError } = await admin.from("comments").update({
+    user_id: null,
+    author_name: "Deleted User",
+    author_image: null,
+    text: "[Comment removed at account owner's request]",
+    reactions: {},
+    updated_at: now,
+  }).eq("user_id", id);
+  failIf(commentsError, "Could not redact account-authored comments");
+
+  const { error: communityPostsError } = await admin.from("community_posts").update({
+    author_name: "Deleted User",
+    author_image: null,
+    content: "[Post removed at account owner's request]",
+    image_urls: null,
+    video_urls: null,
+    mentioned_user_ids: [],
+    updated_at: now,
+  }).eq("author_id", id);
+  failIf(communityPostsError, "Could not redact community posts");
+
+  const { error: communityCommentsError } = await admin.from("community_comments").update({
+    author_name: "Deleted User",
+    author_image: null,
+    content: "[Comment removed at account owner's request]",
+    mentioned_user_ids: [],
+    updated_at: now,
+  }).eq("author_id", id);
+  failIf(communityCommentsError, "Could not redact community comments");
+
+  const { error: businessReviewsError } = await admin.from("business_reviews").update({
+    user_id: null,
+    comment: null,
+  }).eq("user_id", id);
+  failIf(businessReviewsError, "Could not anonymise business reviews");
+
+  const { error: userReviewsError } = await admin.from("user_reviews").update({
+    comment: null,
+  }).or("buyer_id.eq." + id + ",seller_id.eq." + id);
+  failIf(userReviewsError, "Could not redact user review text");
+
+  const { error: bookingError } = await admin.from("bookings").update({
+    notes: null,
+  }).eq("customer_id", id);
+  failIf(bookingError, "Could not redact retained booking notes");
+
+  const { error: escrowError } = await admin.from("escrow_transactions").update({
+    delivery_details: {},
+  }).or("buyer_id.eq." + id + ",seller_id.eq." + id);
+  failIf(escrowError, "Could not redact retained escrow delivery details");
+
+  const { error: orderError } = await admin.from("business_orders").update({
+    delivery_details: {},
+    metadata: {},
+  }).or("buyer_id.eq." + id + ",seller_id.eq." + id);
+  failIf(orderError, "Could not redact retained business order delivery details");
+
+  const { error: ticketError } = await admin.from("tickets").update({
+    attendee_name: "Deleted User",
+    attendee_email: "deleted+" + id + "@invalid.yrdly.ng",
+    attendee_phone: null,
+    qr_data: null,
+  }).eq("buyer_id", id);
+  failIf(ticketError, "Could not anonymise retained ticket records");
+
+  const { error: payoutError } = await admin.from("payout_requests").update({
+    account_id: null,
+    receipt_snapshot: null,
+  }).eq("seller_id", id);
+  failIf(payoutError, "Could not redact retained payout details");
+
+  const { error: profileError } = await admin.from("public_profile_data").update({
+    name: "Deleted User",
+    username: "deleted-" + id,
+    avatar_url: null,
+    bio: null,
+    interests: [],
+    home_state: null,
+    home_lga: null,
+    verified_seller: false,
+    phone_verified: false,
+    rating: 0,
+    review_count: 0,
+    discoverable: false,
+    is_online: false,
+    last_seen: null,
+    location: null,
+    friend_count: 0,
+    updated_at: now,
+  }).eq("id", id);
+  failIf(profileError, "Could not anonymise public profile");
+
+  const { error: userError } = await admin.from("users").update({
+    name: "Deleted User",
+    email: null,
+    username: "deleted-" + id,
+    avatar_url: null,
+    bio: null,
+    location: null,
+    friends: [],
+    blocked_users: [],
+    notification_settings: {},
+    is_online: false,
+    last_seen: null,
+    interests: [],
+    share_location: false,
+    current_location: null,
+    location_updated_at: null,
+    is_admin: false,
+    email_reminders_enabled: false,
+    digest_reminder_sent_at: null,
+    role: "user",
+    discoverable: false,
+    legal_name: null,
+    review_count: 0,
+    rating: 0,
+    verified_seller: false,
+    phone: null,
+    phone_verified: false,
+    phone_verified_at: null,
+    delete_requested: false,
+    home_state: null,
+    home_lga: null,
+    home_ward: null,
+    home_lat: null,
+    home_lng: null,
+    payluk_customer_id: null,
+    home_location_geom: null,
+    is_suspended: true,
+    is_banned: false,
+    status: "deleted",
+    suspension_reason: "Account deleted",
+    suspended_at: now,
+    nearby_enabled: false,
+    updated_at: now,
+  }).eq("id", id);
+  failIf(userError, "Could not anonymise account profile");
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || namedKey("SUPABASE_PUBLISHABLE_KEYS");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || namedKey("SUPABASE_SECRET_KEYS");
+  if (!url || !anonKey || !serviceKey) return json({ error: "Deletion service is not configured" }, 503);
+
+  const token = req.headers.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (!token) return json({ error: "Unauthorized" }, 401);
+
+  const auth = createClient(url, anonKey, {
+    global: { headers: { Authorization: "Bearer " + token } },
+    auth: { persistSession: false },
+  });
+  const { data: authData, error: authError } = await auth.auth.getUser(token);
+  if (authError || !authData.user) return json({ error: "Unauthorized" }, 401);
+
+  const active = await auth.rpc("is_current_session_active");
+  if (active.error || active.data !== true) return json({ error: "Session revoked" }, 401);
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const actorId = authData.user.id;
+
+  let body: { action?: string; user_id?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Invalid request body" }, 400);
+  }
+
+  if (body.action === "request") {
+    const { data: profile, error: profileError } = await admin.from("users")
+      .select("id,is_admin,status,is_suspended")
+      .eq("id", actorId)
+      .maybeSingle();
+    if (profileError || !profile) return json({ error: "Account unavailable" }, 404);
+    if (profile.is_admin) return json({ error: "Transfer administrator access before requesting account deletion" }, 409);
+    if (profile.status === "deleted") return json({ error: "This account has already been deleted" }, 410);
+
+    const { data: existing, error: existingError } = await admin.from("account_deletion_audit")
+      .select("id,status")
+      .eq("user_id", actorId)
+      .in("status", ["pending", "blocked", "processing"])
+      .maybeSingle();
+    failIf(existingError, "Could not check existing deletion request");
+
+    let caseId = existing?.id;
+    if (existing?.status === "processing") return json({ error: "Your deletion request is already being processed" }, 409);
+    if (existing) {
+      const { error } = await admin.from("account_deletion_audit").update({
+        status: "pending",
+        retention_reason: null,
+        result: {},
+        requested_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).eq("id", existing.id);
+      failIf(error, "Could not refresh deletion request");
+    } else {
+      const { data: createdCase, error } = await admin.from("account_deletion_audit")
+        .insert({ user_id: actorId, status: "pending" })
+        .select("id")
+        .single();
+      failIf(error, "Could not create deletion request");
+      caseId = createdCase.id;
+    }
+
+    const { error: updateError } = await admin.from("users").update({
+      delete_requested: true,
+      delete_requested_at: new Date().toISOString(),
+      is_suspended: true,
+      suspension_reason: "Account deletion requested",
+      suspended_at: new Date().toISOString(),
+    }).eq("id", actorId);
+    if (updateError) {
+      if (caseId) await admin.from("account_deletion_audit").update({ status: "failed", retention_reason: "Could not mark the account as pending" }).eq("id", caseId);
+      return json({ error: "Could not save the deletion request" }, 500);
+    }
+    return json({ success: true, status: "pending" });
+  }
+
+  if (body.action !== "finalize" || typeof body.user_id !== "string") {
+    return json({ error: "Invalid action" }, 400);
+  }
+
+  const { data: actor, error: actorError } = await admin.from("users")
+    .select("is_admin")
+    .eq("id", actorId)
+    .maybeSingle();
+  if (actorError || !actor?.is_admin) return json({ error: "Administrator access required" }, 403);
+
+  const targetId = body.user_id;
+  if (targetId === actorId) return json({ error: "An administrator cannot finalize their own account deletion" }, 409);
+
+  const { data: target, error: targetError } = await admin.from("users")
+    .select("id,is_admin,delete_requested,status")
+    .eq("id", targetId)
+    .maybeSingle();
+  if (targetError || !target) return json({ error: "Deletion request not found" }, 404);
+  if (!target.delete_requested) return json({ error: "No pending deletion request exists for this account" }, 409);
+  if (target.is_admin) return json({ error: "Transfer administrator access before deleting this account" }, 409);
+
+  const { data: deletionCase, error: caseError } = await admin.from("account_deletion_audit")
+    .select("id,status")
+    .eq("user_id", targetId)
+    .in("status", ["pending", "blocked", "failed"])
+    .maybeSingle();
+  if (caseError || !deletionCase) return json({ error: "Deletion audit case not found or already completed" }, 409);
+
+  const blockers: string[] = [];
+  const checks: Array<[string, string, (query: any) => any]> = [
+    ["business ownership", "businesses", (q) => q.eq("owner_id", targetId)],
+    ["event ownership", "events", (q) => q.eq("organizer_id", targetId)],
+    ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
+    ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
+    ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).eq("customer_id", targetId)],
+    ["unsettled business orders", "business_orders", (q) => q.not("status", "in", '("completed","cancelled","refunded")').or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
+    ["open disputes", "disputes", (q) => q.eq("status", "open").eq("opened_by", targetId)],
+    ["pending payouts", "payout_requests", (q) => q.eq("status", "pending").eq("seller_id", targetId)],
+    ["paid event tickets", "tickets", (q) => q.eq("status", "PAID").eq("buyer_id", targetId)],
+    ["daily challenge reward records", "daily_challenge_winners", (q) => q.eq("user_id", targetId)],
+    ["reward claims", "daily_challenge_reward_claims", (q) => q.eq("user_id", targetId)],
+    ["open service quote requests", "quote_requests", (q) => q.eq("customer_id", targetId)],
+    ["unsettled platform transactions", "transactions", (q) => q.not("status", "in", '("completed","cancelled","failed","refunded")').eq("user_id", targetId)],
+  ];
+
+  for (const [label, table, build] of checks) {
+    try {
+      if (await hasRows(admin, table, build)) blockers.push(label);
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Retention checks failed" }, 503);
+    }
+  }
+
+  if (blockers.length) {
+    const reason = "Manual review required before erasure: " + blockers.join(", ") + ".";
+    await admin.from("account_deletion_audit").update({
+      status: "blocked",
+      retention_reason: reason,
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
+    return json({ error: reason, status: "blocked", blockers }, 409);
+  }
+
+  await admin.from("account_deletion_audit").update({
+    status: "processing",
+    processed_by: actorId,
+    retention_reason: null,
+    updated_at: new Date().toISOString(),
+  }).eq("id", deletionCase.id);
+
+  try {
+    const storageObjectsRemoved = await removeOwnedStorage(admin, targetId);
+    await erasePersonalData(admin, targetId);
+
+    // Preserve completed financial/audit records, but remove delivery and payout PII.
+    const { error: signOutError } = await admin.auth.admin.deleteUser(targetId);
+    if (signOutError && !/user not found/i.test(signOutError.message)) throw signOutError;
+
+    const { error: completeError } = await admin.from("account_deletion_audit").update({
+      status: "completed",
+      processed_at: new Date().toISOString(),
+      retention_reason: "Completed financial and moderation records remain pseudonymised against a non-authenticating Deleted User tombstone where retention is required.",
+      result: { storage_objects_removed: storageObjectsRemoved, authentication_deleted: true, personal_profile_anonymised: true },
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
+    failIf(completeError, "Could not record deletion completion");
+
+    return json({ success: true, status: "completed", storage_objects_removed: storageObjectsRemoved });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Account erasure failed";
+    await admin.from("account_deletion_audit").update({
+      status: "failed",
+      retention_reason: message.slice(0, 1000),
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
+    return json({ error: "Account erasure could not be completed. The account remains suspended and the case can be retried by an administrator.", status: "failed" }, 500);
+  }
+});
