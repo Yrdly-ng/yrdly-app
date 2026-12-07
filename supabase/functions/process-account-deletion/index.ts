@@ -99,8 +99,8 @@ async function removeArrayReferences(admin: any, table: string, idColumn: string
 async function redactConversationReferences(admin: any, userId: string) {
   const found = new Map<string, any>();
   const queries = [
-    admin.from("conversations").select("id,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").contains("participant_ids", [userId]),
-    admin.from("conversations").select("id,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").eq("created_by", userId),
+    admin.from("conversations").select("id,type,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").contains("participant_ids", [userId]),
+    admin.from("conversations").select("id,type,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").eq("created_by", userId),
   ];
   for (const query of queries) {
     const { data, error } = await query;
