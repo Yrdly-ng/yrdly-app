@@ -363,7 +363,8 @@ Deno.serve(async (req: Request) => {
     failIf(pendingError, "Could not load pending deletion requests");
     const { data: cases, error: auditError } = await admin.from("account_deletion_audit")
       .select("user_id,status,retention_reason,requested_at")
-      .in("status", ["pending", "blocked", "processing", "failed"]);
+      .in("status", ["pending", "blocked", "processing", "failed"])
+      .order("requested_at", { ascending: true });
     failIf(auditError, "Could not load deletion case statuses");
     const byUser = new Map((cases || []).map((item: any) => [item.user_id, item]));
     return json({
@@ -380,7 +381,7 @@ Deno.serve(async (req: Request) => {
   if (targetId === actorId) return json({ error: "An administrator cannot finalize their own account deletion" }, 409);
 
   const { data: target, error: targetError } = await admin.from("users")
-    .select("id,is_admin,delete_requested,status")
+    .select("id,is_admin,delete_requested,status,delete_requested_at")
     .eq("id", targetId)
     .maybeSingle();
   if (targetError || !target) return json({ error: "Deletion request not found" }, 404);
@@ -397,13 +398,25 @@ Deno.serve(async (req: Request) => {
   failIf(suspendError, "Could not suspend the account pending deletion");
 
   const { data: deletionCase, error: caseError } = await admin.from("account_deletion_audit")
-    .select("id,status")
+    .select("id,status,updated_at")
     .eq("user_id", targetId)
-     .in("status", ["pending", "blocked", "failed"])
+    .in("status", ["pending", "blocked", "failed", "processing"])
     .order("requested_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (caseError || !deletionCase) return json({ error: "Deletion audit case not found or already completed" }, 409);
+  if (caseError) return json({ error: "Could not load deletion audit case" }, 503);
+
+  let caseId = deletionCase?.id;
+  if (!deletionCase) {
+    const { data: createdCase, error: createError } = await admin.from("account_deletion_audit")
+      .insert({ user_id: targetId, status: "pending", requested_at: target.delete_requested_at || new Date().toISOString() })
+      .select("id,status,updated_at")
+      .single();
+    failIf(createError, "Could not create legacy deletion audit case");
+    caseId = createdCase.id;
+  } else if (deletionCase.status === "processing" && Date.now() - new Date(deletionCase.updated_at).getTime() < 15 * 60 * 1000) {
+    return json({ error: "This deletion is already being processed. Retry after 15 minutes if it remains stuck." }, 409);
+  }
 
   const blockers: string[] = [];
   const checks: Array<[string, string, (query: any) => any]> = [
@@ -436,7 +449,7 @@ Deno.serve(async (req: Request) => {
       status: "blocked",
       retention_reason: reason,
       updated_at: new Date().toISOString(),
-    }).eq("id", deletionCase.id);
+    }) .eq("id", caseId);
     return json({ error: reason, status: "blocked", blockers }, 409);
   }
 
@@ -445,7 +458,7 @@ Deno.serve(async (req: Request) => {
     processed_by: actorId,
     retention_reason: null,
     updated_at: new Date().toISOString(),
-  }).eq("id", deletionCase.id);
+  }) .eq("id", caseId);
 
   try {
     const storageObjectsRemoved = await removeOwnedStorage(admin, targetId);
@@ -461,7 +474,7 @@ Deno.serve(async (req: Request) => {
       retention_reason: "Completed financial and moderation records remain pseudonymised against a non-authenticating Deleted User tombstone where retention is required.",
       result: { storage_objects_removed: storageObjectsRemoved, authentication_deleted: true, personal_profile_anonymised: true },
       updated_at: new Date().toISOString(),
-    }).eq("id", deletionCase.id);
+    }) .eq("id", caseId);
     failIf(completeError, "Could not record deletion completion");
 
     return json({ success: true, status: "completed", storage_objects_removed: storageObjectsRemoved });
@@ -471,7 +484,7 @@ Deno.serve(async (req: Request) => {
       status: "failed",
       retention_reason: message.slice(0, 1000),
       updated_at: new Date().toISOString(),
-    }).eq("id", deletionCase.id);
+    }).eq("id", caseId);
     return json({ error: "Account erasure could not be completed. The account remains suspended and the case can be retried by an administrator.", status: "failed" }, 500);
   }
 });
