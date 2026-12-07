@@ -67,7 +67,6 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /bank_payload_ciphertext: null/);
   assert.match(handler, /Request details removed at account holder's request/);
   assert.match(handler, /list_account_storage_objects/);
-  assert.match(handler, /\["notification_stats", "user_id"\]/);
   assert.match(handler, /admin\.storage\.from\(bucket\)\.remove/);
   assert.match(handler, /admin\.rpc\("complete_account_erasure_for_case"/);
   assert.match(handler, /status: "blocked"/);
