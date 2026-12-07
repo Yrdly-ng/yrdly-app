@@ -80,6 +80,14 @@ async function ensureUser(client, role, email, password, onAuthUser) {
     tour_completed: true,
     is_admin: role.admin,
     role: role.admin ? 'admin' : 'user',
+    is_suspended: false,
+    is_banned: false,
+    delete_requested: false,
+    delete_requested_at: null,
+    account_erased_at: null,
+    suspension_reason: null,
+    suspended_at: null,
+    status: 'active',
     updated_at: new Date().toISOString(),
   }), `Upsert ${role.key} profile`);
   return user.id;
