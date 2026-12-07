@@ -24,6 +24,13 @@ test('erasure revokes auth sessions and keeps a pseudonymous tombstone for retai
   assert.match(erasureMigration, /DELETE FROM auth\.one_time_tokens WHERE user_id = p_user_id/i);
   assert.match(erasureMigration, /DELETE FROM auth\.identities WHERE user_id = p_user_id/i);
   assert.match(erasureMigration, /DELETE FROM auth\.mfa_factors WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.mfa_recovery_code_sets WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.oauth_authorizations WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.oauth_consents WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.webauthn_challenges WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.webauthn_credentials WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /UPDATE auth\.scim_users SET user_id = null WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM private\.active_account_sessions WHERE user_id = p_user_id/i);
   assert.match(erasureMigration, /DELETE FROM auth\.refresh_tokens WHERE user_id = p_user_id::text/i);
   assert.match(erasureMigration, /DELETE FROM auth\.sessions WHERE user_id = p_user_id/i);
   assert.match(erasureMigration, /UPDATE auth\.users[\s\S]*deleted_at = now\(\)/i);
@@ -47,6 +54,7 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /pending payouts/);
   assert.match(handler, /reward claims/);
   assert.match(handler, /list_account_storage_objects/);
+  assert.match(handler, /\["notification_stats", "user_id"\]/);
   assert.match(handler, /admin\.storage\.from\(bucket\)\.remove/);
   assert.match(handler, /admin\.rpc\("complete_account_erasure_for_case"/);
   assert.match(handler, /status: "blocked"/);
