@@ -263,7 +263,7 @@ export function BuyButton({
             redirectUrl: `${window.location.origin}/transactions/${data.transactionId}`,
             brand: 'Yrdly',
             customerId: data.buyerPaylukId,
-            callback: async (result: any) => {
+            callback: async () => {
               // The SDK documents paymentId/reference in its callback payload;
               // status is not guaranteed. Verify every callback server-side.
               console.info('[BuyButton] Payluk checkout callback received.');
