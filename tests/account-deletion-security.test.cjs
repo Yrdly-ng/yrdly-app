@@ -20,6 +20,7 @@ const postgisSearchPathMigration = fs.readFileSync('supabase/migrations/20261207
 const sellerAccountsBaseline = fs.readFileSync('supabase/migrations/20260817000000_restore_legacy_seller_accounts.sql', 'utf8');
 const payoutRequestsBaseline = fs.readFileSync('supabase/migrations/20260817000001_restore_legacy_payout_requests.sql', 'utf8');
 const notificationsBaseline = fs.readFileSync('supabase/migrations/20260801130001_restore_legacy_notifications.sql', 'utf8');
+const pushSubscriptionsBaseline = fs.readFileSync('supabase/migrations/20260801130002_restore_legacy_push_subscriptions.sql', 'utf8');
 const reportsMigration = fs.readFileSync('supabase/migrations/20260909000001_create_reports_bucket_and_table.sql', 'utf8');
 const serviceBookingBaseline = fs.readFileSync('supabase/migrations/20260923000001_restore_legacy_service_booking_core.sql', 'utf8');
 const moderationQueueBaseline = fs.readFileSync('supabase/migrations/20261002000000_restore_legacy_moderation_queue.sql', 'utf8');
@@ -159,6 +160,7 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(sellerAccountsBaseline.includes('CREATE TABLE IF NOT EXISTS public.seller_accounts'));
   assert.ok(payoutRequestsBaseline.includes('CREATE TABLE IF NOT EXISTS public.payout_requests'));
   assert.ok(notificationsBaseline.includes('CREATE TABLE IF NOT EXISTS public.notifications'));
+  assert.ok(pushSubscriptionsBaseline.includes('CREATE TABLE IF NOT EXISTS public.push_subscriptions'));
   assert.ok(reportsMigration.includes('CREATE TABLE IF NOT EXISTS public.reports'));
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.service_offerings'));
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.provider_availability'));
