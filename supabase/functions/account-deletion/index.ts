@@ -81,10 +81,26 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     ["push_subscriptions", "user_id", id],
     ["user_push_tokens", "user_id", id],
     ["notifications", "user_id", id],
+    ["notifications", "sender_id", id],
     ["typing_status", "user_id", id],
     ["phone_verification_challenges", "user_id", id],
     ["rate_limits", "user_id", id],
     ["business_staff", "user_id", id],
+    ["availability_exceptions", "staff_id", id],
+    ["blog_editors", "user_id", id],
+    ["business_carts", "buyer_id", id],
+    ["campaign_participations", "owner_id", id],
+    ["daily_challenge_events", "user_id", id],
+    ["daily_challenge_participations", "user_id", id],
+    ["daily_challenge_streaks", "user_id", id],
+    ["item_chats", "buyer_id", id],
+    ["item_chats", "seller_id", id],
+    ["my_tickets", "user_id", id],
+    ["notification_stats", "user_id", id],
+    ["provider_availability", "staff_id", id],
+    ["service_staff_assignments", "staff_id", id],
+    ["verification_documents", "user_id", id],
+    ["ticket_checkout_reservations", "buyer_id", id],
     ["community_memberships", "user_id", id],
     ["community_join_requests", "user_id", id],
     ["conversation_members", "user_id", id],
@@ -161,6 +177,26 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     updated_at: now,
   }).eq("author_id", id);
   failIf(communityCommentsError, "Could not redact community comments");
+
+  const { error: moderationError } = await admin.from("moderation_queue").update({
+    text_content: null,
+    image_urls: null,
+  }).eq("user_id", id);
+  failIf(moderationError, "Could not redact moderation queue content");
+
+  const { error: communityReviewError } = await admin.from("community_content_reviews").update({
+    content: "[Content removed at account owner's request]",
+    image_urls: [],
+    video_urls: [],
+    mentioned_user_ids: [],
+  }).eq("author_id", id);
+  failIf(communityReviewError, "Could not redact retained community review content");
+
+  const { error: reportsError } = await admin.from("reports").update({
+    reporter_id: null,
+    user_id: null,
+  }).or("reporter_id.eq." + id + ",user_id.eq." + id);
+  failIf(reportsError, "Could not anonymise retained report attribution");
 
   const { error: blogError } = await admin.from("blog_posts").update({
     created_by: null,
@@ -465,11 +501,13 @@ Deno.serve(async (req: Request) => {
     ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
     ["active safety alert ownership", "alerts", (q) => q.eq("created_by", targetId).eq("is_resolved", false)],
     ["event cancellation delivery", "event_cancellation_deliveries", (q) => q.eq("buyer_id", targetId)],
+    ["campaign sale evidence", "campaign_sale_evidence", (q) => q.or("seller_id.eq." + targetId + ",buyer_id.eq." + targetId)],
+    ["active ticket checkout reservation", "ticket_checkout_reservations", (q) => q.eq("buyer_id", targetId).gt("expires_at", new Date().toISOString())],
     ["pending community ownership transfer", "community_ownership_transfers", (q) => q.or("offered_by.eq." + targetId + ",recipient_id.eq." + targetId)],
     ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
     ["unsettled business orders", "business_orders", (q) => q.not("status", "in", '("completed","cancelled","refunded")').or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
-    ["open disputes", "disputes", (q) => q.eq("status", "open").eq("opened_by", targetId)],
+    ["dispute evidence retention", "disputes", (q) => q.eq("opened_by", targetId)],
     ["pending payouts", "payout_requests", (q) => q.eq("status", "pending").eq("seller_id", targetId)],
     ["paid event tickets", "tickets", (q) => q.eq("status", "PAID").eq("buyer_id", targetId)],
     ["daily challenge reward records", "daily_challenge_winners", (q) => q.eq("user_id", targetId)],
