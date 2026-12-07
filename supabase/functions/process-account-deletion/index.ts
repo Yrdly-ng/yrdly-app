@@ -192,6 +192,7 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     ["daily_challenge_events", "user_id"],
     ["daily_challenge_participations", "user_id"],
     ["daily_challenge_streaks", "user_id"],
+    ["notification_stats", "user_id"],
     ["item_chats", "buyer_id"],
     ["item_chats", "seller_id"],
     ["my_tickets", "user_id"],
