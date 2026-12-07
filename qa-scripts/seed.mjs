@@ -15,8 +15,27 @@ async function requireOk(result, label) {
 
 async function findAuthUserByEmail(client, email) {
   for (let page = 1; page <= 20; page++) {
-    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) throw new Error(`List auth users: ${error.message}`);
+    let data;
+    let lastError;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const result = await client.auth.admin.listUsers({ page, perPage: 1000 });
+        if (!result.error) {
+          data = result.data;
+          lastError = null;
+          break;
+        }
+        lastError = result.error;
+      } catch (error) {
+        lastError = error;
+      }
+      const message = lastError?.message || String(lastError || '');
+      if (!/fetch failed|network|timeout|temporar|502|503|504/i.test(message) || attempt === 3) {
+        throw new Error(`List auth users: ${message}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 750 * (2 ** attempt)));
+    }
+    if (lastError || !data) throw new Error(`List auth users: ${lastError?.message || 'empty response'}`);
     const match = data.users.find((user) => user.email?.toLowerCase() === email.toLowerCase());
     if (match) return match;
     if (data.users.length < 1000) return null;
