@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const auditMigration = fs.readFileSync('supabase/migrations/20261207190000_account_deletion_audit.sql', 'utf8');
 const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_account_erasure_tombstone.sql', 'utf8');
 const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
+const escrowBootstrap = fs.readFileSync('supabase/migrations/20260723000000_ensure_escrow_transactions_base.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
 const adminPage = fs.readFileSync('src/app/(app)/admin/requests/page.tsx', 'utf8');
@@ -78,4 +79,10 @@ test('legacy deletion requests are imported into the audited queue and suspended
   assert.match(backfillMigration, /WHERE u\.delete_requested IS TRUE/i);
   assert.match(backfillMigration, /SET is_suspended = true/i);
   assert.match(backfillMigration, /suspension_reason = 'Account deletion requested'/i);
+});
+
+test('fresh preview databases receive the escrow base schema before additive escrow migrations', () => {
+  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\\.escrow_transactions/);
+  assert.match(escrowBootstrap, /CREATE TYPE public\\.escrow_status AS ENUM/);
+  assert.match(escrowBootstrap, /CREATE TYPE public\\.payment_method AS ENUM/);
 });
