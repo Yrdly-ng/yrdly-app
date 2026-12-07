@@ -28,6 +28,8 @@ const reportsMigration = fs.readFileSync('supabase/migrations/20260909000001_cre
 const serviceBookingBaseline = fs.readFileSync('supabase/migrations/20260923000001_restore_legacy_service_booking_core.sql', 'utf8');
 const moderationQueueBaseline = fs.readFileSync('supabase/migrations/20261002000000_restore_legacy_moderation_queue.sql', 'utf8');
 const launchLockdownMigration = fs.readFileSync('supabase/migrations/20261009120100_launch_lockdown_a.sql', 'utf8');
+const scannerAclMigration = fs.readFileSync('supabase/migrations/20261009120300_ticket_scanning_c.sql', 'utf8');
+const searchPathMigration = fs.readFileSync('supabase/migrations/20261010145624_pin_function_search_paths.sql', 'utf8');
 const escrowStatusMigration = fs.readFileSync('supabase/migrations/20260908140000_add_funds_held_escrow_status.sql', 'utf8');
 const ticketSafetyBaseline = fs.readFileSync('supabase/migrations/20260910170000_restore_legacy_ticket_safety_tables.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
@@ -178,6 +180,8 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.match(serviceBookingBaseline, /DROP POLICY IF EXISTS/);
   assert.doesNotMatch(serviceBookingBaseline, /CREATE POLICY "Customers create bookings"/);
   assert.match(launchLockdownMigration, /DROP POLICY IF EXISTS/);
+  assert.match(scannerAclMigration, /to_regprocedure\('public\.scan_ticket/);
+  assert.match(searchPathMigration, /ALTER FUNCTION IF EXISTS public\.scan_ticket/);
   assert.doesNotMatch(launchLockdownMigration, /DROP POLICY (?!IF EXISTS)/i);
   assert.match(postgisSearchPathMigration, /SET search_path = public, extensions/i);
   assert.match(escrowStatusMigration, /ADD VALUE IF NOT EXISTS 'funds_held'/i);
