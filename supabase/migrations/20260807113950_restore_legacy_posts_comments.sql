@@ -81,3 +81,13 @@ CREATE TABLE IF NOT EXISTS public.comment_likes (
   created_at timestamptz DEFAULT now(),
   PRIMARY KEY (comment_id, user_id)
 );
+
+-- Restore the legacy saved-post relation before later advisor migrations index it.
+CREATE TABLE IF NOT EXISTS public.post_bookmarks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at timestamptz NOT NULL DEFAULT timezone('utc'::text, now()),
+  user_id uuid NOT NULL,
+  post_id uuid NOT NULL,
+  UNIQUE (user_id, post_id)
+);
+ALTER TABLE public.post_bookmarks ENABLE ROW LEVEL SECURITY;
