@@ -2,7 +2,7 @@ name: Mobile-first web visual review (isolated QA)
 
 on:
   push:
-    branches: [main, feat/actual-account-deletion]
+    branches: [main, feat/actual-account-deletion, fix/account-erasure-green-release]
     paths:
       - 'src/app/**'
       - 'src/components/**'
@@ -34,12 +34,42 @@ on:
 permissions:
   contents: read
 
-# Avoid resetting disposable QA accounts during another isolated QA run.
-concurrency:
-  group: isolated-yrdly-qa
-  cancel-in-progress: false
-
 jobs:
+  detect-ui-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ui_changed: ${{ steps.detect.outputs.ui_changed }}
+    steps:
+      - uses: useblacksmith/checkout@v1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE="$PR_BASE_SHA"
+            HEAD="$PR_HEAD_SHA"
+          else
+            BASE="$BEFORE_SHA"
+            HEAD="$PUSH_HEAD_SHA"
+          fi
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "ui_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE" "$HEAD" | grep -Eq '^(src/app/|src/components/|src/lib/)'; then
+            echo "ui_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ui_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   static-checks:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
@@ -96,7 +126,11 @@ jobs:
           retention-days: 7
 
   visual-review:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'feature/daily-challenges-v1')
+    needs: detect-ui-changes
+    if: needs.detect-ui-changes.outputs.ui_changed == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'feature/daily-challenges-v1'))
+    concurrency:
+      group: isolated-yrdly-qa
+      cancel-in-progress: false
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # Install the lockfile-pinned browsers directly on the runner so setup
     # failures are reported as named steps instead of container initialization.
