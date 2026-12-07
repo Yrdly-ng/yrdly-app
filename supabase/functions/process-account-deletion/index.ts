@@ -10,7 +10,7 @@ const corsHeaders = {
 // retention. All other account-owned user media buckets are eligible for erasure.
 const ERASABLE_BUCKETS = new Set([
   "user-avatars", "post-images", "post-videos", "chat-images", "chat-videos",
-  "community-images", "community-media", "group-avatars", "pending-moderation",
+  "community-images", "community-media", "pending-moderation",
   "quarantine", "catalog-items",
 ]);
 
@@ -57,8 +57,8 @@ async function removeOwnedStorage(admin: any, userId: string) {
   return deleted;
 }
 
-async function removeArrayReferences(admin: any, table: string, idColumn: string, arrayColumn: string, userId: string, cast?: "text") {
-  const { data, error } = await admin.from(table).select("id," + arrayColumn).contains(arrayColumn, [cast === "text" ? userId : userId]);
+async function removeArrayReferences(admin: any, table: string, idColumn: string, arrayColumn: string, userId: string) {
+  const { data, error } = await admin.from(table).select("id," + arrayColumn).contains(arrayColumn, [userId]);
   failIf(error, "Could not inspect " + table + " account references");
   for (const row of data || []) {
     const values = Array.isArray(row[arrayColumn]) ? row[arrayColumn] : [];
@@ -119,10 +119,10 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
 
   // Remove denormalised references from otherwise retained social records.
   await removeArrayReferences(admin, "posts", "id", "liked_by", id);
-  await removeArrayReferences(admin, "posts", "id", "attendees", id, "text");
+  await removeArrayReferences(admin, "posts", "id", "attendees", id);
   await removeArrayReferences(admin, "community_posts", "id", "mentioned_user_ids", id);
   await removeArrayReferences(admin, "community_comments", "id", "mentioned_user_ids", id);
-  await removeArrayReferences(admin, "friend_requests", "id", "participant_ids", id, "text");
+  await removeArrayReferences(admin, "friend_requests", "id", "participant_ids", id);
   await redactConversationReferences(admin, id);
 
   if (paylukCustomerId) {
@@ -163,7 +163,6 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     ["item_chats", "buyer_id"],
     ["item_chats", "seller_id"],
     ["my_tickets", "user_id"],
-    ["notification_stats", "user_id"],
     ["provider_availability", "staff_id"],
     ["service_staff_assignments", "staff_id"],
     ["verification_documents", "user_id"],
@@ -450,6 +449,22 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // A completed escrow can still have retained dispute evidence. Check both
+  // sides of every historical escrow, not only the user who opened the dispute.
+  const { data: relatedEscrows, error: relatedEscrowsError } = await admin.from("escrow_transactions")
+    .select("id")
+    .or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId);
+  if (relatedEscrowsError) return response({ error: "Could not inspect retained escrow dispute links" }, 503);
+  if (relatedEscrows?.length) {
+    try {
+      if (await hasRows(admin, "disputes", (q) => q.in("transaction_id", relatedEscrows.map((row: any) => row.id)))) {
+        blockers.push("dispute evidence retention");
+      }
+    } catch (error) {
+      return response({ error: error instanceof Error ? error.message : "Dispute retention check failed" }, 503);
+    }
+  }
+
   if (blockers.length) {
     const reason = "Account deletion on hold: " + blockers.join(", ") + ". Resolve or transfer these obligations before retrying.";
     await admin.from("users").update({
@@ -471,19 +486,8 @@ Deno.serve(async (req: Request) => {
     const storageDeleted = await removeOwnedStorage(admin, targetId);
     await erasePersonalData(admin, targetId, target.payluk_customer_id || null);
 
-    // Delete the Supabase Auth identity (including identities and sessions), not
-    // merely ban/anonymise it. The public.users tombstone remains for retained
-    // financial/audit references and is anonymised by complete_account_erasure.
-    const { error: authDeleteError } = await admin.auth.admin.deleteUser(targetId);
-    if (authDeleteError && !/user not found/i.test(authDeleteError.message)) throw authDeleteError;
-
-    const { data: result, error: eraseError } = await admin.rpc("complete_account_erasure", {
-      p_user_id: targetId,
-      p_operator_user_id: operatorId,
-      p_storage_objects_deleted: storageDeleted,
-    });
-    failIf(eraseError, "Could not complete the account erasure record");
-
+    // Clear non-profile metadata before removing the Auth identity. If this
+    // step fails, the request remains pending and the user remains suspended.
     const { error: finalProfileError } = await admin.from("users").update({
       is_admin: false,
       role: "user",
@@ -497,6 +501,19 @@ Deno.serve(async (req: Request) => {
       digest_reminder_sent_at: null,
     }).eq("id", targetId);
     failIf(finalProfileError, "Could not finish anonymising account metadata");
+
+    // Delete the Supabase Auth identity (including identities and sessions), not
+    // merely ban/anonymise it. The public.users tombstone remains for retained
+    // financial/audit references and is anonymised by complete_account_erasure.
+    const { error: authDeleteError } = await admin.auth.admin.deleteUser(targetId);
+    if (authDeleteError && !/user not found/i.test(authDeleteError.message)) throw authDeleteError;
+
+    const { data: result, error: eraseError } = await admin.rpc("complete_account_erasure", {
+      p_user_id: targetId,
+      p_operator_user_id: operatorId,
+      p_storage_objects_deleted: storageDeleted,
+    });
+    failIf(eraseError, "Could not complete the account erasure record");
 
     const { data: auditRows } = await admin.from("account_erasure_audit")
       .select("id,details")
