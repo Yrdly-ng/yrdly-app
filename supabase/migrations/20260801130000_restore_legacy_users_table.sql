@@ -64,5 +64,6 @@ CREATE TABLE IF NOT EXISTS public.users (
   suspended_at timestamptz,
   nearby_enabled boolean NOT NULL DEFAULT false,
   payluk_customer_id text,
+  push_token text,
   account_erased_at timestamptz
 );
