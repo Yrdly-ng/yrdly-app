@@ -99,3 +99,31 @@ end;
 $$;
 revoke all on function public.complete_account_erasure(uuid, uuid, integer) from public, anon, authenticated;
 grant execute on function public.complete_account_erasure(uuid, uuid, integer) to service_role;
+
+-- The global restrictive RLS policy is installed across application tables.
+-- Extend its predicate so a suspended/deleted account loses data access
+-- immediately, even while an already-issued JWT is still unexpired. Accounts
+-- without a profile row are allowed through so onboarding can create that row.
+create or replace function private.app_access_is_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    coalesce(
+      (select enabled from private.app_access_control where singleton = true),
+      true
+    )
+    and not exists (
+      select 1
+      from public.users u
+      where u.id = auth.uid()
+        and (
+          coalesce(u.is_suspended, false)
+          or coalesce(u.is_banned, false)
+          or coalesce(u.status, '') in ('suspended', 'banned', 'deleted')
+        )
+    );
+$$;
