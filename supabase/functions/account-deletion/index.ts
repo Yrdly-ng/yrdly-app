@@ -387,6 +387,15 @@ Deno.serve(async (req: Request) => {
   if (!target.delete_requested) return json({ error: "No pending deletion request exists for this account" }, 409);
   if (target.is_admin) return json({ error: "Transfer administrator access before deleting this account" }, 409);
 
+  // Legacy requests created before this function existed may not yet have been
+  // suspended. Apply the same immediate access lock before any erasure checks.
+  const { error: suspendError } = await admin.from("users").update({
+    is_suspended: true,
+    suspension_reason: "Account deletion requested",
+    suspended_at: new Date().toISOString(),
+  }).eq("id", targetId);
+  failIf(suspendError, "Could not suspend the account pending deletion");
+
   const { data: deletionCase, error: caseError } = await admin.from("account_deletion_audit")
     .select("id,status")
     .eq("user_id", targetId)
