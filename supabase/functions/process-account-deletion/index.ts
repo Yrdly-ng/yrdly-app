@@ -11,7 +11,7 @@ const corsHeaders = {
 const ERASABLE_BUCKETS = new Set([
   "user-avatars", "post-images", "post-videos", "chat-images", "chat-videos",
   "community-images", "community-media", "pending-moderation",
-  "quarantine", "catalog-items",
+  "quarantine",
 ]);
 
 function response(body: unknown, status = 200) {
@@ -99,8 +99,8 @@ async function removeArrayReferences(admin: any, table: string, idColumn: string
 async function redactConversationReferences(admin: any, userId: string) {
   const found = new Map<string, any>();
   const queries = [
-    admin.from("conversations").select("id,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").contains("participant_ids", [userId]),
-    admin.from("conversations").select("id,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").eq("created_by", userId),
+    admin.from("conversations").select("id,type,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").contains("participant_ids", [userId]),
+    admin.from("conversations").select("id,type,participant_ids,admin_ids,last_message_read_by,deleted_by,last_message_sender_id,last_message_text,last_message_id,last_message_timestamp,created_by,typing").eq("created_by", userId),
   ];
   for (const query of queries) {
     const { data, error } = await query;
@@ -110,21 +110,28 @@ async function redactConversationReferences(admin: any, userId: string) {
 
   for (const row of found.values()) {
     const strip = (value: unknown) => Array.isArray(value) ? value.filter((item) => String(item) !== userId) : value;
-    const isLastSender = row.last_message_sender_id === userId;
+    const clearLastMessage = row.type !== "group" || row.last_message_sender_id === userId;
     const { error } = await admin.from("conversations").update({
       participant_ids: strip(row.participant_ids),
       admin_ids: strip(row.admin_ids),
       last_message_read_by: strip(row.last_message_read_by),
       deleted_by: strip(row.deleted_by),
-      last_message_text: isLastSender ? null : row.last_message_text,
-      last_message_sender_id: isLastSender ? null : row.last_message_sender_id,
-      last_message_id: isLastSender ? null : row.last_message_id,
-      last_message_timestamp: isLastSender ? null : row.last_message_timestamp,
+      last_message_text: clearLastMessage ? null : row.last_message_text,
+      last_message_sender_id: clearLastMessage ? null : row.last_message_sender_id,
+      last_message_id: clearLastMessage ? null : row.last_message_id,
+      last_message_timestamp: clearLastMessage ? null : row.last_message_timestamp,
       created_by: row.created_by === userId ? null : row.created_by,
+      context: {},
       typing: {},
       updated_at: new Date().toISOString(),
     }).eq("id", row.id);
     failIf(error, "Could not redact shared conversation metadata");
+
+    const messageQuery = row.type === "group"
+      ? admin.from("messages").delete().eq("conversation_id", row.id).eq("sender_id", userId)
+      : admin.from("messages").delete().eq("conversation_id", row.id);
+    const { error: conversationMessagesError } = await messageQuery;
+    failIf(conversationMessagesError, "Could not erase private conversation messages");
   }
 
   const { error: addedByError } = await admin.from("conversation_members").update({ added_by: null }).eq("added_by", userId);
@@ -152,6 +159,9 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
   // Remove denormalised references from otherwise retained social records.
   await removeArrayReferences(admin, "posts", "id", "liked_by", id);
   await removeArrayReferences(admin, "posts", "id", "attendees", id);
+  await removeArrayReferences(admin, "messages", "id", "read_by", id);
+  await removeArrayReferences(admin, "messages", "id", "deleted_by", id);
+  await removeArrayReferences(admin, "messages", "id", "delivered_by", id);
   await removeArrayReferences(admin, "community_posts", "id", "mentioned_user_ids", id);
   await removeArrayReferences(admin, "community_comments", "id", "mentioned_user_ids", id);
   await removeArrayReferences(admin, "friend_requests", "id", "participant_ids", id);
@@ -192,6 +202,7 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     ["daily_challenge_events", "user_id"],
     ["daily_challenge_participations", "user_id"],
     ["daily_challenge_streaks", "user_id"],
+    ["daily_challenge_reward_claims", "user_id"],
     ["item_chats", "buyer_id"],
     ["item_chats", "seller_id"],
     ["my_tickets", "user_id"],
@@ -299,48 +310,6 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
   }).eq("created_by", id);
   failIf(blogError, "Could not anonymise authored editorial metadata");
 
-  const deletedEmail = "deleted+" + id + "@deleted.yrdly.invalid";
-  const { error: sentEmailDeliveryError } = await admin.from("event_cancellation_deliveries").update({
-    attendee_name: "Deleted User",
-    email: deletedEmail,
-    recipient_key: deletedEmail,
-    last_error: null,
-    lease_token: null,
-    locked_until: null,
-    notification_id: null,
-  }).eq("buyer_id", id).eq("channel", "email").eq("status", "sent");
-  failIf(sentEmailDeliveryError, "Could not anonymise sent cancellation email records");
-
-  const { error: sentPushDeliveryError } = await admin.from("event_cancellation_deliveries").update({
-    attendee_name: "Deleted User",
-    last_error: null,
-    lease_token: null,
-    locked_until: null,
-    notification_id: null,
-  }).eq("buyer_id", id).eq("channel", "push").eq("status", "sent");
-  failIf(sentPushDeliveryError, "Could not anonymise sent cancellation push records");
-
-  const { error: quoteRedactionError } = await admin.from("quote_requests").update({
-    title: "Deleted User service request",
-    description: "[Request details removed at account holder's request]",
-    images: [],
-    location_text: null,
-    urgency: null,
-    estimate_notes: null,
-    staff_id: null,
-  }).or("customer_id.eq." + id + ",staff_id.eq." + id);
-  failIf(quoteRedactionError, "Could not redact retained service quote requests");
-
-  const { error: rewardClaimRedactionError } = await admin.from("daily_challenge_reward_claims").update({
-    network: null,
-    phone_confirmed_at: null,
-    phone_fingerprint: null,
-    bank_payload_ciphertext: null,
-    account_last4: null,
-    bank_payload_erased_at: now,
-  }).eq("user_id", id);
-  failIf(rewardClaimRedactionError, "Could not erase retained reward payout credentials");
-
   const { error: businessReviewsError } = await admin.from("business_reviews").update({
     user_id: null,
     comment: null,
@@ -351,6 +320,25 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     comment: null,
   }).or("buyer_id.eq." + id + ",seller_id.eq." + id);
   failIf(userReviewsError, "Could not redact user review text");
+
+  const { data: ownedQuotes, error: ownedQuotesError } = await admin.from("quote_requests")
+    .select("id")
+    .eq("customer_id", id);
+  failIf(ownedQuotesError, "Could not inspect retained service quotes");
+  const quoteIds = (ownedQuotes || []).map((quote: any) => quote.id);
+  if (quoteIds.length) {
+    const { error: quoteMessagesError } = await admin.from("quote_messages").delete().in("quote_id", quoteIds);
+    failIf(quoteMessagesError, "Could not erase private service quote messages");
+  }
+  const { error: quoteRedactionError } = await admin.from("quote_requests").update({
+    title: "[Request removed at account owner's request]",
+    description: "[Details removed at account owner's request]",
+    images: [],
+    location_text: null,
+    urgency: null,
+    estimate_notes: null,
+  }).eq("customer_id", id);
+  failIf(quoteRedactionError, "Could not redact retained service quote details");
 
   const { error: bookingError } = await admin.from("bookings").update({
     notes: null,
@@ -390,6 +378,35 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
   const { error: alertsError } = await admin.from("alerts").update({ created_by: null }).eq("created_by", id);
   failIf(alertsError, "Could not anonymise retained safety alert attribution");
 
+  const { data: cancellationDeliveries, error: cancellationLookupError } = await admin.from("event_cancellation_deliveries")
+    .select("id")
+    .eq("buyer_id", id);
+  failIf(cancellationLookupError, "Could not inspect retained event cancellation delivery records");
+  for (const delivery of cancellationDeliveries || []) {
+    const { error: cancellationDeliveryError } = await admin.from("event_cancellation_deliveries").update({
+      attendee_name: "Deleted User",
+      email: null,
+      recipient_key: "deleted:" + delivery.id,
+      last_error: null,
+      lease_token: null,
+      locked_until: null,
+    }).eq("id", delivery.id);
+    failIf(cancellationDeliveryError, "Could not anonymise retained event cancellation delivery records");
+  }
+
+  const { error: challengeWinnerError } = await admin.from("daily_challenge_winners").update({
+    delivery_note: null,
+    rejection_reason: null,
+  }).eq("user_id", id);
+  failIf(challengeWinnerError, "Could not redact retained challenge reward notes");
+
+  const { error: challengeAuditError } = await admin.from("daily_challenge_reward_audit").update({
+    actor_id: null,
+    reason: null,
+    metadata: {},
+  }).eq("actor_id", id);
+  failIf(challengeAuditError, "Could not anonymise retained challenge reward audit details");
+
   const { error: profileError } = await admin.from("public_profile_data").update({
     name: "Deleted User",
     username: null,
@@ -410,6 +427,19 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     updated_at: now,
   }).eq("id", id);
   failIf(profileError, "Could not anonymise public profile");
+
+  const { error: userMetadataError } = await admin.from("users").update({
+    is_admin: false,
+    role: "user",
+    verified_seller: false,
+    rating: 0,
+    review_count: 0,
+    no_show_count: 0,
+    late_cancellation_count: 0,
+    email_reminders_enabled: false,
+    digest_reminder_sent_at: null,
+  }).eq("id", id);
+  failIf(userMetadataError, "Could not clear retained profile reputation metadata");
 }
 
 Deno.serve(async (req: Request) => {
@@ -544,20 +574,16 @@ Deno.serve(async (req: Request) => {
     ["business ownership", "businesses", (q) => q.eq("owner_id", targetId)],
     ["event ownership", "events", (q) => q.eq("organizer_id", targetId)],
     ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
-    ["pending community ownership transfer", "community_ownership_transfers", (q) => q.or("offered_by.eq." + targetId + ",recipient_id.eq." + targetId)],
     ["active safety alert ownership", "alerts", (q) => q.eq("created_by", targetId).eq("is_resolved", false)],
-    ["active event cancellation delivery", "event_cancellation_deliveries", (q) => q.eq("buyer_id", targetId).in("status", ["pending", "processing", "review"])],
-    ["unsettled campaign sale evidence", "campaign_sale_evidence", (q) => q.or("seller_id.eq." + targetId + ",buyer_id.eq." + targetId).or("manual_hold.eq.true,and(provider_status.is.null,refund_confirmed_at.is.null),and(provider_status.neq.COMPLETED,refund_confirmed_at.is.null)")],
+    ["unfinished event cancellation delivery", "event_cancellation_deliveries", (q) => q.eq("buyer_id", targetId).not("status", "in", '("sent","delivered","cancelled")')],
+    ["campaign sale evidence hold", "campaign_sale_evidence", (q) => q.eq("manual_hold", true).or("seller_id.eq." + targetId + ",buyer_id.eq." + targetId)],
     ["active ticket checkout reservation", "ticket_checkout_reservations", (q) => q.eq("buyer_id", targetId).gt("expires_at", new Date().toISOString())],
     ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
     ["unsettled business orders", "business_orders", (q) => q.not("status", "in", '("completed","cancelled","refunded")').or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
-    ["dispute evidence retention", "disputes", (q) => q.eq("opened_by", targetId)],
-    ["pending payouts", "payout_requests", (q) => q.eq("status", "pending").eq("seller_id", targetId)],
-    ["active paid event tickets", "tickets", (q) => q.eq("status", "PAID").eq("buyer_id", targetId).eq("is_used", false).or("expires_at.is.null,expires_at.gt." + new Date().toISOString())],
-    ["pending daily challenge reward approval", "daily_challenge_winners", (q) => q.eq("user_id", targetId).eq("approval_status", "pending")],
-    ["unsettled daily challenge reward delivery", "daily_challenge_winners", (q) => q.eq("user_id", targetId).eq("approval_status", "approved").not("delivery_status", "in", '("delivered","cancelled")')],
-    ["open service quote requests", "quote_requests", (q) => q.or("customer_id.eq." + targetId + ",staff_id.eq." + targetId).in("status", ["pending", "estimated", "accepted"])],
+    ["unresolved dispute evidence", "disputes", (q) => q.eq("opened_by", targetId).not("status", "in", '("resolved","closed","cancelled")')],
+    ["pending payouts", "payout_requests", (q) => q.in("status", ["pending", "processing", "queued"]).eq("seller_id", targetId)],
+    ["active service quote requests", "quote_requests", (q) => q.eq("customer_id", targetId).in("status", ["pending", "estimated", "accepted"])],
     ["unsettled platform transactions", "transactions", (q) => q.not("status", "in", '("completed","cancelled","failed","refunded")').eq("user_id", targetId)],
   ];
 
@@ -570,9 +596,22 @@ Deno.serve(async (req: Request) => {
       .select("id")
       .or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId);
     failIf(relatedEscrowsError, "Could not inspect retained escrow dispute links");
-    if (relatedEscrows?.length && await hasRows(admin, "disputes", (q) => q.in("transaction_id", relatedEscrows.map((row: any) => row.id)))) {
-      blockers.push("dispute evidence retention");
+    if (relatedEscrows?.length && await hasRows(admin, "disputes", (q) => q.in("transaction_id", relatedEscrows.map((row: any) => row.id)).not("status", "in", '("resolved","closed","cancelled")'))) {
+      blockers.push("unresolved dispute evidence");
     }
+
+    const { data: upcomingEvents, error: upcomingEventsError } = await admin.from("events")
+      .select("id")
+      .or("end_time.gt." + new Date().toISOString() + ",and(end_time.is.null,start_time.gt." + new Date().toISOString() + ")");
+    failIf(upcomingEventsError, "Could not inspect upcoming event obligations");
+    const upcomingEventIds = (upcomingEvents || []).map((event: any) => event.id);
+    if (upcomingEventIds.length && await hasRows(admin, "tickets", (q) => q.eq("buyer_id", targetId).eq("status", "PAID").in("event_id", upcomingEventIds))) {
+      blockers.push("paid tickets for upcoming events");
+    }
+
+    const pendingWinnerApproval = await hasRows(admin, "daily_challenge_winners", (q) => q.eq("user_id", targetId).eq("approval_status", "pending"));
+    const unfinishedApprovedReward = await hasRows(admin, "daily_challenge_winners", (q) => q.eq("user_id", targetId).eq("approval_status", "approved").not("delivery_status", "in", '("delivered","cancelled")'));
+    if (pendingWinnerApproval || unfinishedApprovedReward) blockers.push("unsettled challenge rewards");
   } catch (error) {
     const message = error instanceof Error ? error.message : "Retention checks failed";
     await admin.from("account_deletion_audit").update({
