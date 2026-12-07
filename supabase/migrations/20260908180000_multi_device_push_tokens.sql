@@ -68,21 +68,20 @@ CREATE POLICY "Users can delete their own push tokens"
 -- Step 3: Backfill legacy push tokens only when the legacy column exists.
 -- Production/branch snapshots may already have completed the old migration and
 -- dropped users.push_token before a clean preview replays this source history.
-DO $
+DO $pushbackfill$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'push_token'
   ) THEN
-    EXECUTE $backfill$
-      INSERT INTO public.user_push_tokens (user_id, device_id, push_token)
-      SELECT id, 'legacy-migrated-device', push_token
+    EXECUTE 'INSERT INTO public.user_push_tokens (user_id, device_id, push_token)
+      SELECT id, ''legacy-migrated-device'', push_token
       FROM public.users
       WHERE push_token IS NOT NULL
-      ON CONFLICT (user_id, device_id) DO NOTHING
-    $backfill$;
+      ON CONFLICT (user_id, device_id) DO NOTHING';
   END IF;
-END $;
+END
+$pushbackfill$;
 
 -- Step 4: Drop legacy single-token column from users table
 ALTER TABLE public.users DROP COLUMN IF EXISTS push_token;
