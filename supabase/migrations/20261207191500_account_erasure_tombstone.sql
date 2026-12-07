@@ -1,0 +1,94 @@
+create table if not exists public.account_erasure_audit (
+  id uuid primary key default gen_random_uuid(),
+  subject_user_id uuid not null,
+  operator_user_id uuid not null,
+  requested_at timestamptz,
+  completed_at timestamptz not null default now(),
+  storage_objects_deleted integer not null default 0,
+  outcome text not null default 'completed' check (outcome in ('completed')),
+  retained_record_categories text[] not null default array['financial_transactions','escrow_and_disputes','ticketing_and_audit_history']::text[],
+  details jsonb not null default '{}'::jsonb
+);
+alter table public.account_erasure_audit enable row level security;
+revoke all on public.account_erasure_audit from anon, authenticated;
+grant all on public.account_erasure_audit to service_role;
+
+alter table public.users add column if not exists account_erased_at timestamptz;
+
+create or replace function public.complete_account_erasure(
+  p_user_id uuid,
+  p_operator_user_id uuid,
+  p_storage_objects_deleted integer default 0
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, extensions, pg_temp
+as $$
+declare
+  v_user public.users%rowtype;
+  v_requested_at timestamptz;
+  v_deleted_email text;
+  v_sessions_deleted integer := 0;
+  v_refresh_deleted integer := 0;
+begin
+  select * into v_user from public.users where id = p_user_id for update;
+  if not found then raise exception 'Account not found'; end if;
+  if coalesce(v_user.delete_requested, false) is not true then raise exception 'No pending account deletion request exists'; end if;
+  if coalesce(v_user.is_admin, false) then raise exception 'Admin accounts require a separate privileged offboarding procedure'; end if;
+  v_requested_at := v_user.delete_requested_at;
+  v_deleted_email := 'deleted+' || replace(p_user_id::text, '-', '') || '@deleted.yrdly.invalid';
+
+  delete from auth.refresh_tokens where user_id = p_user_id::text;
+  get diagnostics v_refresh_deleted = row_count;
+  delete from auth.sessions where user_id = p_user_id;
+  get diagnostics v_sessions_deleted = row_count;
+
+  update auth.users
+  set email = v_deleted_email, phone = null,
+      encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf')),
+      raw_user_meta_data = jsonb_build_object('account_deleted', true),
+      banned_until = now() + interval '100 years', deleted_at = now(),
+      confirmation_token = '', recovery_token = '',
+      email_change_token_new = '', email_change_token_current = '', email_change = '',
+      phone_change = '', phone_change_token = null, updated_at = now()
+  where id = p_user_id;
+
+  update public.users
+  set name = 'Deleted User', email = null, username = null, avatar_url = null,
+      bio = null, location = null, friends = '{}'::uuid[], blocked_users = '{}'::uuid[],
+      notification_settings = '{}'::jsonb, is_online = false, last_seen = null,
+      interests = '{}'::text[], share_location = false, current_location = null,
+      location_updated_at = null, discoverable = false, legal_name = null,
+      phone = null, phone_verified = false, phone_verified_at = null,
+      delete_requested = false, delete_requested_at = null,
+      home_state = null, home_lga = null, home_ward = null, home_lat = null, home_lng = null,
+      payluk_customer_id = null, home_location_geom = null, nearby_enabled = false,
+      is_suspended = true, is_banned = true, status = 'deleted',
+      suspension_reason = 'Account erased at user request', suspended_at = now(),
+      account_erased_at = now(), updated_at = now()
+  where id = p_user_id;
+
+  insert into public.account_erasure_audit (
+    subject_user_id, operator_user_id, requested_at, storage_objects_deleted, details
+  ) values (
+    p_user_id, p_operator_user_id, v_requested_at, greatest(p_storage_objects_deleted, 0),
+    jsonb_build_object(
+      'sessions_revoked', v_sessions_deleted,
+      'refresh_tokens_revoked', v_refresh_deleted,
+      'authentication_disabled', true,
+      'profile_personal_data_cleared', true,
+      'identity_tombstone_retained', true
+    )
+  );
+  return jsonb_build_object(
+    'success', true,
+    'sessions_revoked', v_sessions_deleted,
+    'refresh_tokens_revoked', v_refresh_deleted,
+    'storage_objects_deleted', greatest(p_storage_objects_deleted, 0),
+    'retained_record_categories', array['financial_transactions','escrow_and_disputes','ticketing_and_audit_history']
+  );
+end;
+$$;
+revoke all on function public.complete_account_erasure(uuid, uuid, integer) from public, anon, authenticated;
+grant execute on function public.complete_account_erasure(uuid, uuid, integer) to service_role;
