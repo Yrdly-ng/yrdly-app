@@ -418,7 +418,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
   const displayUser = profileData || targetUser;
   const displayProfile = isExternalProfile ? profileData : (targetProfile ?? profileData);
   const name = (displayProfile as any)?.name || (displayUser as any)?.name || "Anonymous";
-  const username = (displayProfile as any)?.username || (displayUser as any)?.user_metadata?.username || (displayUser as any)?.email?.split("@")[0] || "user";
+  const username = (displayProfile as any)?.username || (displayUser as any)?.user_metadata?.username || (displayUser as any)?.email?.split("@")[0] || null;
   const bio = (displayProfile as any)?.bio;
   const avatarUrl = (displayProfile as any)?.avatar_url || (displayUser as any)?.avatar_url;
   
@@ -536,9 +536,11 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 </div>
               </div>
 
-              <p className="text-xs text-[var(--yrdly-label)] mt-0.5 font-yrdly-body">
-                @{username}
-              </p>
+              {username && (
+                <p className="text-xs text-[var(--yrdly-label)] mt-0.5 font-yrdly-body">
+                  @{username}
+                </p>
+              )}
 
               {formattedLocation && (
                 <div className="flex items-center gap-1 mt-1.5 text-xs text-[var(--yrdly-label)]">

@@ -9,7 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
+import { maskContact } from '@/lib/shared/mask-contact';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertDialog,
@@ -39,6 +40,7 @@ export default function AdminDeletionRequestsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [requests, setRequests] = useState<DeletionRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -155,7 +157,14 @@ export default function AdminDeletionRequestsPage() {
                         <p className="font-medium text-sm text-foreground">{req.name || 'Unknown User'}</p>
                         <Badge variant="outline" className={req.deletion_status === 'blocked' ? 'text-rose-500 border-rose-500/30 bg-rose-500/10' : 'text-amber-500 border-amber-500/30 bg-amber-500/10'}>{req.deletion_status === 'blocked' ? 'Retention hold' : req.deletion_status === 'failed' ? 'Retry required' : req.deletion_status === 'processing' ? 'Processing' : 'Pending deletion'}</Badge>
                       </div>
-                      <p className="text-xs text-[var(--yrdly-label)] break-all">{req.email || req.phone || 'No contact info'}</p>
+                      <div className="flex items-center gap-2 text-xs text-[var(--yrdly-label)]">
+                        <span className="break-all">{(req.email || req.phone) ? (revealed[req.id] ? (req.email || req.phone) : maskContact(req.email || req.phone)) : 'No contact info'}</span>
+                        {(req.email || req.phone) && (
+                          <button type="button" onClick={() => setRevealed(prev => ({ ...prev, [req.id]: !prev[req.id] }))} className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 font-semibold text-primary" aria-label={revealed[req.id] ? 'Hide contact details' : 'Show contact details'}>
+                            {revealed[req.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}{revealed[req.id] ? 'Hide' : 'Show'}
+                          </button>
+                        )}
+                      </div>
                       <div className="flex items-center gap-1 text-xs text-[var(--yrdly-label)] pt-1">
                         <Clock className="h-3 w-3" />
                         <span>Requested {new Date(req.delete_requested_at || req.created_at).toLocaleString()}</span>

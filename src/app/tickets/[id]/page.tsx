@@ -97,7 +97,7 @@ export default function TicketPage() {
 
   const eventDate = new Date(ticket.event.start_time);
   const eventEndDate = new Date(ticket.event.end_time);
-  const eventTime = eventDate.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit', hour12: true });
+  const eventTime = eventDate.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true });
   const eventDateStr = eventDate.toLocaleDateString('en-NG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const ticketCreatedDate = new Date(ticket.created_at);
 
@@ -177,7 +177,7 @@ export default function TicketPage() {
                   <p className="text-slate-900 font-semibold">
                     {ticket.event.location_online
                       ? ticket.event.online_link || 'Online Event'
-                      : ticket.event.location_address || `${ticket.event.lga}, ${ticket.event.state}`}
+                      : ticket.event.location_address || [ticket.event.lga, ticket.event.state].filter(Boolean).join(', ') || 'To be announced'}
                   </p>
                 </div>
               </div>

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import { safePaylukLink } from "@/lib/payments/safe-payluk-link";
 
 /* ── Design tokens ─────────────────────────────────────── */
 const BG   = "var(--c-bg)";
@@ -10,15 +11,30 @@ const DIM  = "var(--c-text-muted)";
 
 export default function PaymentRedirectPage() {
   const params = useSearchParams();
-  const link   = params.get("link");
+  const raw    = params.get("link");
+  const link   = safePaylukLink(raw);
+  const blocked = !!raw && !link;
 
-  /* Auto-redirect once the page mounts — only allow https:// to prevent open redirect / javascript: injection */
   useEffect(() => {
-    if (link && link.startsWith('https://')) {
+    if (link) {
       const t = setTimeout(() => { window.location.href = link; }, 1500);
       return () => clearTimeout(t);
     }
   }, [link]);
+
+  if (blocked) {
+    return (
+      <main className="min-h-dvh flex flex-col items-center justify-center p-6 text-center gap-4 bg-surface-container-low text-on-surface">
+        <h1 className="font-display text-2xl">This payment link can&apos;t be opened</h1>
+        <p className="max-w-sm text-on-surface-variant">
+          Yrdly only sends you to Payluk to pay. Go back to your order and start the payment again from there.
+        </p>
+        <a href="/home" className="inline-flex h-11 items-center rounded-full bg-primary px-6 font-semibold text-primary-foreground">
+          Back to Yrdly
+        </a>
+      </main>
+    );
+  }
 
   return (
     <div className="bg-surface-container-low text-on-surface font-body min-h-dvh selection:bg-primary selection:text-on-primary">

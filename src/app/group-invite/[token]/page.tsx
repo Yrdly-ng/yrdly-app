@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Loader2, UsersRound } from "lucide-react";
 import { useAuth } from "@/hooks/use-supabase-auth";
@@ -14,16 +14,18 @@ export default function GroupInvitePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const started = useRef(false);
-  const [status, setStatus] = useState<"waiting" | "joining" | "signed-out" | "error">("waiting");
+  const [status, setStatus] = useState<"waiting" | "confirm" | "joining" | "signed-out" | "error">("waiting");
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Opening a link must never join on its own: people choose to join, and the
+  // group is only told about members who actually accepted.
   useEffect(() => {
     if (authLoading || !token) return;
-    if (!user) {
-      setStatus("signed-out");
-      return;
-    }
-    if (started.current) return;
+    setStatus(user ? "confirm" : "signed-out");
+  }, [authLoading, token, user]);
+
+  const join = useCallback(() => {
+    if (started.current || !user) return;
     started.current = true;
     setStatus("joining");
 
@@ -32,11 +34,13 @@ export default function GroupInvitePage() {
         p_token: token,
       });
       if (error) {
+        started.current = false;
         setErrorMessage(error.message || "This group invite is invalid or expired.");
         setStatus("error");
         return;
       }
       if (typeof data !== "string" || !data) {
+        started.current = false;
         setErrorMessage("The group invite could not be completed.");
         setStatus("error");
         return;
@@ -44,7 +48,7 @@ export default function GroupInvitePage() {
       await NotificationTriggers.onGroupEvent(data, 'member_joined_by_invite');
       router.replace(`/messages/${data}`);
     })();
-  }, [authLoading, token, user, router]);
+  }, [token, user, router]);
 
   const signIn = () => {
     const next = `/group-invite/${encodeURIComponent(token)}`;
@@ -58,7 +62,19 @@ export default function GroupInvitePage() {
           <UsersRound className="h-7 w-7" />
         </div>
         <h1 className="text-xl font-semibold">Group invitation</h1>
-        {status === "waiting" || status === "joining" ? (
+        {status === "confirm" ? (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
+              You&apos;ve been invited to a group chat on YRDLY. Members will see that you joined, and you can leave the group at any time.
+            </p>
+            <div className="mt-6 flex flex-col gap-3">
+              <Button className="w-full" onClick={join}>Join group</Button>
+              <Button variant="outline" className="w-full" onClick={() => router.replace("/messages")}>
+                Not now
+              </Button>
+            </div>
+          </>
+        ) : status === "waiting" || status === "joining" ? (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
               {status === "joining" ? "Joining the group…" : "Checking your invitation…"}

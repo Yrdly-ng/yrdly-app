@@ -67,6 +67,9 @@ test("web group invite links resolve after authentication and join through the s
   assert.match(page, /join_group_chat_invite/);
   assert.match(page, /\/login\?next=/);
   assert.match(page, /router\.replace\(\`\/messages\//);
+  // Opening the link must not join by itself: the RPC only runs from the Join button.
+  assert.match(page, /onClick=\{join\}/);
+  assert.doesNotMatch(page, /useEffect\(\(\) => \{[^}]*join_group_chat_invite/);
 });
 
 test("group message notifications verify the sender and respect per-conversation mute", () => {
