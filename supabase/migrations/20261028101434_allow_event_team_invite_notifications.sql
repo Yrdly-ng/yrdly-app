@@ -28,7 +28,7 @@ BEGIN
     $base$;
   END IF;
 
-  ALTER TABLE public.notifications DROP CONSTRAINT notifications_type_check;
+  ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
   EXECUTE format(
     'ALTER TABLE public.notifications ADD CONSTRAINT notifications_type_check CHECK ((%s) OR type = %L) NOT VALID',
     existing_expression, 'event_team_invite'
