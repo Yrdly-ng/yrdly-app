@@ -378,15 +378,21 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
   const { error: alertsError } = await admin.from("alerts").update({ created_by: null }).eq("created_by", id);
   failIf(alertsError, "Could not anonymise retained safety alert attribution");
 
-  const { error: cancellationDeliveryError } = await admin.from("event_cancellation_deliveries").update({
-    attendee_name: "Deleted User",
-    email: null,
-    recipient_key: "deleted:" + id,
-    last_error: null,
-    lease_token: null,
-    locked_until: null,
-  }).eq("buyer_id", id);
-  failIf(cancellationDeliveryError, "Could not anonymise retained event cancellation delivery records");
+  const { data: cancellationDeliveries, error: cancellationLookupError } = await admin.from("event_cancellation_deliveries")
+    .select("id")
+    .eq("buyer_id", id);
+  failIf(cancellationLookupError, "Could not inspect retained event cancellation delivery records");
+  for (const delivery of cancellationDeliveries || []) {
+    const { error: cancellationDeliveryError } = await admin.from("event_cancellation_deliveries").update({
+      attendee_name: "Deleted User",
+      email: null,
+      recipient_key: "deleted:" + delivery.id,
+      last_error: null,
+      lease_token: null,
+      locked_until: null,
+    }).eq("id", delivery.id);
+    failIf(cancellationDeliveryError, "Could not anonymise retained event cancellation delivery records");
+  }
 
   const { error: challengeWinnerError } = await admin.from("daily_challenge_winners").update({
     delivery_note: null,
