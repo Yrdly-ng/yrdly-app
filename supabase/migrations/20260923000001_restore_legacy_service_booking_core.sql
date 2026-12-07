@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS public.service_offerings (
   description text,
   duration_minutes integer NOT NULL CHECK (duration_minutes > 0),
   price numeric,
+  price_is_from boolean NOT NULL DEFAULT false,
   category text,
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
