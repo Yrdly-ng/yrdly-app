@@ -10,6 +10,9 @@ declare
   v_requested_at timestamptz := coalesce(new.delete_requested_at, now());
 begin
   if new.delete_requested is true and coalesce(old.delete_requested, false) is false then
+    if coalesce(new.is_admin, false) then
+      raise exception 'Administrator accounts require a separate privileged offboarding procedure';
+    end if;
     update public.users
     set delete_requested_at = v_requested_at,
         is_suspended = true,
