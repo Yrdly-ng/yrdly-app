@@ -183,7 +183,7 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.doesNotMatch(serviceBookingBaseline, /CREATE POLICY "Customers create bookings"/);
   assert.match(launchLockdownMigration, /DROP POLICY IF EXISTS/);
   assert.match(scannerAclMigration, /to_regprocedure\('public\.scan_ticket/);
-  assert.match(searchPathMigration, /ALTER FUNCTION IF EXISTS public\.scan_ticket/);
+  assert.match(searchPathMigration, /to_regprocedure\('public\.scan_ticket/);
   assert.match(checkoutReliabilityMigration, /DROP INDEX IF EXISTS public\.idx_escrow_transactions_single_active_post/);
   assert.match(checkoutReliabilityMigration, /DROP INDEX IF EXISTS public\.idx_escrow_transactions_single_active_catalog_buyer/);
   assert.ok(privateMediaBucketsMigration.includes("('chat-images', 'chat-images', false"));
