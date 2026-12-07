@@ -93,7 +93,7 @@ test('legacy deletion requests are imported into the audited queue and suspended
 });
 
 test('legacy endpoint is JWT-protected and cannot perform erasure', () => {
-  assert.match(supabaseConfig, /\\[functions\\.account-deletion\\]\\s+verify_jwt = true/);
+  assert.match(supabaseConfig, /\[functions\.account-deletion\]\s+verify_jwt = true/);
   assert.match(retiredEndpoint, /status: 410/);
   assert.doesNotMatch(retiredEndpoint, /SUPABASE_SERVICE_ROLE_KEY|deleteUser|complete_account_erasure/);
 });
