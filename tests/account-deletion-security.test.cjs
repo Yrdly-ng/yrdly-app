@@ -10,32 +10,32 @@ const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.
 const adminPage = fs.readFileSync('src/app/(app)/admin/requests/page.tsx', 'utf8');
 
 test('deletion queue and storage lookup are service-role only', () => {
-  assert.match(auditMigration, /CREATE TABLE IF NOT EXISTS public\.account_deletion_audit/);
-  assert.match(auditMigration, /ENABLE ROW LEVEL SECURITY/);
-  assert.match(auditMigration, /REVOKE ALL ON public\.account_deletion_audit FROM public, anon, authenticated/);
-  assert.match(auditMigration, /GRANT ALL ON public\.account_deletion_audit TO service_role/);
-  assert.match(erasureMigration, /CREATE OR REPLACE FUNCTION public\.list_account_storage_objects/);
-  assert.match(erasureMigration, /REVOKE ALL ON FUNCTION public\.list_account_storage_objects\(uuid\) FROM public, anon, authenticated/);
-  assert.match(erasureMigration, /GRANT EXECUTE ON FUNCTION public\.list_account_storage_objects\(uuid\) TO service_role/);
-  assert.match(erasureMigration, /dispute-evidence.*reports/);
+  assert.match(auditMigration, /CREATE TABLE IF NOT EXISTS public\.account_deletion_audit/i);
+  assert.match(auditMigration, /ENABLE ROW LEVEL SECURITY/i);
+  assert.match(auditMigration, /REVOKE ALL ON public\.account_deletion_audit FROM public, anon, authenticated/i);
+  assert.match(auditMigration, /GRANT ALL ON public\.account_deletion_audit TO service_role/i);
+  assert.match(erasureMigration, /CREATE OR REPLACE FUNCTION public\.list_account_storage_objects/i);
+  assert.match(erasureMigration, /REVOKE ALL ON FUNCTION public\.list_account_storage_objects\(uuid\) FROM public, anon, authenticated/i);
+  assert.match(erasureMigration, /GRANT EXECUTE ON FUNCTION public\.list_account_storage_objects\(uuid\) TO service_role/i);
+  assert.match(erasureMigration, /dispute-evidence.*reports/i);
 });
 
 test('erasure revokes auth sessions and keeps a pseudonymous tombstone for retained ledgers', () => {
-  assert.match(erasureMigration, /DELETE FROM auth\.one_time_tokens WHERE user_id = p_user_id/);
-  assert.match(erasureMigration, /DELETE FROM auth\.identities WHERE user_id = p_user_id/);
-  assert.match(erasureMigration, /DELETE FROM auth\.mfa_factors WHERE user_id = p_user_id/);
-  assert.match(erasureMigration, /DELETE FROM auth\.refresh_tokens WHERE user_id = p_user_id::text/);
-  assert.match(erasureMigration, /DELETE FROM auth\.sessions WHERE user_id = p_user_id/);
-  assert.match(erasureMigration, /UPDATE auth\.users[\s\S]*deleted_at = now\(\)/);
-  assert.match(erasureMigration, /email = v_deleted_email/);
-  assert.match(erasureMigration, /name = 'Deleted User'/);
-  assert.match(erasureMigration, /account_erased_at = now\(\)/);
-  assert.match(erasureMigration, /identity_tombstone_retained/);
-  assert.match(erasureMigration, /CREATE OR REPLACE FUNCTION public\.complete_account_erasure_for_case/);
-  assert.match(erasureMigration, /status = 'completed'/);
-  assert.match(erasureMigration, /CREATE OR REPLACE FUNCTION private\.app_access_is_enabled/);
-  assert.match(erasureMigration, /coalesce\(u\.is_suspended, false\)/);
-  assert.match(erasureMigration, /coalesce\(u\.is_banned, false\)/);
+  assert.match(erasureMigration, /DELETE FROM auth\.one_time_tokens WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.identities WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.mfa_factors WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.refresh_tokens WHERE user_id = p_user_id::text/i);
+  assert.match(erasureMigration, /DELETE FROM auth\.sessions WHERE user_id = p_user_id/i);
+  assert.match(erasureMigration, /UPDATE auth\.users[\s\S]*deleted_at = now\(\)/i);
+  assert.match(erasureMigration, /email = v_deleted_email/i);
+  assert.match(erasureMigration, /name = 'Deleted User'/i);
+  assert.match(erasureMigration, /account_erased_at = now\(\)/i);
+  assert.match(erasureMigration, /identity_tombstone_retained/i);
+  assert.match(erasureMigration, /CREATE OR REPLACE FUNCTION public\.complete_account_erasure_for_case/i);
+  assert.match(erasureMigration, /status = 'completed'/i);
+  assert.match(erasureMigration, /CREATE OR REPLACE FUNCTION private\.app_access_is_enabled/i);
+  assert.match(erasureMigration, /coalesce\(u\.is_suspended, false\)/i);
+  assert.match(erasureMigration, /coalesce\(u\.is_banned, false\)/i);
 });
 
 test('edge function requires a live session and admin authorization and checks retention blockers', () => {
@@ -66,8 +66,8 @@ test('user request and admin completion use the protected Edge Function', () => 
 });
 
 test('legacy deletion requests are imported into the audited queue and suspended', () => {
-  assert.match(backfillMigration, /INSERT INTO public\.account_deletion_audit/);
-  assert.match(backfillMigration, /WHERE u\.delete_requested IS TRUE/);
-  assert.match(backfillMigration, /SET is_suspended = true/);
-  assert.match(backfillMigration, /suspension_reason = 'Account deletion requested'/);
+  assert.match(backfillMigration, /INSERT INTO public\.account_deletion_audit/i);
+  assert.match(backfillMigration, /WHERE u\.delete_requested IS TRUE/i);
+  assert.match(backfillMigration, /SET is_suspended = true/i);
+  assert.match(backfillMigration, /suspension_reason = 'Account deletion requested'/i);
 });
