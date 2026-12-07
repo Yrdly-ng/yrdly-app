@@ -163,6 +163,8 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.provider_availability'));
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.availability_exceptions'));
   assert.ok(serviceBookingBaseline.includes('CREATE TABLE IF NOT EXISTS public.bookings'));
+  assert.match(serviceBookingBaseline, /DROP POLICY IF EXISTS/);
+  assert.doesNotMatch(serviceBookingBaseline, /CREATE POLICY "Customers create bookings"/);
   assert.match(launchLockdownMigration, /DROP POLICY IF EXISTS/);
   assert.doesNotMatch(launchLockdownMigration, /DROP POLICY (?!IF EXISTS)/i);
   assert.match(postgisSearchPathMigration, /SET search_path = public, extensions/i);
