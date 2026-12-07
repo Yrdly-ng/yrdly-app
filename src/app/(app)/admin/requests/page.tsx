@@ -198,6 +198,8 @@ export default function AdminDeletionRequestsPage() {
                     </AlertDialog>
                   </div>
                 </div>
+              ))}
+            </div>
           )}
           <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-[var(--yrdly-label)]">
             <p className="font-semibold text-foreground">Completion requires verified erasure</p>
