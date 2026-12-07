@@ -42,7 +42,6 @@ CREATE TABLE IF NOT EXISTS public.disputes (
   provider_submission_error text,
   provider_seller_reply_status text NOT NULL DEFAULT 'pending',
   provider_seller_reply_error text,
-  provider_settlement jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.conversations (
