@@ -34,8 +34,9 @@ set search_path = ''
 as $$
   select o.bucket_id, o.name
   from storage.objects o
-  where o.owner = p_user_id
-     or o.owner_id = p_user_id::text;
+  where (o.owner = p_user_id or o.owner_id = p_user_id::text)
+    -- Evidence is retained for fraud, dispute, safety and legal review.
+    and o.bucket_id not in ('dispute-evidence', 'reports');
 $$;
 
 revoke all on function public.account_deletion_storage_objects(uuid) from public, anon, authenticated;
