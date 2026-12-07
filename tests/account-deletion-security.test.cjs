@@ -9,6 +9,8 @@ const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_ba
 const legacyRequestMigration = fs.readFileSync('supabase/migrations/20261207194043_suspend_on_account_deletion_request.sql', 'utf8');
 const profileCleanupMigration = fs.readFileSync('supabase/migrations/20261207195000_clear_deleted_profile_preferences.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
+const escrowBootstrap = fs.readFileSync('supabase/migrations/20260723000000_ensure_escrow_transactions_base.sql', 'utf8');
+const legacySecurityBaseline = fs.readFileSync('supabase/migrations/20260801120000_restore_legacy_security_tables.sql', 'utf8');
 const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
@@ -112,4 +114,14 @@ test('final erasure clears remaining public reputation and notification preferen
   assert.match(profileCleanupMigration, /verified_seller = false, rating = 0, review_count = 0/i);
   assert.match(profileCleanupMigration, /email_reminders_enabled = false, digest_reminder_sent_at = null/i);
   assert.match(profileCleanupMigration, /profile_completed = false, onboarding_completed_at = null, tour_completed = false/i);
+});
+
+
+test('fresh Supabase previews receive the escrow and legacy security baseline before dependent migrations', () => {
+  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\\.escrow_transactions/i);
+  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\\.catalog_items/i);
+  assert.match(escrowBootstrap, /CREATE TYPE public\\.escrow_status AS ENUM/i);
+  for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
+    assert.match(legacySecurityBaseline, new RegExp('CREATE TABLE IF NOT EXISTS public\\\\.' + table, 'i'));
+  }
 });
