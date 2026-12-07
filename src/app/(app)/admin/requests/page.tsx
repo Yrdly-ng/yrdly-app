@@ -185,7 +185,7 @@ export default function AdminDeletionRequestsPage() {
                         <AlertDialogHeader>
                           <AlertDialogTitle className="font-yrdly-display">Permanently erase this account?</AlertDialogTitle>
                           <AlertDialogDescription className="text-[var(--yrdly-label)]">
-                            This removes the user's authentication account and account-owned media, redacts personal profile/content data, and preserves only records blocked by financial, safety or legal retention checks. If any hold exists, the operation will stop and the request will remain queued.
+                            This disables authentication, revokes active sessions, removes account-owned media and redacts personal profile/content data. Required financial, safety, ticketing and audit records remain linked to a pseudonymous Deleted User record. If an unresolved business or payment hold exists, the operation stops and the request remains queued.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
