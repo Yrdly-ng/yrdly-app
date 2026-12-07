@@ -33,7 +33,6 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 
 import { getConversationType } from "@/lib/messages/conversation-context";
 
-const GREEN = "#82DB7E";
 
 type ConvType = "friend" | "marketplace" | "briefcase" | "event" | "group";
 type FilterTab = "all" | "friends" | "groups" | "marketplace" | "business" | "events";
@@ -98,9 +97,8 @@ function ConversationItem({
       aria-pressed={isActive}
       onClick={(e) => onSelect(item.id, e)}
       className={cn(
-        "group flex w-full items-center gap-3.5 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer transition-all hover:bg-white/5 border-l-4 border-transparent relative",
-        isUnread && "bg-[#82DB7E]/[0.03]",
-        isActive && "bg-[#82DB7E]/10 border-l-[#82DB7E]",
+        "group relative flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-container)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        isActive && "bg-[var(--yrdly-lime-tint)] hover:bg-[var(--yrdly-lime-tint)]",
       )}
     >
       {/* Avatar */}
@@ -115,7 +113,7 @@ function ConversationItem({
             unoptimized
           />
         ) : (
-          <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg font-yrdly-display bg-[#82DB7E]/10 text-[var(--yrdly-action)]">
+          <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg font-yrdly-display bg-[var(--yrdly-lime-tint)] text-[var(--yrdly-action)]">
             {item.participantName.charAt(0).toUpperCase()}
           </div>
         )}
@@ -124,8 +122,8 @@ function ConversationItem({
             role="img"
             aria-label={activity === "active" ? "Active" : "Away"}
             className={cn(
-              "absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[var(--yrdly-dark)]",
-              activity === "active" ? "bg-[#82DB7E]" : "bg-yellow-400",
+              "absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[var(--c-card)]",
+              activity === "active" ? "bg-[#2E9E55]" : "bg-[#E8A317]",
             )}
           />
         )}
@@ -148,10 +146,10 @@ function ConversationItem({
           </div>
           <span
             className={cn(
-              "text-xs font-mono flex-shrink-0",
+              "text-[13px] tabular-nums flex-shrink-0",
               isUnread
-                ? "text-foreground font-bold"
-                : "text-foreground/75",
+                ? "text-[var(--yrdly-action)] font-semibold"
+                : "text-[var(--yrdly-label)]",
             )}
           >
             {timeLabel(item.timestamp)}
@@ -161,18 +159,18 @@ function ConversationItem({
         <div className="flex items-center justify-between gap-2">
           <p
             className={cn(
-              "text-sm truncate font-yrdly-body",
+              "text-sm truncate",
               isUnread
                 ? "text-foreground font-medium"
-                : "text-foreground/75",
+                : "text-[var(--yrdly-label)]",
             )}
           >
             {item.lastMessage}
           </p>
           {isUnread && (
             <span
-              className="px-1.5 py-0.2 min-w-[18px] h-4 rounded-full text-[10px] font-bold flex items-center justify-center text-black flex-shrink-0"
-              style={{ backgroundColor: GREEN }}
+              aria-label={`${item.unreadCount} unread`}
+              className="flex h-5 min-w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--yrdly-action)] px-1.5 text-[11px] font-bold text-white"
             >
               {item.unreadCount}
             </span>
@@ -180,12 +178,24 @@ function ConversationItem({
         </div>
 
         {item.context?.itemTitle && (
-          <div className="flex items-center gap-1 mt-1 text-xs text-foreground/75">
-            <ShoppingBag size={11} />
+          <div className="mt-1 flex items-center gap-1 text-[13px] text-[var(--yrdly-label)]">
+            <ShoppingBag size={12} className="shrink-0" />
             <span className="truncate">{item.context.itemTitle}</span>
           </div>
         )}
       </div>
+
+      {/* What the chat is about, at a glance */}
+      {item.context?.itemTitle && item.context.itemImage && item.context.itemImage !== item.participantAvatar && (
+        <Image
+          src={item.context.itemImage}
+          alt=""
+          width={44}
+          height={44}
+          className="h-11 w-11 flex-shrink-0 rounded-lg object-cover"
+          unoptimized
+        />
+      )}
     </button>
   );
 }
@@ -589,14 +599,11 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           ) : (
             <>
               <div className="flex items-center gap-2.5">
-                <h1 className="text-2xl font-extrabold text-foreground font-yrdly-display">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground font-yrdly-display">
                   Messages
                 </h1>
                 {totalUnread > 0 && (
-                  <span
-                    className="px-2 py-0.5 rounded-full text-xs font-bold text-black"
-                    style={{ backgroundColor: GREEN }}
-                  >
+                  <span className="rounded-full bg-[var(--yrdly-action)] px-2 py-0.5 text-xs font-bold text-white">
                     {totalUnread}
                   </span>
                 )}
@@ -607,7 +614,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                   type="button"
                   aria-label="Search messages"
                   onClick={() => setSearching(true)}
-                  className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center text-foreground hover:bg-white/5 transition-all"
+                  className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full flex items-center justify-center text-foreground hover:bg-[var(--surface-container)] transition-all"
                 >
                   <Search className="w-4 h-4" />
                 </button>
@@ -617,7 +624,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                   aria-label="Create group chat"
                   title="Create group chat"
                   onClick={() => setIsNewGroupOpen(true)}
-                  className="h-11 w-11 shrink-0 rounded-full bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center text-foreground hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-11 w-11 shrink-0 rounded-full flex items-center justify-center text-foreground hover:bg-[var(--surface-container)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <UsersRound className="h-4 w-4" />
                 </button>
@@ -629,8 +636,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                     <button
                       type="button"
                       aria-label="New message"
-                      className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full flex items-center justify-center text-black font-bold transition-all hover:opacity-90"
-                      style={{ backgroundColor: GREEN }}
+                      className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full flex items-center justify-center bg-primary text-primary-foreground transition-all hover:opacity-90"
                     >
                       <Plus className="w-5 h-5" />
                     </button>
@@ -742,8 +748,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
               <button
                 type="button"
                 onClick={() => router.push("/explore")}
-                className="px-5 py-2.5 rounded-full font-bold text-xs text-black transition-opacity hover:opacity-90"
-                style={{ backgroundColor: GREEN }}
+                className="h-11 px-5 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
               >
                 Start a Conversation
               </button>

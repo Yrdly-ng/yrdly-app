@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ActivityIndicator } from "@/components/feed/ActivityIndicator";
 import Image from "next/image";
 import { ProfileQuickAccess } from "./ProfileQuickAccess";
+import { EmptyState } from "@/components/ui/empty-state";
 import { CreateBusinessDialog } from "../businesses/CreateBusinessDialog";
 import { BusinessCreatorOnboarding } from "../businesses/BusinessCreatorOnboarding";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -713,9 +714,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">
-                No media posts yet
-              </div>
+              <EmptyState title="No photos yet" body="Posts with photos or videos show up here." className="py-10" />
             )
           )}
 
@@ -740,16 +739,14 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">
-                No text posts yet
-              </div>
+              <EmptyState title="No posts yet" body="Posts without photos show up here." className="py-10" />
             )
           )}
 
           {/* Saved tab */}
           {activeTab === "saved" && (
             loadingSaved ? (
-              <div className="p-4 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">Loading saved bookmarks...</div>
+              <div className="p-4 text-center text-sm text-[var(--yrdly-label)]">Loading saved items…</div>
             ) : savedPosts.length > 0 ? (
               <div className="space-y-3">
                 {savedPosts.map((item) => (
@@ -769,9 +766,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">
-                No saved items yet
-              </div>
+              <EmptyState title="Nothing saved yet" body="Save posts, listings and events to find them again here." className="py-10" />
             )
           )}
         </div>
