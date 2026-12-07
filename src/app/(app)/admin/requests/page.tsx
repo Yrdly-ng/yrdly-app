@@ -159,7 +159,7 @@ export default function AdminDeletionRequestsPage() {
                         <a href={`tel:${req.phone}`}><Phone className="h-4 w-4 mr-1.5" />Call</a>
                       </Button>
                     )}
-                    <Button variant="destructive" size="sm" disabled={processingId !== null} onClick={() => void handleCompleteDeletion(req)}>
+                    <Button variant="destructive" size="sm" disabled={processingId !== null} aria-label={`Erase account for ${req.name || 'user'}`} onClick={() => void handleCompleteDeletion(req)}>
                       {processingId === req.id ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1.5" />}
                       {processingId === req.id ? 'Erasing…' : 'Erase account'}
                     </Button>
