@@ -53,6 +53,9 @@ begin
   update public.conversations
   set participant_ids = array_remove(participant_ids, p_user_id),
       admin_ids = array_remove(admin_ids, p_user_id::text),
+      last_message_read_by = array_remove(last_message_read_by, p_user_id::text),
+      deleted_by = array_remove(deleted_by, p_user_id::text),
+      typing = '{}'::jsonb,
       last_message_text = case when last_message_sender_id = p_user_id then null else last_message_text end,
       last_message_sender_id = case when last_message_sender_id = p_user_id then null else last_message_sender_id end,
       last_message_id = case when last_message_sender_id = p_user_id then null else last_message_id end,
