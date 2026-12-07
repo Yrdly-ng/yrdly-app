@@ -415,6 +415,7 @@ export function BusinessDetailScreen({
     }
     if (!businessCart.cartId || !businessCart.count || businessCart.checkingOut) return;
     businessCart.setCheckingOut(true);
+    let checkoutWidgetOpened = false;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Please sign in again.");
@@ -434,35 +435,61 @@ export function BusinessDetailScreen({
       if (!publicKey || !result.paylukPaymentToken || !result.buyerPaylukId) throw new Error("Secure payment is not configured.");
       const { initEscrowCheckout, pay } = await import("payluk-escrow-inline-checkout");
       initEscrowCheckout({ publicKey });
+
+      // Payluk's documented callback contains paymentId/reference, not a
+      // guaranteed status field. Treat every callback as a signal to verify
+      // with our server; only the server's Payluk API check can confirm payment.
+      let paymentConfirmed = false;
+      let verificationInFlight: Promise<void> | null = null;
+      const verifyBusinessOrder = (): Promise<void> => {
+        if (paymentConfirmed) return Promise.resolve();
+        if (verificationInFlight) return verificationInFlight;
+        verificationInFlight = (async () => {
+          try {
+            const verification = await fetch("/api/payment/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+              body: JSON.stringify({ txRef: result.transactionId }),
+            });
+            const verified = await verification.json();
+            if (verification.ok && verified.success) {
+              paymentConfirmed = true;
+              toast({ title: "Payment confirmed", description: "Your business order has been placed." });
+              router.push(`/transactions/${result.transactionId}`);
+            } else {
+              toast({ title: "Payment awaiting confirmation", description: "Your order is saved. Check its status before paying again.", variant: "destructive" });
+            }
+          } catch {
+            toast({ title: "Payment awaiting confirmation", description: "Your order is saved. Check its status before paying again.", variant: "destructive" });
+          }
+        })().finally(() => {
+          verificationInFlight = null;
+        });
+        return verificationInFlight;
+      };
+
       await pay({
         paymentToken: result.paylukPaymentToken,
         reference: `yrdly-${result.transactionId}-${crypto.randomUUID()}`,
         redirectUrl: `${window.location.origin}/transactions/${result.transactionId}`,
         brand: "Yrdly",
         customerId: result.buyerPaylukId,
-        callback: async (callbackResult: any) => {
-          const status = String(callbackResult?.status || callbackResult?.state || "").toLowerCase();
-          if (!["success", "paid", "completed", "ongoing", "opened"].includes(status)) return;
-          const verification = await fetch("/api/payment/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-            body: JSON.stringify({ txRef: result.transactionId }),
-          });
-          const verified = await verification.json();
-          if (verification.ok && verified.success) {
-            toast({ title: "Payment confirmed", description: "Your business order has been placed." });
-            router.push(`/transactions/${result.transactionId}`);
-          } else {
-            toast({ title: "Payment awaiting confirmation", description: "Your order is saved. Check its status before paying again.", variant: "destructive" });
-          }
+        callback: async () => {
+          await verifyBusinessOrder();
         },
-        onClose: () => {},
+        onClose: async () => {
+          if (!paymentConfirmed) await verifyBusinessOrder();
+          businessCart.setCheckingOut(false);
+        },
       } as any);
+      // The SDK promise resolves when the widget opens, not when payment ends.
+      // Keep checkout disabled until its onClose callback runs.
+      checkoutWidgetOpened = true;
     } catch (error: any) {
       toast({ title: "Checkout could not start", description: error?.message || "Please try again.", variant: "destructive" });
       await businessCart.reload();
     } finally {
-      businessCart.setCheckingOut(false);
+      if (!checkoutWidgetOpened) businessCart.setCheckingOut(false);
     }
   };
 
