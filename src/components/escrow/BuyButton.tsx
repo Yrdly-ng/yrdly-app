@@ -376,9 +376,9 @@ export function BuyButton({
       {/* Trigger */}
       <button
         onClick={() => setOpen(true)}
-        className="w-full h-14 bg-primary rounded-full flex items-center justify-center font-editorial font-bold text-[0.875rem] text-primary-foreground shadow-lg active:scale-95 transition-transform hover:opacity-90"
+        className="w-full h-12 bg-primary rounded-full flex items-center justify-center font-semibold text-[15px] text-primary-foreground active:scale-[0.98] transition-transform hover:opacity-90"
       >
-        Buy Now
+        Buy now
       </button>
 
       {/* Overlay */}
