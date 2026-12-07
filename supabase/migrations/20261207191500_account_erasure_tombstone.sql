@@ -151,3 +151,18 @@ $$;
 revoke all on function public.complete_account_erasure_for_case(uuid, uuid, integer, uuid) from public, anon, authenticated;
 grant execute on function public.complete_account_erasure_for_case(uuid, uuid, integer, uuid) to service_role;
 
+create or replace function public.list_account_storage_objects(p_user_id uuid)
+returns table(bucket_id text, name text)
+language sql
+security definer
+set search_path = storage, public, pg_temp
+as $
+  select o.bucket_id, o.name
+  from storage.objects o
+  where (o.owner = p_user_id or o.owner_id = p_user_id::text)
+    and o.bucket_id not in ('dispute-evidence', 'reports', 'bank-logos', 'brand-assets')
+$;
+revoke all on function public.list_account_storage_objects(uuid) from public, anon, authenticated;
+grant execute on function public.list_account_storage_objects(uuid) to service_role;
+
+
