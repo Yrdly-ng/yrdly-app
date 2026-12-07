@@ -230,7 +230,7 @@ export function EventCreatorOnboarding({ isOpen, onClose, onContinue }: EventCre
                 <div className="space-y-2">
                   <button
                     onClick={handleGoToPayout}
-                    className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                    className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                     style={{ background: GREEN }}
                   >
                     Set Up Payout Account →
@@ -284,7 +284,7 @@ export function EventCreatorOnboarding({ isOpen, onClose, onContinue }: EventCre
 
                 <button
                   onClick={handleCreateEvent}
-                  className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                  className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                   style={{ background: GREEN }}
                 >
                   Build My Event →

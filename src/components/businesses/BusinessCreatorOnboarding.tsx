@@ -149,7 +149,7 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
                 <div className="space-y-2">
                   <button
                     onClick={handleGoToVerification}
-                    className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                    className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                     style={{ background: GREEN }}
                   >
                     Verify Account →
@@ -261,7 +261,7 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
                 <div className="space-y-2">
                   <button
                     onClick={() => setStep("all_set")}
-                    className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                    className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                     style={{ background: GREEN }}
                   >
                     Continue →
@@ -315,7 +315,7 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
 
                 <button
                   onClick={handleBuildListing}
-                  className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                  className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                   style={{ background: GREEN }}
                 >
                   Build My Business Listing →

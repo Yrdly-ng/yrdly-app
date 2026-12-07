@@ -196,10 +196,6 @@ export function CommentSection({
                 setLikedComments(new Set(userLikes));
                 const count = mapped.length;
                 onCommentCountChange?.(count);
-                const { data: pr } = await supabase.from('posts').select('comment_count').eq('id', postId).single();
-                if (pr && (pr.comment_count ?? 0) !== count) {
-                    await supabase.from('posts').update({ comment_count: count }).eq('id', postId);
-                }
             }
         };
         fetch();
@@ -261,7 +257,7 @@ export function CommentSection({
             setComments(prev => prev.map(c => c.id === optimistic.id ? { id: data.id, userId: data.user_id, authorName: data.author_name, authorImage: data.author_image, text: data.text, timestamp: data.timestamp, parentId: data.parent_id, likeCount: 0, isLikedByMe: false } : c));
             if (onCommentCountChange) {
                 const { data: pr } = await supabase.from('posts').select('comment_count').eq('id', postId).single();
-                if (pr) { const n = (pr.comment_count || 0) + 1; await supabase.from('posts').update({ comment_count: n }).eq('id', postId); onCommentCountChange(n); }
+                if (pr) { onCommentCountChange(pr.comment_count || 0); }
             }
             try {
                 const { NotificationTriggers } = await import('@/lib/notifications/notification-triggers');
@@ -369,7 +365,7 @@ export function CommentSection({
             if (error) throw error;
             if (onCommentCountChange) {
                 const { data: pr } = await supabase.from('posts').select('comment_count').eq('id', postId).single();
-                if (pr) { const n = Math.max((pr.comment_count || 0) - 1, 0); await supabase.from('posts').update({ comment_count: n }).eq('id', postId); onCommentCountChange(n); }
+                if (pr) { onCommentCountChange(pr.comment_count || 0); }
             }
             toast({ title: 'Comment deleted' });
         } catch { toast({ variant: 'destructive', title: 'Error', description: 'Could not delete comment.' }); }

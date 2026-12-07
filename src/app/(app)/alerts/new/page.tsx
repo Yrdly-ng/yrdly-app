@@ -87,7 +87,7 @@ export default function CreateAlertPage() {
         </p>
         <button
           onClick={() => router.replace("/alerts")}
-          className="h-12 px-8 rounded-full text-sm font-bold text-foreground transition-all active:scale-95"
+          className="h-12 px-8 rounded-full text-sm font-bold text-primary-foreground transition-all active:scale-95"
           style={{ background: "hsl(var(--primary))", fontFamily: FONT }}
         >
           Back to Alerts

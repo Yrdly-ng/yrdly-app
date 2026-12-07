@@ -897,7 +897,7 @@ export default function EventDetailPage() {
                   )}
 
                   <Button
-                    className="w-full rounded-full h-12 font-sans font-medium text-foreground text-sm"
+                    className="w-full rounded-full h-12 font-sans font-medium text-primary-foreground text-sm"
                     style={{ background: "hsl(var(--primary))" }}
                     disabled={purchase.step === "loading" || !purchase.tier || !getTicketSaleAvailability(event, purchase.tier).available}
                     onClick={handlePurchase}

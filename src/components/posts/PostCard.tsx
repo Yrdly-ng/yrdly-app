@@ -1359,7 +1359,7 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
             <Avatar className="h-10 w-10">
               <AvatarImage src={author?.avatar_url} />
               <AvatarFallback
-                className="text-xs text-foreground font-yrdly-body"
+                className="text-xs text-primary-foreground font-yrdly-body"
                 style={{ background: GREEN }}
               >
                 {author?.name?.charAt(0) || "?"}
@@ -1757,7 +1757,7 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
             <Avatar className="h-6 w-6 flex-shrink-0">
               <AvatarImage src={author?.avatar_url} />
               <AvatarFallback
-                className="text-[0.5625rem] text-foreground font-yrdly-body"
+                className="text-[0.5625rem] text-primary-foreground font-yrdly-body"
                 style={{ background: GREEN }}
               >
                 {author?.name?.charAt(0)}

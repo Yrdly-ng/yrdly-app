@@ -226,7 +226,7 @@ export function MarketplaceCreatorOnboarding({ isOpen, onClose, onContinue }: Ma
                 <div className="space-y-2">
                   <button
                     onClick={handleGoToPayout}
-                    className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                    className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                     style={{ background: GREEN }}
                   >
                     Set Up Payout Account →
@@ -280,7 +280,7 @@ export function MarketplaceCreatorOnboarding({ isOpen, onClose, onContinue }: Ma
 
                 <button
                   onClick={handleCreateItem}
-                  className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                  className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                   style={{ background: GREEN }}
                 >
                   List My Item →

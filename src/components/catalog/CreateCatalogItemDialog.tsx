@@ -501,7 +501,7 @@ const CreateCatalogItemDialogComponent = ({
     [remainingExistingImages],
   );
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<z.input<typeof formSchema>, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: "",
@@ -564,7 +564,7 @@ const CreateCatalogItemDialogComponent = ({
     [onOpenChange, form],
   );
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.output<typeof formSchema>) {
     setLoading(true);
     try {
       let existingImages: string[] = [];

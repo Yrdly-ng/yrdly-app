@@ -370,11 +370,7 @@ export function PostDetailView({
                 </p>
                 <p className="font-yrdly-body font-normal text-[0.6875rem] text-[var(--yrdly-label)]">
                   {timeAgo(post.timestamp ? new Date(post.timestamp) : null)}
-                  {post.updated_at &&
-                    new Date(post.updated_at).getTime() -
-                      new Date(post.timestamp).getTime() >
-                      2000 &&
-                    " (edited)"}
+                  {post.is_edited && " (edited)"}
                 </p>
               </div>
             </div>
