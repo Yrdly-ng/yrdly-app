@@ -1,6 +1,20 @@
 name: Mobile-first web visual review (isolated QA)
 
 on:
+  push:
+    branches: [main, feat/actual-account-deletion]
+    paths:
+      - 'src/app/**'
+      - 'src/components/**'
+      - 'src/lib/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'playwright.qa.config.ts'
+      - 'qa-scripts/**'
+      - 'tests/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/mobile-web-visual-review.yml'
   pull_request:
     branches: [main]
     paths:
@@ -12,6 +26,8 @@ on:
       - 'playwright.qa.config.ts'
       - 'qa-scripts/**'
       - 'tests/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/mobile-web-visual-review.yml'
   workflow_dispatch:
 
