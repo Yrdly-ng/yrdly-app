@@ -18,6 +18,7 @@ const eventTicketPreviewBaseline = fs.readFileSync('supabase/migrations/20260808
 const multiDevicePushMigration = fs.readFileSync('supabase/migrations/20260908180000_multi_device_push_tokens.sql', 'utf8');
 const postgisSearchPathMigration = fs.readFileSync('supabase/migrations/20261207202000_fix_postgis_rpc_search_path.sql', 'utf8');
 const sellerAccountsBaseline = fs.readFileSync('supabase/migrations/20260817000000_restore_legacy_seller_accounts.sql', 'utf8');
+const payoutRequestsBaseline = fs.readFileSync('supabase/migrations/20260817000001_restore_legacy_payout_requests.sql', 'utf8');
 const escrowStatusMigration = fs.readFileSync('supabase/migrations/20260908140000_add_funds_held_escrow_status.sql', 'utf8');
 const ticketSafetyBaseline = fs.readFileSync('supabase/migrations/20260910170000_restore_legacy_ticket_safety_tables.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
@@ -151,6 +152,7 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(eventTicketPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.tickets'));
 
   assert.ok(sellerAccountsBaseline.includes('CREATE TABLE IF NOT EXISTS public.seller_accounts'));
+  assert.ok(payoutRequestsBaseline.includes('CREATE TABLE IF NOT EXISTS public.payout_requests'));
   assert.match(postgisSearchPathMigration, /SET search_path = public, extensions/i);
   assert.match(escrowStatusMigration, /ADD VALUE IF NOT EXISTS 'funds_held'/i);
   assert.ok(ticketSafetyBaseline.includes('CREATE TABLE IF NOT EXISTS public.tickets'));
