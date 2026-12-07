@@ -12,7 +12,7 @@ DO $do$ BEGIN
   ) THEN
     EXECUTE 'CREATE TYPE private.booking_staff_range AS RANGE (subtype = uuid)';
   END IF;
-END $do$;
+END; $do$;
 
 DO $do$ BEGIN
   IF EXISTS (
@@ -28,7 +28,7 @@ DO $do$ BEGIN
     AND (appointment_time IS NULL OR end_time IS NULL OR end_time<=appointment_time)) THEN
     RAISE EXCEPTION 'booking_schedule_existing_invalid_intervals';
   END IF;
-END $$;
+END; $;
 
 ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS booking_active_interval_valid;
 ALTER TABLE public.bookings ADD CONSTRAINT booking_active_interval_valid
