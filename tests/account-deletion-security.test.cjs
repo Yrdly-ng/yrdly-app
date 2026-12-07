@@ -95,6 +95,6 @@ test('fresh preview databases receive the escrow base schema before additive esc
 
 test('clean preview branches restore legacy tables before their RLS migrations', () => {
   for (const table of ['alerts', 'disputes', 'conversations', 'messages']) {
-    assert.match(legacyBaseline, new RegExp('CREATE TABLE IF NOT EXISTS public\\\\.' + table));
+    assert.ok(legacyBaseline.includes('CREATE TABLE IF NOT EXISTS public.' + table));
   }
 });
