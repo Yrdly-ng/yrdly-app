@@ -106,6 +106,10 @@ async function redactConversationReferences(admin: any, userId: string) {
     failIf(error, "Could not redact shared conversation metadata");
   }
 
+  const { error: addedByError } = await admin.from("conversation_members").update({ added_by: null }).eq("added_by", userId);
+  failIf(addedByError, "Could not anonymise conversation invitation attribution");
+  const { error: removedByError } = await admin.from("conversation_members").update({ removed_by: null }).eq("removed_by", userId);
+  failIf(removedByError, "Could not anonymise conversation removal attribution");
   const { error: membersError } = await admin.from("conversation_members").delete().eq("user_id", userId);
   failIf(membersError, "Could not remove conversation membership");
   const { error: auditError } = await admin.from("group_chat_audit_log").update({
@@ -374,9 +378,16 @@ Deno.serve(async (req: Request) => {
   if (action === "request") {
     if (operator.is_admin) return response({ error: "Transfer administrator access before requesting account deletion" }, 409);
     if (operator.account_erased_at) return response({ error: "This account has already been erased" }, 410);
-    if (operator.delete_requested) return response({ success: true, status: "pending" });
-
     const now = new Date().toISOString();
+    if (operator.delete_requested) {
+      const { error } = await admin.from("users").update({
+        is_suspended: true,
+        suspension_reason: "Account deletion requested",
+        suspended_at: now,
+      }).eq("id", operatorId);
+      if (error) return response({ error: "Could not suspend the account for its existing deletion request" }, 500);
+      return response({ success: true, status: "pending" });
+    }
     const { error } = await admin.from("users").update({
       delete_requested: true,
       delete_requested_at: now,
