@@ -41,6 +41,8 @@ jobs:
       - run: pnpm typecheck
       - name: Validate ban visibility enforcement
         run: node --test tests/account-ban-visibility-enforcement.test.cjs
+      - name: Validate account deletion request and erasure security
+        run: node --test tests/account-deletion-security.test.cjs
       - run: pnpm lint
       - name: Validate Daily Challenges reward operations and PostgreSQL migrations
         run: node --test tests/daily-challenges.test.cjs tests/daily-challenges-database.test.cjs
