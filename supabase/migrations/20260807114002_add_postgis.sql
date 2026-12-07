@@ -3,11 +3,11 @@ create extension if not exists postgis with schema extensions;
 
 -- Add location_geom column to posts table to store geographic points
 alter table public.posts 
-add column if not exists location_geom geography(Point, 4326);
+add column if not exists location_geom extensions.geography(Point, 4326);
 
 -- Add location_geom column to businesses table to store geographic points
 alter table public.businesses 
-add column if not exists location_geom geography(Point, 4326);
+add column if not exists location_geom extensions.geography(Point, 4326);
 
 -- create index for faster spatial queries
 create index if not exists posts_location_geom_idx 
@@ -37,7 +37,7 @@ as $$
     category = 'For Sale'
     and (is_sold is false or is_sold is null)
     and location_geom is not null
-    and st_dwithin(location_geom, st_point(lng, lat)::geography, radius_meters)
+    and extensions.st_dwithin(location_geom, extensions.st_point(lng, lat)::extensions.geography, radius_meters)
     and (filter_category is null or sub_category = filter_category)
     and (filter_min_price is null or price >= filter_min_price)
     and (filter_max_price is null or price <= filter_max_price)
@@ -47,5 +47,5 @@ as $$
     case when sort_order = 'Price: High to Low' then price end desc nulls last,
     case when sort_order = 'Newest' then created_at end desc nulls last,
     -- Distance sorting as a secondary default
-    st_distance(location_geom, st_point(lng, lat)::geography) asc;
+    extensions.st_distance(location_geom, extensions.st_point(lng, lat)::extensions.geography) asc;
 $$;
