@@ -127,8 +127,9 @@ async function redactConversationReferences(admin: any, userId: string) {
     }).eq("id", row.id);
     failIf(error, "Could not redact shared conversation metadata");
 
-    const messageQuery = admin.from("messages").delete().eq("conversation_id", row.id);
-    if (row.type === "group") messageQuery.eq("sender_id", userId);
+    const messageQuery = row.type === "group"
+      ? admin.from("messages").delete().eq("conversation_id", row.id).eq("sender_id", userId)
+      : admin.from("messages").delete().eq("conversation_id", row.id);
     const { error: conversationMessagesError } = await messageQuery;
     failIf(conversationMessagesError, "Could not erase private conversation messages");
   }
