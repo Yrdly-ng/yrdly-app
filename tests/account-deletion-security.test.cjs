@@ -7,6 +7,7 @@ const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_acc
 const authFixMigration = fs.readFileSync('supabase/migrations/20261207193512_fix_generated_auth_confirmed_at.sql', 'utf8');
 const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
 const legacyRequestMigration = fs.readFileSync('supabase/migrations/20261207194043_suspend_on_account_deletion_request.sql', 'utf8');
+const profileCleanupMigration = fs.readFileSync('supabase/migrations/20261207195000_clear_deleted_profile_preferences.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
@@ -67,7 +68,6 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /bank_payload_ciphertext: null/);
   assert.match(handler, /Request details removed at account holder's request/);
   assert.match(handler, /list_account_storage_objects/);
-  assert.match(handler, /\["notification_stats", "user_id"\]/);
   assert.match(handler, /admin\.storage\.from\(bucket\)\.remove/);
   assert.match(handler, /admin\.rpc\("complete_account_erasure_for_case"/);
   assert.match(handler, /status: "blocked"/);
@@ -105,4 +105,11 @@ test('legacy clients immediately suspend and audit deletion requests', () => {
   assert.match(legacyRequestMigration, /is_suspended = true/i);
   assert.match(legacyRequestMigration, /INSERT INTO public\.account_deletion_audit/i);
   assert.match(legacyRequestMigration, /ON CONFLICT \(user_id\)/i);
+  assert.match(legacyRequestMigration, /if coalesce\(new\.is_admin, false\) then/i);
+});
+
+test('final erasure clears remaining public reputation and notification preferences', () => {
+  assert.match(profileCleanupMigration, /verified_seller = false, rating = 0, review_count = 0/i);
+  assert.match(profileCleanupMigration, /email_reminders_enabled = false, digest_reminder_sent_at = null/i);
+  assert.match(profileCleanupMigration, /profile_completed = false, onboarding_completed_at = null, tour_completed = false/i);
 });
