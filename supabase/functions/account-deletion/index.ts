@@ -22,7 +22,7 @@ function failIf(error: { message?: string } | null, operation: string) {
 }
 
 async function hasRows(admin: any, table: string, build: (query: any) => any) {
-  let query = admin.from(table).select("id", { count: "exact", head: true });
+  let query = admin.from(table).select("*", { count: "exact", head: true });
   query = build(query);
   const { count, error } = await query;
   failIf(error, "Could not verify retention requirements in " + table);
@@ -80,11 +80,16 @@ async function erasePersonalData(admin: any, userId: string) {
     ["community_memberships", "user_id", id],
     ["community_join_requests", "user_id", id],
     ["conversation_members", "user_id", id],
+    ["event_team_members", "user_id", id],
+    ["community_invites", "invited_user_id", id],
   ];
   for (const [table, column, value] of deletes) {
     const { error } = await admin.from(table).delete().eq(column, value);
     failIf(error, "Could not erase account data from " + table);
   }
+
+  const { error: conversationError } = await admin.rpc("account_deletion_redact_conversations", { p_user_id: id });
+  failIf(conversationError, "Could not redact shared conversation metadata");
 
   const orDeletes: Array<[string, string]> = [
     ["followers", "follower_id.eq." + id + ",following_id.eq." + id],
@@ -364,7 +369,9 @@ Deno.serve(async (req: Request) => {
   const { data: deletionCase, error: caseError } = await admin.from("account_deletion_audit")
     .select("id,status")
     .eq("user_id", targetId)
-    .in("status", ["pending", "blocked", "failed"])
+     .in("status", ["pending", "blocked", "failed"])
+    .order("requested_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
   if (caseError || !deletionCase) return json({ error: "Deletion audit case not found or already completed" }, 409);
 
@@ -374,7 +381,7 @@ Deno.serve(async (req: Request) => {
     ["event ownership", "events", (q) => q.eq("organizer_id", targetId)],
     ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
     ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
-    ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).eq("customer_id", targetId)],
+    ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
     ["unsettled business orders", "business_orders", (q) => q.not("status", "in", '("completed","cancelled","refunded")').or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["open disputes", "disputes", (q) => q.eq("status", "open").eq("opened_by", targetId)],
     ["pending payouts", "payout_requests", (q) => q.eq("status", "pending").eq("seller_id", targetId)],
