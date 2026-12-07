@@ -580,9 +580,17 @@ Deno.serve(async (req: Request) => {
     ["business ownership", "businesses", (q) => q.eq("owner_id", targetId)],
     ["event ownership", "events", (q) => q.eq("organizer_id", targetId)],
     ["community ownership", "communities", (q) => q.eq("owner_id", targetId)],
+    ["pending community ownership transfer", "community_ownership_transfers", (q) => q.or("offered_by.eq." + targetId + ",recipient_id.eq." + targetId)],
     ["active safety alert ownership", "alerts", (q) => q.eq("created_by", targetId).eq("is_resolved", false)],
     ["active event cancellation delivery", "event_cancellation_deliveries", (q) => q.eq("buyer_id", targetId).in("status", ["pending", "processing", "review", "failed"])],
-    ["unsettled campaign sale evidence", "campaign_sale_evidence", (q) => q.or("seller_id.eq." + targetId + ",buyer_id.eq." + targetId).or("manual_hold.eq.true,and(provider_status.is.null,refund_confirmed_at.is.null),and(provider_status.neq.COMPLETED,refund_confirmed_at.is.null)")],
+    ["unsettled campaign sale evidence", "campaign_sale_evidence", (q) => q.or(
+      "and(seller_id.eq." + targetId + ",manual_hold.eq.true)," +
+      "and(buyer_id.eq." + targetId + ",manual_hold.eq.true)," +
+      "and(seller_id.eq." + targetId + ",provider_status.is.null,refund_confirmed_at.is.null)," +
+      "and(buyer_id.eq." + targetId + ",provider_status.is.null,refund_confirmed_at.is.null)," +
+      "and(seller_id.eq." + targetId + ",provider_status.neq.COMPLETED,refund_confirmed_at.is.null)," +
+      "and(buyer_id.eq." + targetId + ",provider_status.neq.COMPLETED,refund_confirmed_at.is.null)"
+    )],
     ["active ticket checkout reservation", "ticket_checkout_reservations", (q) => q.eq("buyer_id", targetId).gt("expires_at", new Date().toISOString())],
     ["active escrow transactions", "escrow_transactions", (q) => q.in("status", ["pending", "paid", "shipped", "delivered", "disputed", "creating_escrow", "reconciling"]).or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId)],
     ["active bookings", "bookings", (q) => q.in("status", ["requested", "confirmed"]).or("customer_id.eq." + targetId + ",staff_id.eq." + targetId)],
