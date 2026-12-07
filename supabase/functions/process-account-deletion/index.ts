@@ -110,16 +110,16 @@ async function redactConversationReferences(admin: any, userId: string) {
 
   for (const row of found.values()) {
     const strip = (value: unknown) => Array.isArray(value) ? value.filter((item) => String(item) !== userId) : value;
-    const isLastSender = row.last_message_sender_id === userId;
+    const clearLastMessage = row.type !== "group" || row.last_message_sender_id === userId;
     const { error } = await admin.from("conversations").update({
       participant_ids: strip(row.participant_ids),
       admin_ids: strip(row.admin_ids),
       last_message_read_by: strip(row.last_message_read_by),
       deleted_by: strip(row.deleted_by),
-      last_message_text: isLastSender ? null : row.last_message_text,
-      last_message_sender_id: isLastSender ? null : row.last_message_sender_id,
-      last_message_id: isLastSender ? null : row.last_message_id,
-      last_message_timestamp: isLastSender ? null : row.last_message_timestamp,
+      last_message_text: clearLastMessage ? null : row.last_message_text,
+      last_message_sender_id: clearLastMessage ? null : row.last_message_sender_id,
+      last_message_id: clearLastMessage ? null : row.last_message_id,
+      last_message_timestamp: clearLastMessage ? null : row.last_message_timestamp,
       created_by: row.created_by === userId ? null : row.created_by,
       context: {},
       typing: {},
