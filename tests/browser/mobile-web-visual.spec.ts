@@ -694,6 +694,7 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.goto("/marketplace");
     const listings = page.getByRole("region", { name: "Marketplace listings", exact: true });
+    // Use the actual listing destination; accessible names are separately covered by card semantics.
     const cards = listings.locator('a[href^="/marketplace/"]');
     const budgets = page.getByRole("group", { name: "Listing budget", exact: true });
     const categories = page.getByRole("group", { name: "Listing categories", exact: true });
