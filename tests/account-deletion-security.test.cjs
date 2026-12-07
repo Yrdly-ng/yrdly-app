@@ -52,7 +52,14 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /business ownership/);
   assert.match(handler, /active escrow transactions/);
   assert.match(handler, /pending payouts/);
-  assert.match(handler, /reward claims/);
+  assert.match(handler, /unsettled campaign sale evidence/);
+  assert.match(handler, /active event cancellation delivery/);
+  assert.match(handler, /active paid event tickets/);
+  assert.match(handler, /pending daily challenge reward approval/);
+  assert.match(handler, /unsettled daily challenge reward delivery/);
+  assert.match(handler, /open service quote requests/);
+  assert.match(handler, /bank_payload_ciphertext: null/);
+  assert.match(handler, /Request details removed at account holder's request/);
   assert.match(handler, /list_account_storage_objects/);
   assert.match(handler, /\["notification_stats", "user_id"\]/);
   assert.match(handler, /admin\.storage\.from\(bucket\)\.remove/);
