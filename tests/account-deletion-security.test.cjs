@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const auditMigration = fs.readFileSync('supabase/migrations/20261207190000_account_deletion_audit.sql', 'utf8');
-const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_account_erasure_tombstone.sql', 'utf8');
-const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
+const auditMigration = fs.readFileSync('supabase/migrations/20261207191958_account_deletion_audit.sql', 'utf8');
+const erasureMigration = fs.readFileSync('supabase/migrations/20261207192835_account_erasure_tombstone_v2.sql', 'utf8');
+const backfillMigration = fs.readFileSync('supabase/migrations/20261207192127_backfill_account_deletion_requests.sql', 'utf8');
 const escrowBootstrap = fs.readFileSync('supabase/migrations/20260723000000_ensure_escrow_transactions_base.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const requestPage = fs.readFileSync('src/app/(app)/settings/delete-account/page.tsx', 'utf8');
@@ -55,7 +55,7 @@ test('edge function requires a live session and admin authorization and checks r
   assert.match(handler, /pending payouts/);
   assert.match(handler, /reward claims/);
   assert.match(handler, /list_account_storage_objects/);
-  assert.match(handler, /\["notification_stats", "user_id"\]/);
+  assert.doesNotMatch(handler, /\["notification_stats", "user_id"\]/);
   assert.match(handler, /admin\.storage\.from\(bucket\)\.remove/);
   assert.match(handler, /admin\.rpc\("complete_account_erasure_for_case"/);
   assert.match(handler, /status: "blocked"/);
