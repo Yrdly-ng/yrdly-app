@@ -40,3 +40,45 @@ $$;
 
 revoke all on function public.account_deletion_storage_objects(uuid) from public, anon, authenticated;
 grant execute on function public.account_deletion_storage_objects(uuid) to service_role;
+
+-- Keep shared conversations available to remaining members without retaining
+-- the deleted member's identity, last-message preview or creator attribution.
+create or replace function public.account_deletion_redact_conversations(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.conversations
+  set participant_ids = array_remove(participant_ids, p_user_id),
+      admin_ids = array_remove(admin_ids, p_user_id),
+      last_message_text = case when last_message_sender_id = p_user_id then null else last_message_text end,
+      last_message_sender_id = case when last_message_sender_id = p_user_id then null else last_message_sender_id end,
+      last_message_id = case when last_message_sender_id = p_user_id then null else last_message_id end,
+      last_message_timestamp = case when last_message_sender_id = p_user_id then null else last_message_timestamp end,
+      created_by = case when created_by = p_user_id then null else created_by end,
+      updated_at = now()
+  where p_user_id = any(participant_ids)
+     or created_by = p_user_id
+     or p_user_id = any(coalesce(admin_ids, '{}'::uuid[]));
+
+  update public.conversation_members
+  set added_by = case when added_by = p_user_id then null else added_by end,
+      removed_by = case when removed_by = p_user_id then null else removed_by end
+  where added_by = p_user_id or removed_by = p_user_id;
+
+  update public.group_chat_audit_log
+  set actor_id = case when actor_id = p_user_id then null else actor_id end,
+      target_user_id = case when target_user_id = p_user_id then null else target_user_id end,
+      metadata = case when actor_id = p_user_id or target_user_id = p_user_id then '{}'::jsonb else metadata end
+  where actor_id = p_user_id or target_user_id = p_user_id;
+
+  update public.group_chat_invites
+  set revoked_at = coalesce(revoked_at, now())
+  where created_by = p_user_id;
+end;
+$$;
+
+revoke all on function public.account_deletion_redact_conversations(uuid) from public, anon, authenticated;
+grant execute on function public.account_deletion_redact_conversations(uuid) to service_role;
