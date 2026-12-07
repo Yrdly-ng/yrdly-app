@@ -85,3 +85,34 @@ $$;
 
 revoke all on function public.account_deletion_redact_conversations(uuid) from public, anon, authenticated;
 grant execute on function public.account_deletion_redact_conversations(uuid) to service_role;
+
+-- Remove the deleted account from denormalised social arrays and mentions.
+create or replace function public.account_deletion_remove_social_references(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.posts
+  set liked_by = array_remove(liked_by, p_user_id),
+      attendees = array_remove(attendees, p_user_id::text)
+  where p_user_id = any(coalesce(liked_by, '{}'::uuid[]))
+     or p_user_id::text = any(coalesce(attendees, '{}'::text[]));
+
+  update public.community_posts
+  set mentioned_user_ids = array_remove(mentioned_user_ids, p_user_id)
+  where p_user_id = any(mentioned_user_ids);
+
+  update public.community_comments
+  set mentioned_user_ids = array_remove(mentioned_user_ids, p_user_id)
+  where p_user_id = any(mentioned_user_ids);
+
+  update public.friend_requests
+  set participant_ids = array_remove(participant_ids, p_user_id::text)
+  where p_user_id::text = any(participant_ids);
+end;
+$$;
+
+revoke all on function public.account_deletion_remove_social_references(uuid) from public, anon, authenticated;
+grant execute on function public.account_deletion_remove_social_references(uuid) to service_role;
