@@ -5,5 +5,6 @@ verify_jwt = false
 # The handler validates the service key itself, including modern secret keys.
 verify_jwt = false
 
-[functions.account-deletion]
+
+[functions.process-account-deletion]
 verify_jwt = true
