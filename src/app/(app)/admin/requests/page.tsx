@@ -47,7 +47,7 @@ export default function AdminDeletionRequestsPage() {
     if (!user) return;
     try {
       setLoading(true);
-      const { data, error } = await supabase.functions.invoke('account-deletion', {
+      const { data, error } = await supabase.functions.invoke('process-account-deletion', {
         body: { action: 'list' },
       });
       if (error) throw error;
@@ -71,7 +71,7 @@ export default function AdminDeletionRequestsPage() {
   const handleFinalize = async (requestId: string) => {
     setProcessingId(requestId);
     try {
-      const { data, error } = await supabase.functions.invoke('account-deletion', {
+      const { data, error } = await supabase.functions.invoke('process-account-deletion', {
         body: { action: 'finalize', user_id: requestId },
       });
       if (error) {
