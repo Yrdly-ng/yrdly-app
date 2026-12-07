@@ -59,6 +59,9 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
     failIf(error, "Could not clear Payluk customer operation locks");
   }
 
+  const { error: socialRefsError } = await admin.rpc("account_deletion_remove_social_references", { p_user_id: id });
+  failIf(socialRefsError, "Could not remove account references from social content");
+
   // Remove private communications and transient account/device data.
   const deletes: Array<[string, string, string]> = [
     ["messages", "sender_id", id],
@@ -195,6 +198,8 @@ async function erasePersonalData(admin: any, userId: string, paylukCustomerId: s
 
   const { error: escrowError } = await admin.from("escrow_transactions").update({
     delivery_details: {},
+    dispute_reason: null,
+    metadata: {},
   }).or("buyer_id.eq." + id + ",seller_id.eq." + id);
   failIf(escrowError, "Could not redact retained escrow delivery details");
 
