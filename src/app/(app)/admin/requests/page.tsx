@@ -11,17 +11,6 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 
 interface DeletionRequest {
   id: string;
@@ -37,10 +26,8 @@ export default function AdminDeletionRequestsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
-
   const [requests, setRequests] = useState<DeletionRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [resolvingId, setResolvingId] = useState<string | null>(null);
 
   const fetchRequests = useCallback(async () => {
     if (!user) return;
@@ -50,16 +37,15 @@ export default function AdminDeletionRequestsPage() {
         .from('users')
         .select('id, name, email, phone, avatar_url, created_at, delete_requested_at')
         .eq('delete_requested', true)
-        .order('delete_requested_at', { ascending: false });
-
+        .order('delete_requested_at', { ascending: false, nullsFirst: false });
       if (error) throw error;
       setRequests(data || []);
-    } catch (e: any) {
-      console.error(e);
+    } catch (error) {
+      console.error('Failed to load account deletion requests:', error);
       toast({
-        title: "Error",
-        description: "Failed to load deletion requests queue.",
-        variant: "destructive",
+        title: 'Unable to load requests',
+        description: 'Please refresh and try again. The request queue has not been changed.',
+        variant: 'destructive',
       });
     } finally {
       setLoading(false);
@@ -67,34 +53,8 @@ export default function AdminDeletionRequestsPage() {
   }, [user, toast]);
 
   useEffect(() => {
-    fetchRequests();
+    void fetchRequests();
   }, [fetchRequests]);
-
-  const handleMarkResolved = async (requestId: string) => {
-    setResolvingId(requestId);
-    try {
-      const { error } = await supabase
-        .from('users')
-        .update({ delete_requested: false })
-        .eq('id', requestId);
-
-      if (error) throw error;
-
-      setRequests(prev => prev.filter(r => r.id !== requestId));
-      toast({
-        title: "Request Resolved",
-        description: "The deletion request flag has been cleared.",
-      });
-    } catch (e: any) {
-      toast({
-        title: "Error",
-        description: e.message || "Failed to resolve request.",
-        variant: "destructive",
-      });
-    } finally {
-      setResolvingId(null);
-    }
-  };
 
   return (
     <div className="container max-w-4xl py-6 space-y-6 font-yrdly-body text-foreground">
@@ -102,7 +62,11 @@ export default function AdminDeletionRequestsPage() {
         <Button aria-label="Back" variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight font-yrdly-display text-foreground">Account Deletion Requests</h1>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight font-yrdly-display text-foreground">Account Deletion Requests</h1>
+          <p className="text-sm text-muted-foreground">Review and track user-submitted erasure requests.</p>
+        </div>
+        <Badge variant="outline" className="ml-auto">{requests.length} pending</Badge>
       </div>
 
       <Card className="border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] backdrop-blur-xl shadow-lg">
@@ -112,7 +76,7 @@ export default function AdminDeletionRequestsPage() {
             Pending Deletion Queue
           </CardTitle>
           <CardDescription className="text-[var(--yrdly-label)]">
-            Review and process data deletion requests submitted by users. Contact the user before scrubbing their data.
+            Contact the requester if clarification is required. Contacting a user or clearing a request flag does not delete their account.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -122,10 +86,7 @@ export default function AdminDeletionRequestsPage() {
                 <div key={i} className="flex items-center justify-between py-3 border-b border-[var(--yrdly-glass-border)]">
                   <div className="flex items-center space-x-3">
                     <Skeleton className="h-10 w-10 rounded-full" />
-                    <div className="space-y-1">
-                      <Skeleton className="h-4 w-36" />
-                      <Skeleton className="h-3 w-24" />
-                    </div>
+                    <div className="space-y-1"><Skeleton className="h-4 w-36" /><Skeleton className="h-3 w-24" /></div>
                   </div>
                   <Skeleton className="h-9 w-24" />
                 </div>
@@ -139,80 +100,45 @@ export default function AdminDeletionRequestsPage() {
             </div>
           ) : (
             <div className="divide-y divide-[var(--yrdly-glass-border)]">
-              {requests.map(req => {
-                const initials = req.name ? req.name.charAt(0).toUpperCase() : '?';
-                const isResolving = resolvingId === req.id;
-
-                return (
-                  <div key={req.id} className="flex flex-col sm:flex-row sm:items-center justify-between py-4 gap-4">
-                    <div className="flex items-start space-x-3">
-                      <Avatar>
-                        <AvatarImage src={req.avatar_url || undefined} alt={req.name} />
-                        <AvatarFallback className="bg-primary/20 text-primary font-bold">{initials}</AvatarFallback>
-                      </Avatar>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium text-sm text-foreground">{req.name || 'Unknown User'}</p>
-                          <Badge variant="outline" className="text-xs text-amber-500 border-amber-500/30 bg-amber-500/10">
-                            Deletion Requested
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-[var(--yrdly-label)]">{req.email || req.phone || 'No contact info'}</p>
-                        <div className="flex items-center gap-1 text-xs text-[var(--yrdly-label)] pt-1">
-                          <Clock className="h-3 w-3" />
-                          <span>
-                            {req.delete_requested_at
-                              ? new Date(req.delete_requested_at).toLocaleDateString()
-                              : new Date(req.created_at).toLocaleDateString()}
-                          </span>
-                        </div>
+              {requests.map(req => (
+                <div key={req.id} className="flex flex-col sm:flex-row sm:items-center justify-between py-4 gap-4">
+                  <div className="flex items-start space-x-3 min-w-0">
+                    <Avatar>
+                      <AvatarImage src={req.avatar_url || undefined} alt={req.name || 'User'} />
+                      <AvatarFallback className="bg-primary/20 text-primary font-bold">{req.name ? req.name.charAt(0).toUpperCase() : '?'}</AvatarFallback>
+                    </Avatar>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium text-sm text-foreground">{req.name || 'Unknown User'}</p>
+                        <Badge variant="outline" className="text-xs text-amber-500 border-amber-500/30 bg-amber-500/10">Pending deletion</Badge>
+                      </div>
+                      <p className="text-xs text-[var(--yrdly-label)] break-all">{req.email || req.phone || 'No contact info'}</p>
+                      <div className="flex items-center gap-1 text-xs text-[var(--yrdly-label)] pt-1">
+                        <Clock className="h-3 w-3" />
+                        <span>Requested {new Date(req.delete_requested_at || req.created_at).toLocaleString()}</span>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {req.email && (
-                        <Button variant="outline" size="sm" asChild className="border-[var(--yrdly-glass-border)] bg-background/50">
-                          <a href={`mailto:${req.email}?subject=Account Deletion Request - YRDLY`}>
-                            <Mail className="h-4 w-4 mr-1.5" />
-                            Email
-                          </a>
-                        </Button>
-                      )}
-                      {req.phone && (
-                        <Button variant="outline" size="sm" asChild className="border-[var(--yrdly-glass-border)] bg-background/50">
-                          <a href={`tel:${req.phone}`}>
-                            <Phone className="h-4 w-4 mr-1.5" />
-                            Call
-                          </a>
-                        </Button>
-                      )}
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="secondary" size="sm" disabled={isResolving}>
-                            {isResolving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Mark Resolved"}
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent className="border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-dark)] text-foreground">
-                          <AlertDialogHeader>
-                            <AlertDialogTitle className="font-yrdly-display">Mark as Resolved?</AlertDialogTitle>
-                            <AlertDialogDescription className="text-[var(--yrdly-label)]">
-                              This will clear the pending deletion flag for {req.name}. Only proceed after you have scrubbed their data.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel className="border-[var(--yrdly-glass-border)] bg-background/50">Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleMarkResolved(req.id)}>
-                              Mark Resolved
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
                   </div>
-                );
-              })}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {req.email && (
+                      <Button variant="outline" size="sm" asChild className="border-[var(--yrdly-glass-border)] bg-background/50">
+                        <a href={`mailto:${req.email}?subject=Account%20Deletion%20Request%20-%20YRDLY`}><Mail className="h-4 w-4 mr-1.5" />Email</a>
+                      </Button>
+                    )}
+                    {req.phone && (
+                      <Button variant="outline" size="sm" asChild className="border-[var(--yrdly-glass-border)] bg-background/50">
+                        <a href={`tel:${req.phone}`}><Phone className="h-4 w-4 mr-1.5" />Call</a>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
+          <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-[var(--yrdly-label)]">
+            <p className="font-semibold text-foreground">Completion requires verified erasure</p>
+            <p className="mt-1">Use the approved deletion operations procedure to assess required record retention, revoke access, erase non-retained profile/content/media data, and verify the account can no longer authenticate. Keep this request pending until those checks are complete and the approved operator has completed the erasure. Do not manually clear <code>delete_requested</code> to dismiss a request.</p>
+          </div>
         </CardContent>
       </Card>
     </div>
