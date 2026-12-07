@@ -22,7 +22,28 @@ function response(body: unknown, status = 200) {
 }
 
 function failIf(error: { message?: string } | null, operation: string) {
-  if (error) throw new Error(operation + ": " + (error.message || "database operation failed"));
+  if (error) {
+    throw new Error(operation + ": " + (error.message || "database operation failed"), { cause: error });
+  }
+}
+
+async function ensureDeletionCase(admin: any, userId: string, requestedAt: string) {
+  const { data: existing, error: lookupError } = await admin.from("account_deletion_audit")
+    .select("id,status,updated_at")
+    .eq("user_id", userId)
+    .in("status", ["pending", "blocked", "processing"])
+    .order("requested_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  failIf(lookupError, "Could not load the deletion audit case");
+  if (existing) return existing;
+
+  const { data: created, error: createError } = await admin.from("account_deletion_audit")
+    .insert({ user_id: userId, status: "pending", requested_at: requestedAt })
+    .select("id,status,updated_at")
+    .single();
+  failIf(createError, "Could not create the deletion audit case");
+  return created;
 }
 
 async function hasRows(admin: any, table: string, build: (query: any) => any) {
@@ -355,15 +376,25 @@ Deno.serve(async (req: Request) => {
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !serviceKey) return response({ error: "Erasure service is not configured" }, 500);
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!url || !serviceKey || !anonKey) return response({ error: "Erasure service is not configured" }, 500);
 
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
   if (!token) return response({ error: "Authentication required" }, 401);
 
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: authData, error: authError } = await admin.auth.getUser(token);
   if (authError || !authData.user) return response({ error: "Invalid session" }, 401);
-  const operatorId = authData.user.id;
+  const actorId = authData.user.id;
+
+  const authClient = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: activeSession, error: activeSessionError } = await authClient.rpc("is_current_session_active");
+  if (activeSessionError || activeSession !== true) {
+    return response({ error: "An active account session is required" }, 403);
+  }
 
   let body: { action?: string; user_id?: string; userId?: string };
   try { body = await req.json(); } catch { return response({ error: "A valid JSON body is required" }, 400); }
@@ -371,31 +402,29 @@ Deno.serve(async (req: Request) => {
 
   const { data: operator, error: operatorError } = await admin.from("users")
     .select("id,is_admin,delete_requested,account_erased_at")
-    .eq("id", operatorId)
+    .eq("id", actorId)
     .maybeSingle();
   if (operatorError || !operator) return response({ error: "Account profile unavailable" }, 404);
 
   if (action === "request") {
     if (operator.is_admin) return response({ error: "Transfer administrator access before requesting account deletion" }, 409);
     if (operator.account_erased_at) return response({ error: "This account has already been erased" }, 410);
+
     const now = new Date().toISOString();
-    if (operator.delete_requested) {
-      const { error } = await admin.from("users").update({
-        is_suspended: true,
-        suspension_reason: "Account deletion requested",
-        suspended_at: now,
-      }).eq("id", operatorId);
-      if (error) return response({ error: "Could not suspend the account for its existing deletion request" }, 500);
-      return response({ success: true, status: "pending" });
-    }
-    const { error } = await admin.from("users").update({
+    const { error: requestError } = await admin.from("users").update({
       delete_requested: true,
-      delete_requested_at: now,
+      delete_requested_at: operator.delete_requested ? undefined : now,
       is_suspended: true,
       suspension_reason: "Account deletion requested",
       suspended_at: now,
-    }).eq("id", operatorId);
-    if (error) return response({ error: "Could not save the account deletion request" }, 500);
+    }).eq("id", actorId);
+    if (requestError) return response({ error: "Could not save the account deletion request" }, 500);
+
+    try {
+      await ensureDeletionCase(admin, actorId, now);
+    } catch {
+      return response({ error: "The request was saved, but its audit entry could not be created. Contact support; the account remains suspended." }, 500);
+    }
     return response({ success: true, status: "pending" });
   }
 
@@ -408,15 +437,29 @@ Deno.serve(async (req: Request) => {
       .is("account_erased_at", null)
       .order("delete_requested_at", { ascending: false, nullsFirst: false });
     if (error) return response({ error: "Could not load pending deletion requests" }, 500);
+
+    const ids = (requests || []).map((item: any) => item.id);
+    const caseByUser = new Map<string, any>();
+    if (ids.length) {
+      const { data: cases, error: casesError } = await admin.from("account_deletion_audit")
+        .select("user_id,status,retention_reason,requested_at")
+        .in("user_id", ids)
+        .order("requested_at", { ascending: false });
+      if (casesError) return response({ error: "Could not load deletion audit status" }, 500);
+      for (const item of cases || []) {
+        if (!caseByUser.has(item.user_id)) caseByUser.set(item.user_id, item);
+      }
+    }
+
     return response({
-      requests: (requests || []).map((item: any) => ({
-        ...item,
-        deletion_status: item.suspension_reason?.startsWith("Account deletion on hold") ? "blocked"
-          : item.suspension_reason?.startsWith("Account deletion failed") ? "failed"
-          : item.suspension_reason?.startsWith("Account deletion in progress") ? "processing"
-          : "pending",
-        retention_reason: item.suspension_reason?.startsWith("Account deletion on hold") ? item.suspension_reason : null,
-      })),
+      requests: (requests || []).map((item: any) => {
+        const deletionCase = caseByUser.get(item.id);
+        return {
+          ...item,
+          deletion_status: deletionCase?.status || "pending",
+          retention_reason: deletionCase?.retention_reason || null,
+        };
+      }),
     });
   }
 
@@ -425,7 +468,7 @@ Deno.serve(async (req: Request) => {
   if (!targetId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetId)) {
     return response({ error: "A valid user ID is required" }, 400);
   }
-  if (targetId === operatorId) return response({ error: "You cannot erase your own administrator account" }, 400);
+  if (targetId === actorId) return response({ error: "You cannot erase your own administrator account" }, 400);
 
   const { data: target, error: targetError } = await admin.from("users")
     .select("id,is_admin,delete_requested,delete_requested_at,account_erased_at,payluk_customer_id")
@@ -436,6 +479,23 @@ Deno.serve(async (req: Request) => {
   if (target.account_erased_at) return response({ success: true, alreadyCompleted: true });
   if (target.is_admin) return response({ error: "Administrator accounts require a separate privileged offboarding process" }, 409);
   if (target.delete_requested !== true) return response({ error: "This user has no pending account deletion request" }, 409);
+
+  let deletionCase: any;
+  try {
+    deletionCase = await ensureDeletionCase(admin, targetId, target.delete_requested_at || new Date().toISOString());
+    if (deletionCase.status === "processing" && Date.now() - new Date(deletionCase.updated_at).getTime() < 15 * 60 * 1000) {
+      return response({ error: "This account deletion is already being processed" }, 409);
+    }
+    const { error: processingError } = await admin.from("account_deletion_audit").update({
+      status: "processing",
+      processed_by: actorId,
+      retention_reason: null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
+    failIf(processingError, "Could not mark the deletion case as processing");
+  } catch (error) {
+    return response({ error: error instanceof Error ? error.message : "Could not prepare the deletion case" }, 500);
+  }
 
   const blockers: string[] = [];
   const checks: Array<[string, string, (query: any) => any]> = [
@@ -459,28 +519,26 @@ Deno.serve(async (req: Request) => {
     ["unsettled platform transactions", "transactions", (q) => q.not("status", "in", '("completed","cancelled","failed","refunded")').eq("user_id", targetId)],
   ];
 
-  for (const [label, table, build] of checks) {
-    try {
+  try {
+    for (const [label, table, build] of checks) {
       if (await hasRows(admin, table, build)) blockers.push(label);
-    } catch (error) {
-      return response({ error: error instanceof Error ? error.message : "Retention checks failed" }, 503);
     }
-  }
 
-  // A completed escrow can still have retained dispute evidence. Check both
-  // sides of every historical escrow, not only the user who opened the dispute.
-  const { data: relatedEscrows, error: relatedEscrowsError } = await admin.from("escrow_transactions")
-    .select("id")
-    .or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId);
-  if (relatedEscrowsError) return response({ error: "Could not inspect retained escrow dispute links" }, 503);
-  if (relatedEscrows?.length) {
-    try {
-      if (await hasRows(admin, "disputes", (q) => q.in("transaction_id", relatedEscrows.map((row: any) => row.id)))) {
-        blockers.push("dispute evidence retention");
-      }
-    } catch (error) {
-      return response({ error: error instanceof Error ? error.message : "Dispute retention check failed" }, 503);
+    const { data: relatedEscrows, error: relatedEscrowsError } = await admin.from("escrow_transactions")
+      .select("id")
+      .or("buyer_id.eq." + targetId + ",seller_id.eq." + targetId);
+    failIf(relatedEscrowsError, "Could not inspect retained escrow dispute links");
+    if (relatedEscrows?.length && await hasRows(admin, "disputes", (q) => q.in("transaction_id", relatedEscrows.map((row: any) => row.id)))) {
+      blockers.push("dispute evidence retention");
     }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Retention checks failed";
+    await admin.from("account_deletion_audit").update({
+      status: "failed",
+      retention_reason: message.slice(0, 1000),
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
+    return response({ error: message, status: "failed" }, 503);
   }
 
   if (blockers.length) {
@@ -490,6 +548,11 @@ Deno.serve(async (req: Request) => {
       suspension_reason: reason,
       suspended_at: new Date().toISOString(),
     }).eq("id", targetId);
+    await admin.from("account_deletion_audit").update({
+      status: "blocked",
+      retention_reason: reason,
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
     return response({ error: reason, status: "blocked", blockers }, 409);
   }
 
@@ -498,14 +561,19 @@ Deno.serve(async (req: Request) => {
     suspension_reason: "Account deletion in progress",
     suspended_at: new Date().toISOString(),
   }).eq("id", targetId);
-  if (suspendError) return response({ error: "Could not suspend account for erasure" }, 500);
+  if (suspendError) {
+    await admin.from("account_deletion_audit").update({
+      status: "failed",
+      retention_reason: "Could not suspend account for erasure",
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
+    return response({ error: "Could not suspend account for erasure" }, 500);
+  }
 
   try {
     const storageDeleted = await removeOwnedStorage(admin, targetId);
     await erasePersonalData(admin, targetId, target.payluk_customer_id || null);
 
-    // Clear non-profile metadata before removing the Auth identity. If this
-    // step fails, the request remains pending and the user remains suspended.
     const { error: finalProfileError } = await admin.from("users").update({
       is_admin: false,
       role: "user",
@@ -520,38 +588,20 @@ Deno.serve(async (req: Request) => {
     }).eq("id", targetId);
     failIf(finalProfileError, "Could not finish anonymising account metadata");
 
-    // Delete the Supabase Auth identity (including identities and sessions), not
-    // merely ban/anonymise it. The public.users tombstone remains for retained
-    // financial/audit references and is anonymised by complete_account_erasure.
-    const { error: authDeleteError } = await admin.auth.admin.deleteUser(targetId);
-    if (authDeleteError && !/user not found/i.test(authDeleteError.message)) throw authDeleteError;
-
-    const { data: result, error: eraseError } = await admin.rpc("complete_account_erasure", {
+    const { data: result, error: eraseError } = await admin.rpc("complete_account_erasure_for_case", {
       p_user_id: targetId,
-      p_operator_user_id: operatorId,
+      p_operator_user_id: actorId,
       p_storage_objects_deleted: storageDeleted,
+      p_case_id: deletionCase.id,
     });
-    failIf(eraseError, "Could not complete the account erasure record");
+    failIf(eraseError, "Could not revoke authentication and complete profile erasure");
 
-    const { data: auditRows } = await admin.from("account_erasure_audit")
-      .select("id,details")
-      .eq("subject_user_id", targetId)
-      .order("completed_at", { ascending: false })
-      .limit(1);
-    const audit = auditRows?.[0];
-    if (audit) {
-      await admin.from("account_erasure_audit").update({
-        details: {
-          ...(audit.details || {}),
-          auth_identity_deleted: true,
-          auth_identity_anonymized: false,
-          personal_content_redacted: true,
-          retained_record_categories: ["financial_transactions", "escrow_and_disputes", "ticketing_and_audit_history"],
-        },
-      }).eq("id", audit.id);
-    }
-
-    return response({ ...result, completed: true, auth_identity_deleted: true });
+    return response({
+      ...result,
+      completed: true,
+      authentication_disabled: true,
+      identity_tombstone_retained: true,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Account erasure failed";
     await admin.from("users").update({
@@ -559,9 +609,15 @@ Deno.serve(async (req: Request) => {
       suspension_reason: "Account deletion failed; administrator retry required",
       suspended_at: new Date().toISOString(),
     }).eq("id", targetId);
+    await admin.from("account_deletion_audit").update({
+      status: "failed",
+      retention_reason: message.slice(0, 1000),
+      updated_at: new Date().toISOString(),
+    }).eq("id", deletionCase.id);
     return response({
       error: "Account erasure could not be completed. The account remains suspended and the request remains available for a safe retry.",
       internal_error: message.slice(0, 500),
+      status: "failed",
     }, 500);
   }
 });
