@@ -503,7 +503,7 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
             )}
           </span>
           <span className="flex-1 truncate text-[15px] text-[var(--yrdly-label)]">
-            Share something with your neighbours
+            Share with your neighbours
           </span>
           <span className="flex h-9 shrink-0 items-center rounded-full bg-[hsl(var(--primary))] px-4 text-sm font-semibold text-white">
             Post

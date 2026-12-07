@@ -998,7 +998,7 @@ export function ConversationScreen({
                 {avatarSrc ? (
                   <AvatarImage src={avatarSrc} />
                 ) : (
-                  <AvatarFallback className="bg-primary text-black font-bold font-yrdly-display text-xs">
+                  <AvatarFallback className="bg-primary text-primary-foreground font-bold font-yrdly-display text-xs">
                     {titleName.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 )}
@@ -1288,7 +1288,7 @@ export function ConversationScreen({
                   {!isOwn && (
                     <Avatar className="w-[28px] h-[28px] flex-shrink-0">
                       <AvatarImage src={sender?.avatar_url} />
-                      <AvatarFallback className="bg-primary text-foreground font-bold font-yrdly-display text-[10px]">
+                      <AvatarFallback className="bg-primary text-primary-foreground font-bold font-yrdly-display text-[10px]">
                         {sender?.name?.charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
@@ -1417,7 +1417,7 @@ export function ConversationScreen({
                     )}
                     {(msg.text || msg.content) && (
                       <div
-                        className={`px-[16px] py-[10px] text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] font-yrdly-body ${isOwn ? "bg-primary text-black rounded-[20px] rounded-br-[4px] font-semibold" : "bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] text-foreground rounded-[20px] rounded-bl-[4px]"}`}
+                        className={`px-[16px] py-[10px] text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] font-yrdly-body ${isOwn ? "bg-primary text-primary-foreground rounded-[20px] rounded-br-[4px] font-semibold" : "bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] text-foreground rounded-[20px] rounded-bl-[4px]"}`}
                       >
                         {msg.text || msg.content}
                       </div>

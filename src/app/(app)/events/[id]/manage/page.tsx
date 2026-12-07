@@ -291,7 +291,7 @@ export default function ManageEventPage() {
         </p>
         <Button
           onClick={() => router.back()}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+          className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
         >
           Go Back
         </Button>
@@ -367,7 +367,7 @@ export default function ManageEventPage() {
             {canCheckIn && (
               <Button
                 onClick={() => router.push(`/events/${id}/scan`)}
-                className="rounded-full bg-primary text-foreground font-bold text-xs gap-1.5 hover:bg-primary/90"
+                className="rounded-full bg-primary text-primary-foreground font-bold text-xs gap-1.5 hover:bg-primary/90"
               >
                 <QrCode className="w-4 h-4" />
                 Ticket Scanner

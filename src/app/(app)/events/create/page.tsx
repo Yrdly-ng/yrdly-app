@@ -486,7 +486,7 @@ export default function CreateEventPage() {
           </p>
           <Button
             onClick={() => router.push("/events")}
-            className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+            className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
           >
             Back to Events
           </Button>
@@ -508,7 +508,7 @@ export default function CreateEventPage() {
         </p>
         <Button
           onClick={() => router.push("/events")}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+          className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
         >
           Explore Events
         </Button>
@@ -569,7 +569,7 @@ export default function CreateEventPage() {
                   className={cn(
                     "flex-1 text-center py-2 px-1 text-[11px] font-bold font-sans rounded-xl transition-colors cursor-pointer border whitespace-nowrap",
                     step === idx
-                      ? "bg-primary text-foreground border-primary"
+                      ? "bg-primary text-primary-foreground border-primary"
                       : idx < step
                         ? "bg-secondary text-secondary-foreground border-transparent hover:border-border"
                         : "bg-muted/30 text-muted-foreground border-transparent",
@@ -626,7 +626,7 @@ export default function CreateEventPage() {
                           className={cn(
                             "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                             category === cat.name
-                              ? "bg-primary text-foreground border-primary"
+                              ? "bg-primary text-primary-foreground border-primary"
                               : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary",
                           )}
                         >
@@ -672,7 +672,7 @@ export default function CreateEventPage() {
                     }
                     setStep(1);
                   }}
-                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
                 >
                   Continue to Date & Time
                   <ChevronRight className="w-5 h-5 ml-1" />
@@ -750,7 +750,7 @@ export default function CreateEventPage() {
                       }
                       setStep(2);
                     }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Continue to Location
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -778,7 +778,7 @@ export default function CreateEventPage() {
                     className={cn(
                       "flex-1 py-2.5 rounded-full text-sm font-bold font-sans transition-all",
                       !locationOnline
-                        ? "bg-primary text-foreground shadow"
+                        ? "bg-primary text-primary-foreground shadow"
                         : "text-muted-foreground",
                     )}
                   >
@@ -790,7 +790,7 @@ export default function CreateEventPage() {
                     className={cn(
                       "flex-1 py-2.5 rounded-full text-sm font-bold font-sans transition-all",
                       locationOnline
-                        ? "bg-primary text-foreground shadow"
+                        ? "bg-primary text-primary-foreground shadow"
                         : "text-muted-foreground",
                     )}
                   >
@@ -864,7 +864,7 @@ export default function CreateEventPage() {
                       }
                       setStep(3);
                     }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Continue to Tickets
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -1055,7 +1055,7 @@ export default function CreateEventPage() {
                       }
                       setStep(4);
                     }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Continue to Media
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -1101,7 +1101,7 @@ export default function CreateEventPage() {
                           className="object-cover"
                         />
                         {coverIndex === idx && (
-                          <div className="absolute top-2 left-2 bg-primary text-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                          <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
                             Cover
                           </div>
                         )}
@@ -1218,7 +1218,7 @@ export default function CreateEventPage() {
                   </Button>
                   <Button
                     onClick={() => setStep(5)}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Review Event
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -1263,7 +1263,7 @@ export default function CreateEventPage() {
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
                         visibility === "PUBLIC"
-                          ? "bg-primary text-foreground border-primary"
+                          ? "bg-primary text-primary-foreground border-primary"
                           : "bg-background border-border text-muted-foreground",
                       )}
                     >
@@ -1276,7 +1276,7 @@ export default function CreateEventPage() {
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
                         visibility === "PRIVATE"
-                          ? "bg-primary text-foreground border-primary"
+                          ? "bg-primary text-primary-foreground border-primary"
                           : "bg-background border-border text-muted-foreground",
                       )}
                     >
@@ -1313,7 +1313,7 @@ export default function CreateEventPage() {
                   <Button
                     disabled={submitting || pickingVideos || isEditingVideo}
                     onClick={handleSubmit}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
                   >
                     {submitting ? (
                       <span className="flex items-center gap-2">

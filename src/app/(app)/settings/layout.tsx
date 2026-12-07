@@ -43,7 +43,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                         href={item.href}
                         className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold font-yrdly-body transition-all ${
                           isActive
-                            ? "bg-primary text-black shadow-sm font-bold"
+                            ? "bg-primary text-primary-foreground shadow-sm font-bold"
                             : "text-foreground/90 hover:bg-white/5 hover:text-foreground"
                         }`}
                       >

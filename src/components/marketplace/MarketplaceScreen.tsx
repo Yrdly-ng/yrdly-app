@@ -199,7 +199,7 @@ export function MarketplaceScreen({
 
         {/* One control row: Filters, then categories. Budget, sort and
             "near me" live in the Filters sheet. */}
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:px-0">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
           <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
             <SheetTrigger asChild>
               <button

@@ -668,7 +668,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                               <AvatarImage
                                 src={friend.avatar_url || "/placeholder.svg"}
                               />
-                              <AvatarFallback className="bg-primary text-black font-bold font-yrdly-display text-xs">
+                              <AvatarFallback className="bg-primary text-primary-foreground font-bold font-yrdly-display text-xs">
                                 {friend.name?.charAt(0) || "?"}
                               </AvatarFallback>
                             </Avatar>

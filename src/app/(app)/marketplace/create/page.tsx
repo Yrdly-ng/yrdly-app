@@ -33,7 +33,7 @@ import { cn } from "@/lib/shared/utils";
 import { MIN_PAID_PRICE } from "@/lib/shared/constants";
 import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from "@/lib/marketplace/price-policy";
 
-const STEPS = ["Photos", "Details", "Description", "Review"];
+const STEPS = ["Photos", "Details", "About", "Review"];
 const CONDITIONS = ["New", "Used – Like New", "Used – Good", "Fair"];
 
 export default function CreateMarketplaceListingPage() {
@@ -245,7 +245,7 @@ export default function CreateMarketplaceListingPage() {
           </p>
           <Button
             onClick={() => router.push("/marketplace")}
-            className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+            className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
           >
             Back to Marketplace
           </Button>
@@ -264,7 +264,7 @@ export default function CreateMarketplaceListingPage() {
         </p>
         <Button
           onClick={() => router.push("/marketplace")}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+          className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
         >
           View Marketplace
         </Button>
@@ -311,7 +311,7 @@ export default function CreateMarketplaceListingPage() {
                   className={cn(
                     "flex-1 text-center py-2 text-xs font-bold font-sans rounded-xl transition-colors cursor-pointer border",
                     step === idx
-                      ? "bg-primary text-foreground border-primary"
+                      ? "bg-primary text-primary-foreground border-primary"
                       : idx < step
                       ? "bg-secondary text-secondary-foreground border-transparent hover:border-border"
                       : "bg-muted/30 text-muted-foreground border-transparent"
@@ -349,7 +349,7 @@ export default function CreateMarketplaceListingPage() {
                         className="object-cover"
                       />
                       {coverIndex === idx && (
-                        <div className="absolute top-2 left-2 bg-primary text-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                        <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
                           Cover
                         </div>
                       )}
@@ -395,7 +395,7 @@ export default function CreateMarketplaceListingPage() {
                     }
                     setStep(1);
                   }}
-                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
                 >
                   Continue to Details
                   <ChevronRight className="w-5 h-5 ml-1" />
@@ -418,7 +418,7 @@ export default function CreateMarketplaceListingPage() {
                     onClick={() => setListingType("For Sale")}
                     className={cn(
                       "flex-1 py-2.5 rounded-full text-sm font-bold font-sans transition-all",
-                      listingType === "For Sale" ? "bg-primary text-foreground shadow" : "text-muted-foreground"
+                      listingType === "For Sale" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"
                     )}
                   >
                     For Sale
@@ -489,7 +489,7 @@ export default function CreateMarketplaceListingPage() {
                           className={cn(
                             "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                             subCategory === cat.name
-                              ? "bg-primary text-foreground border-primary"
+                              ? "bg-primary text-primary-foreground border-primary"
                               : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary"
                           )}
                         >
@@ -512,7 +512,7 @@ export default function CreateMarketplaceListingPage() {
                         className={cn(
                           "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                           condition === cond
-                            ? "bg-primary text-foreground border-primary"
+                            ? "bg-primary text-primary-foreground border-primary"
                             : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary"
                         )}
                       >
@@ -543,7 +543,7 @@ export default function CreateMarketplaceListingPage() {
                       }
                       setStep(2);
                     }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Continue
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -604,7 +604,7 @@ export default function CreateMarketplaceListingPage() {
                   </Button>
                   <Button
                     onClick={() => setStep(3)}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Review Listing
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -640,7 +640,7 @@ export default function CreateMarketplaceListingPage() {
                       onClick={() => setVisibility("public")}
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
-                        visibility === "public" ? "bg-primary text-foreground border-primary" : "bg-background border-border text-muted-foreground"
+                        visibility === "public" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                       )}
                     >
                       <Globe className="w-4 h-4 text-primary" />
@@ -651,7 +651,7 @@ export default function CreateMarketplaceListingPage() {
                       onClick={() => setVisibility("private")}
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
-                        visibility === "private" ? "bg-primary text-foreground border-primary" : "bg-background border-border text-muted-foreground"
+                        visibility === "private" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                       )}
                     >
                       <Users className="w-4 h-4 text-amber-500" />
@@ -685,7 +685,7 @@ export default function CreateMarketplaceListingPage() {
                   <Button
                     disabled={posting}
                     onClick={handleSubmit}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
                   >
                     {posting ? (
                       <span className="flex items-center gap-2">

@@ -506,7 +506,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                       className={`min-h-11 px-5 rounded-full text-sm font-bold font-yrdly-body transition-all flex items-center gap-1.5 ${
                         isFollowing
                           ? "bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] text-foreground hover:bg-white/10"
-                          : "bg-primary text-black hover:opacity-90"
+                          : "bg-primary text-primary-foreground hover:opacity-90"
                       } disabled:opacity-50`}
                     >
                       {isFollowing ? (
@@ -603,7 +603,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 className={`min-h-11 px-5 rounded-full text-sm font-bold font-yrdly-body transition-all flex items-center gap-1.5 ${
                   isFollowing
                     ? "bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] text-foreground hover:bg-white/10"
-                    : "bg-primary text-black hover:opacity-90"
+                    : "bg-primary text-primary-foreground hover:opacity-90"
                 } disabled:opacity-50`}
               >
                 {isFollowing ? (

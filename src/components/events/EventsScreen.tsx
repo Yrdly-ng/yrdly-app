@@ -164,7 +164,7 @@ export function EventsScreen({ className, embedded = false }: { className?: stri
       </div>
 
       {/* One control row: when, then what. */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none md:mx-0 md:px-0" role="group" aria-label="Filter events">
+      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="Filter events">
         {(["All", "Today", "This weekend", "Free"] as const).map((item) => (
           <button type="button" key={item} aria-pressed={item === filter} onClick={() => setFilter(item)} className={cn(chip(item === filter), "gap-1.5")}>
             <CategoryIcon category={item} size={16} />

@@ -375,7 +375,7 @@ export default function CreatePostPage() {
           </p>
           <Button
             onClick={() => router.push("/home")}
-            className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+            className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
           >
             Back to Feed
           </Button>
@@ -396,7 +396,7 @@ export default function CreatePostPage() {
         </p>
         <Button
           onClick={() => router.push("/home")}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+          className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
         >
           View Feed
         </Button>
@@ -438,7 +438,7 @@ export default function CreatePostPage() {
           <Button
             disabled={!hasContent || posting || pickingVideos || isEditingVideo}
             onClick={handleSubmit}
-            className="rounded-full px-6 bg-primary text-foreground font-sans font-bold hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full px-6 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90 disabled:opacity-50"
           >
             {posting ? (
               <div className="flex items-center gap-2">

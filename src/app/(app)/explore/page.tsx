@@ -104,7 +104,7 @@ function ExploreContent() {
   }, [activeTab, discoverMode]);
 
   return (
-    <div className="w-full min-h-full pb-10">
+    <div className="w-full min-h-full px-4 pb-10 md:px-6">
       {/* One heading, then the sections as underline tabs: each section's
           own screen does not repeat a page title. */}
       <div className="flex items-center justify-between gap-3">
@@ -124,7 +124,7 @@ function ExploreContent() {
       <div
         role="tablist"
         aria-label="Explore sections"
-        className="-mx-4 mb-4 mt-2 flex gap-5 overflow-x-auto border-b border-[var(--c-border)] px-4 scrollbar-hide md:mx-0 md:px-0"
+        className="mb-4 mt-2 flex gap-5 overflow-x-auto border-b border-[var(--c-border)] scrollbar-hide"
       >
         {TABS.map(({ key, label }) => {
           const isActive = activeTab === key;
