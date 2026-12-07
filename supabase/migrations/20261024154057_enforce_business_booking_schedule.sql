@@ -5,7 +5,14 @@ CREATE SCHEMA IF NOT EXISTS private;
 
 -- A null staff choice consumes business-wide capacity; a named staff choice
 -- only consumes that person's capacity. Overlap is enforced across transactions.
-CREATE TYPE private.booking_staff_range AS RANGE (subtype = uuid);
+DO $ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+    WHERE n.nspname='private' AND t.typname='booking_staff_range'
+  ) THEN
+    CREATE TYPE private.booking_staff_range AS RANGE (subtype = uuid);
+  END IF;
+END $;
 
 DO $$ BEGIN
   IF EXISTS (
@@ -23,11 +30,13 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS booking_active_interval_valid;
 ALTER TABLE public.bookings ADD CONSTRAINT booking_active_interval_valid
   CHECK (status NOT IN ('requested','confirmed') OR
     (appointment_time IS NOT NULL AND end_time IS NOT NULL AND end_time>appointment_time));
 
 SET LOCAL search_path = public, extensions, pg_catalog;
+ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS booking_schedule_no_overlap;
 ALTER TABLE public.bookings ADD CONSTRAINT booking_schedule_no_overlap
   EXCLUDE USING gist (
     business_id WITH =,
@@ -36,7 +45,7 @@ ALTER TABLE public.bookings ADD CONSTRAINT booking_schedule_no_overlap
   ) WHERE (status IN ('requested','confirmed'));
 
 -- Trigger-only privileged validation also protects inserts made by server code.
-CREATE FUNCTION private.validate_business_booking_schedule() RETURNS trigger
+CREATE OR REPLACE FUNCTION private.validate_business_booking_schedule() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   service public.service_offerings%ROWTYPE;
@@ -107,6 +116,7 @@ BEGIN
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION private.validate_business_booking_schedule() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS validate_business_booking_schedule ON public.bookings;
 CREATE TRIGGER validate_business_booking_schedule BEFORE INSERT OR UPDATE ON public.bookings
   FOR EACH ROW EXECUTE FUNCTION private.validate_business_booking_schedule();
 COMMIT;
