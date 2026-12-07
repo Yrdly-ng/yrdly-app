@@ -39,3 +39,23 @@ CREATE TABLE IF NOT EXISTS public.escrow_transactions (
   payment_provider text DEFAULT 'flutterwave',
   flutterwave_tx_ref text
 );
+
+-- catalog_items is also part of the production baseline but was not created
+-- by a versioned migration before its first ALTER TABLE. Keep the clean preview
+-- schema structurally compatible so 20260724120000 can add transaction_id.
+CREATE TABLE IF NOT EXISTS public.catalog_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id uuid,
+  title text NOT NULL,
+  description text,
+  price numeric NOT NULL,
+  images text[],
+  category text,
+  in_stock boolean DEFAULT true,
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now(),
+  quantity integer DEFAULT 1,
+  inventory_count integer DEFAULT 0,
+  moderation_status text NOT NULL DEFAULT 'approved'
+    CHECK (moderation_status IN ('pending', 'approved', 'rejected', 'moderation_error'))
+);
