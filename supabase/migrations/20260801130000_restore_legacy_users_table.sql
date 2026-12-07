@@ -11,7 +11,7 @@ BEGIN
 END $$;
 
 CREATE TABLE IF NOT EXISTS public.users (
-  id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  id uuid PRIMARY KEY,
   name text NOT NULL,
   email text,
   username text,
