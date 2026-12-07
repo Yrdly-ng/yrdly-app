@@ -14,6 +14,7 @@ const legacyPreviewBaseline = fs.readFileSync('supabase/migrations/2026080112000
 const userPreviewBaseline = fs.readFileSync('supabase/migrations/20260801130000_restore_legacy_users_table.sql', 'utf8');
 const contentPreviewBaseline = fs.readFileSync('supabase/migrations/20260807113950_restore_legacy_posts_comments.sql', 'utf8');
 const businessPreviewBaseline = fs.readFileSync('supabase/migrations/20260807113955_restore_legacy_businesses.sql', 'utf8');
+const eventTicketPreviewBaseline = fs.readFileSync('supabase/migrations/20260808192300_restore_legacy_event_ticket_tables.sql', 'utf8');
 const postgisSearchPathMigration = fs.readFileSync('supabase/migrations/20261207202000_fix_postgis_rpc_search_path.sql', 'utf8');
 const sellerAccountsBaseline = fs.readFileSync('supabase/migrations/20260817000000_restore_legacy_seller_accounts.sql', 'utf8');
 const escrowStatusMigration = fs.readFileSync('supabase/migrations/20260908140000_add_funds_held_escrow_status.sql', 'utf8');
@@ -144,6 +145,11 @@ test('clean preview migrations restore escrow and legacy security tables before 
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.posts'));
   assert.ok(contentPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.comments'));
   assert.ok(businessPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.businesses'));
+  assert.ok(userPreviewBaseline.includes('push_token text'));
+  assert.ok(eventTicketPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.events'));
+  assert.ok(eventTicketPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.ticket_tiers'));
+  assert.ok(eventTicketPreviewBaseline.includes('CREATE TABLE IF NOT EXISTS public.tickets'));
+
   assert.ok(sellerAccountsBaseline.includes('CREATE TABLE IF NOT EXISTS public.seller_accounts'));
   assert.match(postgisSearchPathMigration, /SET search_path = public, extensions/i);
   assert.match(escrowStatusMigration, /ADD VALUE IF NOT EXISTS 'funds_held'/i);
