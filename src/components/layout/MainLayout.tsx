@@ -305,7 +305,7 @@ export function MainLayout({ children }: MainLayoutProps) {
             ? ""
             : isChatPage || isCreationPage || isDetailPage
             ? "pt-0 lg:pl-64"
-            : "pt-[calc(56px+env(safe-area-inset-top))] lg:pt-0 lg:pl-64"
+            : "pt-14 lg:pt-0 lg:pl-64"
         )}
       >
         <main
@@ -316,7 +316,7 @@ export function MainLayout({ children }: MainLayoutProps) {
               : isMapPage || isChatPage
               ? "h-[100dvh] p-0 overflow-hidden"
               : isEdgeToEdgePage
-              ? "h-[calc(100dvh-56px-env(safe-area-inset-top))] lg:h-[100dvh] p-0 pb-20 lg:pb-0 overflow-y-auto overflow-x-hidden"
+              ? "h-[calc(100dvh-56px)] lg:h-[100dvh] p-0 pb-20 lg:pb-0 overflow-y-auto overflow-x-hidden"
               : isDetailPage
               ? "p-0 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:px-6 lg:py-4"
               : "px-4 md:px-6 py-4 pb-24 lg:pb-4"
@@ -324,7 +324,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         >
           {showUrgentBanner && urgentAlert && (
             <div
-              className="sticky top-[calc(56px+env(safe-area-inset-top))] lg:top-4 z-40 flex items-start gap-3 px-4 py-3 rounded-2xl mb-3 shadow-lg"
+              className="sticky top-14 lg:top-4 z-40 flex items-start gap-3 px-4 py-3 rounded-2xl mb-3 shadow-lg"
               style={{
                 background: "rgba(239,68,68,0.10)",
                 border: "1px solid rgba(239,68,68,0.3)",

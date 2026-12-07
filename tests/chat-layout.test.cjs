@@ -92,7 +92,7 @@ for (const pathname of ["/messages", "/explore"]) {
     assert.match(markup, /data-testid="topbar"/);
     assert.match(markup, /data-testid="bottom-nav"/);
     const mobile = await mainStyles(markup, 390);
-    assert.equal(pixels(mobile.height, 844), 780);
+    assert.equal(pixels(mobile.height, 844), 788); // 56px app bar
     assert.equal(pixels(mobile["padding-bottom"], 844), 80);
     const desktop = await mainStyles(markup, 1440);
     assert.equal(pixels(desktop.height, 900), 900);

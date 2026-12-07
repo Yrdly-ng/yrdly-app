@@ -12,8 +12,6 @@ import { useMarketplaceActions } from "@/hooks/use-marketplace-actions";
 import { AlertService } from "@/lib/notifications/alert-service";
 import { Compass, ShoppingBag, Calendar, Briefcase } from "lucide-react";
 
-const GREEN = "hsl(var(--primary))";
-
 type ExploreTab = "discover" | "marketplace" | "events" | "businesses";
 
 const DISCOVER_MODES: { key: PeopleMode; label: string }[] = [
@@ -33,6 +31,7 @@ function MarketplaceTab() {
   const { handleItemClick, handleMessageSeller } = useMarketplaceActions();
   return (
     <MarketplaceScreen
+      embedded
       onItemClick={handleItemClick}
       onMessageSeller={handleMessageSeller}
     />
@@ -80,7 +79,7 @@ function ExploreContent() {
       case "marketplace":
         return <MarketplaceTab />;
       case "events":
-        return <EventsScreen />;
+        return <EventsScreen embedded />;
       case "businesses":
         return (
           <Suspense
@@ -105,49 +104,42 @@ function ExploreContent() {
   }, [activeTab, discoverMode]);
 
   return (
-    <div
-      className="w-full min-h-full px-4 md:px-6 pt-4 pb-10"
-      style={{ background: "var(--c-card)" }}
-    >
-      {/* ── Header Bar ── */}
-      <div className="flex items-center justify-between pb-3 mb-2">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-yrdly-display">
-            Explore
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {activeAlerts > 0 && (
-            <button
-              onClick={() => router.push("/alerts")}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-500/10 text-red-500 border border-red-500/20"
-            >
-              <span>
-                {activeAlerts} Active Alert{activeAlerts > 1 ? "s" : ""}
-              </span>
-            </button>
-          )}
-        </div>
+    <div className="w-full min-h-full pb-10">
+      {/* One heading, then the sections as underline tabs: each section's
+          own screen does not repeat a page title. */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-yrdly-display text-2xl font-bold tracking-tight text-foreground">Explore</h1>
+        {activeAlerts > 0 && (
+          <button
+            type="button"
+            onClick={() => router.push("/alerts")}
+            className="flex min-h-9 items-center gap-1.5 rounded-full bg-[#C4161C]/[0.08] px-3 text-[13px] font-semibold text-[#C4161C]"
+          >
+            <span className="h-2 w-2 rounded-full bg-[#C4161C]" aria-hidden="true" />
+            {activeAlerts} active alert{activeAlerts > 1 ? "s" : ""}
+          </button>
+        )}
       </div>
 
-      {/* ── Top Filter Tabs (Mobile Parity) ── */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
-
+      <div
+        role="tablist"
+        aria-label="Explore sections"
+        className="-mx-4 mb-4 mt-2 flex gap-5 overflow-x-auto border-b border-[var(--c-border)] px-4 scrollbar-hide md:mx-0 md:px-0"
+      >
         {TABS.map(({ key, label }) => {
           const isActive = activeTab === key;
           return (
             <button
               key={key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => selectTab(key)}
-              className="whitespace-nowrap rounded-full px-5 py-2.5 text-[0.8125rem] font-semibold transition-all shrink-0 font-yrdly-body"
-              style={{
-                background: isActive ? GREEN : "var(--yrdly-glass-bg)",
-                color: isActive ? "#000" : "var(--yrdly-text-primary)",
-                border: isActive
-                  ? "none"
-                  : "1px solid var(--yrdly-glass-border)",
-              }}
+              className={`relative -mb-px shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors ${
+                isActive
+                  ? "border-[var(--yrdly-action)] text-foreground"
+                  : "border-transparent text-[var(--yrdly-label)] hover:text-foreground"
+              }`}
             >
               {label}
             </button>
@@ -170,12 +162,11 @@ function ExploreContent() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => selectDiscoverMode(key)}
-                className="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors"
-                style={{
-                  background: isActive ? GREEN : "var(--yrdly-glass-bg)",
-                  color: isActive ? "#000" : "var(--yrdly-text-primary)",
-                  border: isActive ? "none" : "1px solid var(--yrdly-glass-border)",
-                }}
+                className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "border-[#111511] bg-[#111511] text-white dark:border-white dark:bg-white dark:text-[#111511]"
+                    : "border-[var(--c-border)] bg-card text-foreground"
+                }`}
               >
                 {label}
               </button>
