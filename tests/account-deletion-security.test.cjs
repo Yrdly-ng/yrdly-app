@@ -82,8 +82,8 @@ test('legacy deletion requests are imported into the audited queue and suspended
 });
 
 test('fresh preview databases receive the escrow base schema before additive escrow migrations', () => {
-  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\\.escrow_transactions/);
-  assert.match(escrowBootstrap, /CREATE TYPE public\\.escrow_status AS ENUM/);
-  assert.match(escrowBootstrap, /CREATE TYPE public\\.payment_method AS ENUM/);
-  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\\.catalog_items/);
+  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\.escrow_transactions/);
+  assert.match(escrowBootstrap, /CREATE TYPE public\.escrow_status AS ENUM/);
+  assert.match(escrowBootstrap, /CREATE TYPE public\.payment_method AS ENUM/);
+  assert.match(escrowBootstrap, /CREATE TABLE IF NOT EXISTS public\.catalog_items/);
 });
