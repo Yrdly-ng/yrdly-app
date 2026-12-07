@@ -6,6 +6,7 @@ const auditMigration = fs.readFileSync('supabase/migrations/20261207190000_accou
 const erasureMigration = fs.readFileSync('supabase/migrations/20261207191500_account_erasure_tombstone.sql', 'utf8');
 const authFixMigration = fs.readFileSync('supabase/migrations/20261207193512_fix_generated_auth_confirmed_at.sql', 'utf8');
 const backfillMigration = fs.readFileSync('supabase/migrations/20261207193000_backfill_account_deletion_requests.sql', 'utf8');
+const legacyRequestMigration = fs.readFileSync('supabase/migrations/20261207194043_suspend_on_account_deletion_request.sql', 'utf8');
 const handler = fs.readFileSync('supabase/functions/process-account-deletion/index.ts', 'utf8');
 const retiredEndpoint = fs.readFileSync('supabase/functions/account-deletion/index.ts', 'utf8');
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
@@ -96,4 +97,12 @@ test('legacy endpoint is JWT-protected and cannot perform erasure', () => {
   assert.match(supabaseConfig, /\\[functions\\.account-deletion\\]\\s+verify_jwt = true/);
   assert.match(retiredEndpoint, /status: 410/);
   assert.doesNotMatch(retiredEndpoint, /SUPABASE_SERVICE_ROLE_KEY|deleteUser|complete_account_erasure/);
+});
+
+test('legacy clients immediately suspend and audit deletion requests', () => {
+  assert.match(legacyRequestMigration, /CREATE OR REPLACE FUNCTION private\.on_account_deletion_requested/i);
+  assert.match(legacyRequestMigration, /CREATE TRIGGER trg_suspend_on_account_deletion_request/i);
+  assert.match(legacyRequestMigration, /is_suspended = true/i);
+  assert.match(legacyRequestMigration, /INSERT INTO public\.account_deletion_audit/i);
+  assert.match(legacyRequestMigration, /ON CONFLICT \(user_id\)/i);
 });
