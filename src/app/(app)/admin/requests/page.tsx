@@ -176,7 +176,7 @@ export default function AdminDeletionRequestsPage() {
                     )}
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="destructive" size="sm" disabled={processingId === req.id || req.deletion_status === 'processing'}>
+                        <Button variant="destructive" size="sm" disabled={processingId === req.id}>
                           {processingId === req.id ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Trash2 className="h-4 w-4 mr-1" />}
                           Erase account
                         </Button>
