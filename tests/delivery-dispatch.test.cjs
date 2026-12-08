@@ -249,20 +249,23 @@ test('a wallet charge above the quote is flagged for support', async () => {
   assert.equal(db.state.row.delivery_details.shipment_id, 'SB-2');
 });
 
-test('courier collection marks the order shipped and tells the buyer; delivery asks them to confirm', async () => {
+test('the claim window starts only when the courier delivers; the buyer is told at pickup and delivery', async () => {
   const base = services();
   const db = fakeDb(paidOrder(base.quote, { row: { delivery_details: { option: 'shipbubble', shipment_id: 'SB-1', delivery_status: 'pending' } } }));
   const notes = [];
   const { tracking } = services({ db, notes });
   assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'picked_up', trackingUrl: 'https://t.example/1' }), 'updated');
-  assert.equal(db.state.row.status, 'shipped');
-  assert.ok(db.state.row.shipped_at);
+  // Collection is progress only: the seller's claim window counts from shipped_at.
+  assert.equal(db.state.row.status, 'paid');
+  assert.equal(db.state.row.shipped_at, undefined);
   assert.equal(db.state.row.delivery_details.tracking_url, 'https://t.example/1');
   assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'picked_up', trackingUrl: null }), 'unchanged');
   assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'confirmed', trackingUrl: null }), 'unchanged');
   assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'completed', trackingUrl: null }), 'updated');
-  // The courier finishing never releases escrow; the buyer still confirms receipt.
+  // Delivery hands over to the buyer: shipped starts the 48-hour window, and escrow is still
+  // released only by the buyer's confirmation or that window, never by the courier itself.
   assert.equal(db.state.row.status, 'shipped');
+  assert.ok(db.state.row.shipped_at);
   assert.equal(db.state.row.delivery_details.delivery_status, 'completed');
   assert.deepEqual(notes.map(n => n.title), ['Order on its way', 'Order delivered']);
   assert.equal(await tracking.syncShipment({ orderId: 'SB-404', status: 'completed', trackingUrl: null }), 'not_found');
@@ -295,4 +298,35 @@ test('routes: signed webhook, seller-only pickup, buyer or seller refresh, no ma
   }
   const status = read('src/app/api/transactions/[id]/status/route.ts');
   assert.match(status, /if \(shipping && initial\.delivery_details\?\.option === 'shipbubble'\)/);
+  for (const file of ['src/app/api/transactions/[id]/claim/route.ts', 'src/app/api/payluk/claim-funds/route.ts', 'src/app/api/cron/auto-release/route.ts']) {
+    assert.match(read(file), /shipped_at/, file + ' counts the claim window from shipped_at');
+  }
+});
+
+test('buyers and sellers never receive the sealed quote, support notes or provider references', () => {
+  const view = {};
+  new Function('exports', transpile('src/lib/marketplace/delivery-view.ts'))(view);
+  const shown = view.publicDeliveryDetails({
+    option: 'shipbubble', quote: 'sealed', quote_id: 'q', delivery_status: 'pending', courier_name: 'Bubble Express', fee_kobo: 93100,
+    shipment_id: 'SB-1', tracking_url: 'https://trackshipment.shipbubble.com/shipment/SB-1', review_reason: 'x', review_note: 'y',
+    shipment_id_unsaved: 'SB-2', charged_kobo: 93100, booked_at: '2026-12-08T18:29:26.000Z',
+  });
+  assert.deepEqual(Object.keys(shown).sort(), ['booked', 'booked_at', 'courier_name', 'delivery_status', 'fee_kobo', 'option', 'status_updated_at', 'tracking_url']);
+  assert.equal(shown.booked, true);
+  assert.equal(view.publicDeliveryDetails({ option: 'shipbubble', tracking_url: 'javascript:alert(1)' }).tracking_url, null);
+  const meetup = { option: 'face_to_face' };
+  assert.equal(view.publicDeliveryDetails(meetup), meetup);
+  for (const route of ['src/app/api/transactions/[id]/route.ts', 'src/app/api/transactions/route.ts']) {
+    assert.match(read(route), /publicDeliveryDetails\(/, route);
+  }
+});
+
+test('the order page shows the courier card and hides manual hand-over for courier orders', () => {
+  const page = read('src/app/(app)/transactions/[transactionId]/page.tsx');
+  assert.match(page, /const canMarkSent = !courierDelivery && isSeller/);
+  assert.match(page, /<CourierDeliveryCard/);
+  const card = read('src/components/escrow/CourierDeliveryCard.tsx');
+  assert.match(card, /const canRequestPickup = role === 'seller' && paid && status === 'awaiting_seller';/);
+  assert.match(card, /\/api\/transactions\/\$\{transactionId\}\/delivery\/pickup/);
+  assert.match(card, /rel="noopener noreferrer"/);
 });

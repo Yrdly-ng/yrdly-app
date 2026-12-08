@@ -41,7 +41,9 @@ export async function syncShipment(shipment: Pick<Shipment, 'orderId' | 'status'
       return 'unchanged';
     }
     const now = new Date().toISOString();
-    const markShipped = COLLECTED.has(status) && tx.status === 'paid';
+    // "Shipped" means handed to the buyer: it starts the seller's claim window (claim route,
+    // Payluk claim and auto-release all count from shipped_at), so only courier delivery sets it.
+    const markShipped = status === 'completed' && tx.status === 'paid';
     const { data: updated, error: updateError } = await table.update({
       delivery_details: {
         ...details,

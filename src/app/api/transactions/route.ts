@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicDeliveryDetails } from '@/lib/marketplace/delivery-view';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 
@@ -169,8 +170,11 @@ export async function GET(request: NextRequest) {
         image_urls: [],
       };
 
+      deliveryDetails = publicDeliveryDetails(deliveryDetails);
+
       return {
         ...tx,
+        delivery_details: deliveryDetails,
         itemId: tx.item_id,
         buyerId: tx.buyer_id,
         sellerId: tx.seller_id,

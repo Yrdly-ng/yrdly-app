@@ -28,6 +28,8 @@ import { SupabaseChatService } from '@/lib/supabase/supabase-chat-service';
 import { MARKETPLACE_CONSTANTS } from '@/lib/shared/constants';
 import { SubmitReviewDialog } from '@/components/reviews/SubmitReviewDialog';
 import { ReviewService } from '@/lib/reviews/review-service';
+import { CourierDeliveryCard } from '@/components/escrow/CourierDeliveryCard';
+import type { CourierDeliveryView } from '@/lib/marketplace/delivery-view';
 
 interface TransactionDetails {
   id: string;
@@ -294,7 +296,9 @@ export default function TransactionDetailsPage() {
   const thumb = imagesArr[0] || '';
 
   const isPaidState = ['paid', 'ongoing', 'opened'].includes(statusStr) || Boolean(tx.paid_at);
-  const canMarkSent = isSeller && isPaidState && !['shipped', 'delivered', 'completed', 'disputed', 'cancelled'].includes(statusStr);
+  const courierDelivery: CourierDeliveryView | null = tx.delivery_details?.option === 'shipbubble' ? tx.delivery_details : null;
+  // Courier orders are handed over by the courier; the order updates when it delivers.
+  const canMarkSent = !courierDelivery && isSeller && isPaidState && !['shipped', 'delivered', 'completed', 'disputed', 'cancelled'].includes(statusStr);
   const canConfirmReceipt = isBuyer && ['paid', 'shipped', 'delivered'].includes(statusStr);
 
   const shippedTime = tx.shipped_at ? new Date(tx.shipped_at).getTime() : 0;
@@ -477,6 +481,16 @@ export default function TransactionDetailsPage() {
             ))}
           </div>
         </div>
+
+        {courierDelivery && (isBuyer || isSeller) && (
+          <CourierDeliveryCard
+            transactionId={tx.id}
+            delivery={courierDelivery}
+            role={isSeller ? 'seller' : 'buyer'}
+            paid={statusStr === 'paid'}
+            onChanged={fetchTx}
+          />
+        )}
 
         {/* Action Buttons */}
         <div className="flex flex-col gap-3 font-sans">

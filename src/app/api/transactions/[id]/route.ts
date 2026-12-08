@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { publicDeliveryDetails } from '@/lib/marketplace/delivery-view';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 
@@ -130,6 +131,7 @@ export async function GET(
 
     return NextResponse.json({
       ...transaction,
+      delivery_details: publicDeliveryDetails(transaction.delivery_details),
       refund_amount: refundAmount,
       buyer: buyer || { id: transaction.buyer_id, name: 'Unknown', email: '' },
       seller: seller || { id: transaction.seller_id, name: 'Unknown', email: '' },
