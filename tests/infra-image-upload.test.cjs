@@ -12,7 +12,11 @@ test('image optimization remains bypassed while Vercel returns payment-required'
 
 test('image uploads use the bounded resize/re-encode helper', () => {
   const storage = read('src/lib/media/storage-service.ts');
-  assert.match(storage, /2048\s*\/\s*Math\.max\(image\.width,\s*image\.height\)/);
+  assert.match(storage, /maxEdge\s*\/\s*Math\.max\(image\.width,\s*image\.height\)/);
+  assert.match(storage, /bucket === "user-avatars" \? 640 : 2048/);
+  // Photos saved as PNG become JPEG, but keep their path so callers' URLs still work.
+  assert.match(storage, /file\.type === "image\/png" && blob\.size > PNG_PHOTO_BYTES/);
+  assert.match(storage, /await this\.convertHeicToJpeg\(file\),\s*bucket,/);
   assert.match(storage, /1\.5\s*\*\s*1024\s*\*\s*1024/);
   assert.match(storage, /image\/webp/);
   assert.match(storage, /blob\.size\s*>=\s*file\.size/);

@@ -6,6 +6,8 @@ import {
   type PrivateMediaBucket,
 } from "./private-media";
 
+const PNG_PHOTO_BYTES = 2 * 1024 * 1024;
+
 export class StorageService {
   // Get proper MIME type for file
   private static getMimeType(file: File): string {
@@ -120,7 +122,7 @@ export class StorageService {
     }
   }
 
-  private static async resizeLargeImage(file: File): Promise<File> {
+  private static async resizeLargeImage(file: File, bucket = ""): Promise<File> {
     // Keep vector/animated formats untouched. Resize very large photos and
     // re-encode oversized JPEG/PNG/WebP uploads before they enter public buckets.
     if (
@@ -138,7 +140,9 @@ export class StorageService {
     }
 
     try {
-      const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
+      // Avatars appear on every list, so they are kept small.
+      const maxEdge = bucket === "user-avatars" ? 640 : 2048;
+      const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
       const shouldReencode = scale < 1 || file.size > 1.5 * 1024 * 1024;
       if (!shouldReencode) return file;
 
@@ -149,9 +153,22 @@ export class StorageService {
       if (!context) return file;
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, file.type, file.type === "image/png" ? undefined : 0.85),
-      );
+      const encode = (type: string) =>
+        new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, type, type === "image/png" ? undefined : 0.85),
+        );
+      let blob = await encode(file.type);
+      // A photo saved as PNG stays huge even at 2048px (some catalog photos were
+      // 10MB). JPEG is about a tenth of that; small PNGs such as logos keep PNG.
+      if (blob && file.type === "image/png" && blob.size > PNG_PHOTO_BYTES) {
+        const jpeg = await encode("image/jpeg");
+        if (jpeg && jpeg.size < blob.size) {
+          return new File([jpeg], file.name, {
+            type: "image/jpeg",
+            lastModified: file.lastModified,
+          });
+        }
+      }
       if (!blob || blob.size >= file.size) return file;
       return new File([blob], file.name, {
         type: file.type,
@@ -184,8 +201,10 @@ export class StorageService {
       // Convert HEIC files to JPEG
       const processedFile = await this.resizeLargeImage(
         await this.convertHeicToJpeg(file),
+        bucket,
       );
-      // HEIC/HEIF conversion changes the extension and MIME type.
+      // HEIC/HEIF conversion changes the extension and MIME type. A PNG photo
+      // re-encoded as JPEG keeps its path, because callers build its URL from it.
       const uploadPath = /\.(heic|heif)$/i.test(path)
         && processedFile.name !== file.name
         ? path.replace(/\.(heic|heif)$/i, ".jpg")
