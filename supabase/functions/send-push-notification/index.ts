@@ -518,7 +518,8 @@ serve(async (req) => {
     const expoPayload = {
       title: pushTitle,
       body: pushBody,
-      sound: "default",
+      // iOS plays the bundled chime; builds without it fall back to the default sound.
+      sound: "yrdly.wav",
       badge: payload.badge ?? 1,
       data: safeData,
       ...(collapseId
@@ -534,7 +535,7 @@ serve(async (req) => {
       ].includes(type ?? "")
         ? 3600
         : 86400,
-      channelId: "default",
+      channelId: "yrdly-alerts",
       priority: "high",
     };
 
