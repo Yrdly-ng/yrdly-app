@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   qa:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: yrdly-qa
     timeout-minutes: 45
     env:

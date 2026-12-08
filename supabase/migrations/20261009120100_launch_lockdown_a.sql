@@ -10,7 +10,7 @@ GRANT EXECUTE ON FUNCTION public.audit_is_admin() TO anon, authenticated, servic
 
 CREATE UNIQUE INDEX users_payluk_customer_unique ON public.users(payluk_customer_id)
 WHERE payluk_customer_id IS NOT NULL;
-DROP POLICY "Users can read all users" ON public.users;
+DROP POLICY IF EXISTS "Users can read all users" ON public.users;
 CREATE POLICY users_private_read ON public.users FOR SELECT TO authenticated
 USING (id = (SELECT auth.uid()) OR (SELECT public.audit_is_admin()));
 
@@ -48,24 +48,24 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END; $$;
-DROP POLICY "Users can create escrow transactions" ON public.escrow_transactions;
-DROP POLICY "Users can update own escrow transactions" ON public.escrow_transactions;
+DROP POLICY IF EXISTS "Users can create escrow transactions" ON public.escrow_transactions;
+DROP POLICY IF EXISTS "Users can update own escrow transactions" ON public.escrow_transactions;
 CREATE TRIGGER audit_guard_escrow BEFORE INSERT OR UPDATE OR DELETE ON public.escrow_transactions
 FOR EACH ROW EXECUTE FUNCTION public.audit_server_write_only();
-DROP POLICY "Users can manage own seller accounts" ON public.seller_accounts;
+DROP POLICY IF EXISTS "Users can manage own seller accounts" ON public.seller_accounts;
 CREATE POLICY seller_accounts_owner_read ON public.seller_accounts FOR SELECT TO authenticated USING (user_id = (SELECT auth.uid()));
-DROP POLICY "Users can manage own payout requests" ON public.payout_requests;
+DROP POLICY IF EXISTS "Users can manage own payout requests" ON public.payout_requests;
 CREATE POLICY payout_requests_owner_read ON public.payout_requests FOR SELECT TO authenticated USING (seller_id = (SELECT auth.uid()));
 CREATE TRIGGER audit_guard_seller_accounts BEFORE INSERT OR UPDATE OR DELETE ON public.seller_accounts FOR EACH ROW EXECUTE FUNCTION public.audit_server_write_only();
 CREATE TRIGGER audit_guard_payout_requests BEFORE INSERT OR UPDATE OR DELETE ON public.payout_requests FOR EACH ROW EXECUTE FUNCTION public.audit_server_write_only();
-DROP POLICY tickets_insert_own ON public.tickets;
-DROP POLICY "Organizers can view and update tickets for their events" ON public.tickets;
+DROP POLICY IF EXISTS tickets_insert_own ON public.tickets;
+DROP POLICY IF EXISTS "Organizers can view and update tickets for their events" ON public.tickets;
 CREATE POLICY tickets_organizer_read ON public.tickets FOR SELECT TO authenticated USING
 (EXISTS (SELECT 1 FROM public.events WHERE events.id = tickets.event_id AND events.organizer_id = (SELECT auth.uid())));
 ALTER TABLE public.tickets ALTER COLUMN status SET DEFAULT 'CANCELLED';
 CREATE TRIGGER audit_guard_ticket_insert BEFORE INSERT ON public.tickets FOR EACH ROW EXECUTE FUNCTION public.audit_server_write_only();
 
-DROP POLICY "Customers create bookings" ON public.bookings;
+DROP POLICY IF EXISTS "Customers create bookings" ON public.bookings;
 CREATE POLICY bookings_unpaid_insert ON public.bookings FOR INSERT TO authenticated
 WITH CHECK (customer_id = (SELECT auth.uid()) AND status = 'requested' AND payment_status = 'unpaid');
 CREATE OR REPLACE FUNCTION public.audit_guard_booking_insert() RETURNS trigger
@@ -79,9 +79,9 @@ BEGIN
 END; $$;
 CREATE TRIGGER audit_guard_booking_insert BEFORE INSERT ON public.bookings FOR EACH ROW EXECUTE FUNCTION public.audit_guard_booking_insert();
 
-DROP POLICY "Anyone can insert safety alerts" ON public.safety_alerts;
-DROP POLICY "Anyone can update safety alerts" ON public.safety_alerts;
-DROP POLICY "Anyone can view all safety alerts" ON public.safety_alerts;
+DROP POLICY IF EXISTS "Anyone can insert safety alerts" ON public.safety_alerts;
+DROP POLICY IF EXISTS "Anyone can update safety alerts" ON public.safety_alerts;
+DROP POLICY IF EXISTS "Anyone can view all safety alerts" ON public.safety_alerts;
 CREATE POLICY safety_read ON public.safety_alerts FOR SELECT USING (status = 'approved' OR user_id = (SELECT auth.uid()) OR (SELECT public.audit_is_admin()));
 CREATE POLICY safety_author_update ON public.safety_alerts FOR UPDATE TO authenticated
 USING (user_id = (SELECT auth.uid())) WITH CHECK (user_id = (SELECT auth.uid()));
@@ -132,14 +132,14 @@ BEGIN
   RETURN NEW;
 END; $$;
 
-DROP POLICY "Allow select on posts" ON public.posts;
+DROP POLICY IF EXISTS "Allow select on posts" ON public.posts;
 CREATE POLICY posts_visible ON public.posts FOR SELECT USING
 (user_id = (SELECT auth.uid()) OR (moderation_status = 'approved' AND (
  COALESCE(visibility,'public') ILIKE 'public' OR (visibility ILIKE 'friends' AND
  EXISTS(SELECT 1 FROM public.followers WHERE follower_id = auth.uid() AND following_id = posts.user_id) AND
  EXISTS(SELECT 1 FROM public.followers WHERE follower_id = posts.user_id AND following_id = auth.uid()))
 )) OR (SELECT public.audit_is_admin()));
-DROP POLICY "Public can view published events" ON public.events;
+DROP POLICY IF EXISTS "Public can view published events" ON public.events;
 CREATE POLICY events_visible ON public.events FOR SELECT USING
 (status = 'PUBLISHED' AND moderation_status = 'approved');
 CREATE OR REPLACE FUNCTION public.audit_guard_moderation() RETURNS trigger
@@ -234,14 +234,14 @@ $function$;
 REVOKE ALL ON FUNCTION public.toggle_post_like(uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.toggle_post_like(uuid,uuid) TO authenticated,service_role;
 
-DROP POLICY "Allow users to delete their own chat images" ON storage.objects;
-DROP POLICY "Allow users to update their own chat images" ON storage.objects;
-DROP POLICY "Users can delete their own chat images" ON storage.objects;
-DROP POLICY "Users can update their own chat images" ON storage.objects;
-DROP POLICY "Authenticated users can delete post images" ON storage.objects;
-DROP POLICY "Authenticated users can update post images" ON storage.objects;
-DROP POLICY "Allow authenticated users to view chat images" ON storage.objects;
-DROP POLICY "Service upload brand-assets" ON storage.objects;
+DROP POLICY IF EXISTS "Allow users to delete their own chat images" ON storage.objects;
+DROP POLICY IF EXISTS "Allow users to update their own chat images" ON storage.objects;
+DROP POLICY IF EXISTS "Users can delete their own chat images" ON storage.objects;
+DROP POLICY IF EXISTS "Users can update their own chat images" ON storage.objects;
+DROP POLICY IF EXISTS "Authenticated users can delete post images" ON storage.objects;
+DROP POLICY IF EXISTS "Authenticated users can update post images" ON storage.objects;
+DROP POLICY IF EXISTS "Allow authenticated users to view chat images" ON storage.objects;
+DROP POLICY IF EXISTS "Service upload brand-assets" ON storage.objects;
 CREATE POLICY audit_owned_media_update ON storage.objects FOR UPDATE TO authenticated
 USING (bucket_id IN ('post-images','chat-images') AND owner_id = (SELECT auth.uid())::text)
 WITH CHECK (bucket_id IN ('post-images','chat-images') AND owner_id = (SELECT auth.uid())::text);
