@@ -1385,10 +1385,210 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
   const showShoppablePhotoCollage =
     post.category === "For Sale" && urls.length >= 2 && videoUrls.length === 0;
 
+  const PostHeaderActions = (
+    <div className="flex items-center gap-2 flex-shrink-0">
+      <CategoryTag category={post.category} />
+      {currentUser && currentUser.id !== post.user_id && (
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                aria-label="Post options"
+                className="p-2 -m-2 rounded hover:bg-accent text-[var(--yrdly-label)] hover:text-foreground"
+              >
+                <MoreHorizontal className="w-5 h-5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="bg-card border-border font-yrdly-body"
+            >
+              <DropdownMenuItem
+                onSelect={() => setReportOpen(true)}
+                className="text-red-400 focus:text-red-400 focus:bg-red-500/10 cursor-pointer"
+              >
+                <Flag className="mr-2 h-4 w-4" /> Report
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <AlertDialog
+            open={reportOpen}
+            onOpenChange={(open) => {
+              setReportOpen(open);
+              if (!open) {
+                setSelectedReportReason(null);
+                setReportDetails("");
+              }
+            }}
+          >
+            <AlertDialogContent className="max-h-[85dvh] overflow-y-auto bg-card border-border text-foreground rounded-[24px] max-w-[400px] font-yrdly-body">
+              <AlertDialogHeader className="text-center">
+                <AlertDialogTitle className="font-yrdly-display">
+                  Report post
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  Why are you reporting this?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="flex flex-col gap-2 mt-2">
+                {POST_REPORT_REASONS.map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    disabled={reporting}
+                    onClick={() => setSelectedReportReason(reason)}
+                    aria-pressed={selectedReportReason === reason}
+                    className={`w-full text-left px-4 py-3 rounded-[14px] border border-border hover:bg-accent text-sm font-medium transition-colors disabled:opacity-50 ${
+                      selectedReportReason === reason ? "bg-accent" : ""
+                    }`}
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+              {selectedReportReason && (
+                <div className="mt-3 space-y-2">
+                  <label
+                    htmlFor="post-report-details"
+                    className="text-sm font-medium"
+                  >
+                    {selectedReportReason === "Other"
+                      ? "Describe what you want to report"
+                      : "Additional details (optional)"}
+                  </label>
+                  <textarea
+                    id="post-report-details"
+                    value={reportDetails}
+                    onChange={(event) => setReportDetails(event.target.value)}
+                    placeholder="Add details to help us review this report"
+                    rows={3}
+                    maxLength={1000}
+                    disabled={reporting}
+                    className="w-full resize-y rounded-[14px] border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              )}
+              <AlertDialogFooter className="mt-2">
+                <button
+                  type="button"
+                  disabled={
+                    reporting ||
+                    !selectedReportReason ||
+                    (selectedReportReason === "Other" &&
+                      !reportDetails.trim())
+                  }
+                  onClick={() => {
+                    if (!selectedReportReason) return;
+                    const reason =
+                      selectedReportReason === "Other"
+                        ? reportDetails.trim()
+                        : reportDetails.trim()
+                          ? `${selectedReportReason}: ${reportDetails.trim()}`
+                          : selectedReportReason;
+                    void handleReportPost(reason);
+                  }}
+                  className="w-full rounded-[14px] bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {reporting ? "Submitting..." : "Submit report"}
+                </button>
+                <AlertDialogCancel className="w-full mt-0 bg-transparent hover:bg-accent text-foreground border border-border rounded-[14px] h-12 font-semibold">
+                  Cancel
+                </AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      )}
+      {currentUser?.id === post.user_id && (
+        <AlertDialog>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="p-2 -m-2 rounded hover:bg-accent text-[var(--yrdly-label)] hover:text-foreground">
+                <MoreHorizontal className="w-5 h-5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="bg-card border-border font-yrdly-body"
+            >
+              {(() => {
+                const canEdit =
+                  Date.now() -
+                    new Date(
+                      post.created_at || post.timestamp || Date.now(),
+                    ).getTime() <=
+                  15 * 60 * 1000;
+                if (!canEdit) return null;
+
+                if (post.category === "Event") {
+                  return (
+                    <DropdownMenuItem
+                      onClick={() => router.push(`/events/${post.id}/manage`)}
+                      className="focus:bg-accent cursor-pointer"
+                    >
+                      <Edit className="mr-2 h-4 w-4" /> Manage Event
+                    </DropdownMenuItem>
+                  );
+                }
+
+                if (
+                  (post as any).category === "For Sale" ||
+                  (post as any).category === "Giveaway"
+                ) {
+                  return (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        router.push(`/marketplace/edit/${post.id}`)
+                      }
+                      className="focus:bg-accent cursor-pointer"
+                    >
+                      <Edit className="mr-2 h-4 w-4" /> Edit Listing
+                    </DropdownMenuItem>
+                  );
+                }
+
+                return null;
+              })()}
+              <AlertDialogTrigger asChild>
+                <DropdownMenuItem
+                  onSelect={(e) => e.preventDefault()}
+                  className="text-red-400 focus:text-red-400 focus:bg-red-500/10"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                </DropdownMenuItem>
+              </AlertDialogTrigger>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <AlertDialogContent className="bg-card border-border font-yrdly-body">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="font-yrdly-display">
+                Delete post?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="font-yrdly-body">
+                This will permanently delete your post and all its comments.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="bg-muted border-0 font-yrdly-body">
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDelete}
+                className="bg-red-600 hover:bg-red-700 font-yrdly-body"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </div>
+  );
+
   /* ── post header ── */
   const PostHeader = (
     <div className="flex items-start justify-between gap-2 px-yrdly-md pt-yrdly-md pb-yrdly-sm">
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex flex-1 items-center gap-3 min-w-0">
         {loadingAuthor ? (
           <Skeleton className="w-10 h-10 rounded-full flex-shrink-0 bg-[var(--yrdly-glass-bg)]" />
         ) : (
@@ -1405,23 +1605,33 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
           </button>
         )}
         {loadingAuthor ? (
-          <div className="space-y-1">
-            <Skeleton className="h-3 w-24 bg-[var(--yrdly-glass-bg)]" />
-            <Skeleton className="h-2 w-16 bg-[var(--yrdly-glass-bg)]" />
+          <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
+            <div className="space-y-1">
+              <Skeleton className="h-3 w-24 bg-[var(--yrdly-glass-bg)]" />
+              <Skeleton className="h-2 w-16 bg-[var(--yrdly-glass-bg)]" />
+            </div>
+            {PostHeaderActions}
           </div>
         ) : (
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button onClick={openProfile} className="flex items-center gap-1">
-                <span className="font-yrdly-display font-bold text-[0.875rem] text-foreground hover:underline">
-                  {author?.name || "Anonymous"}
-                </span>
-                {(author?.verified_seller ||
-                  (author as any)?.is_verified ||
-                  (author as any)?.phone_verified ||
-                  (post.user as any)?.verified_seller ||
-                  (post.user as any)?.is_verified ||
-                  (post.user as any)?.phone_verified) && (
+          // Two fixed lines, whatever the name's length: the name truncates with the
+          // badge kept beside it, then time · place · edited on one line. Buttons
+          // centre their text, so the name button is left-aligned explicitly.
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-2">
+            <button
+              onClick={openProfile}
+              className="flex min-w-0 items-center gap-1 text-left"
+            >
+              <span className="min-w-0 truncate font-yrdly-display font-bold text-[0.875rem] leading-5 text-foreground hover:underline">
+                {author?.name || "Anonymous"}
+              </span>
+              {(author?.verified_seller ||
+                (author as any)?.is_verified ||
+                (author as any)?.phone_verified ||
+                (post.user as any)?.verified_seller ||
+                (post.user as any)?.is_verified ||
+                (post.user as any)?.phone_verified) && (
+                <span className="flex-shrink-0">
                   <VerifiedBadge
                     size={16}
                     type={
@@ -1431,234 +1641,32 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
                         : "user"
                     }
                   />
-                )}
-              </button>
-              <span className="text-[var(--yrdly-label)] text-[0.6875rem]">
-                •
-              </span>
-              <span className="font-yrdly-body font-normal text-[0.6875rem] text-[var(--yrdly-label)]">
+                </span>
+              )}
+            </button>
+            <div className="ml-auto flex-shrink-0">{PostHeaderActions}</div>
+            </div>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1 font-yrdly-body text-[0.75rem] leading-4 text-[var(--yrdly-label)]">
+              <span className="flex-shrink-0">
                 {timeAgo(post.timestamp ? new Date(post.timestamp) : null)}
               </span>
               {showUserLocationOnPost && postLocationLabel && (
                 <>
-                  <span className="text-[var(--yrdly-label)] text-[0.6875rem]">
-                    •
-                  </span>
-                  <span className="font-yrdly-body font-normal text-[0.6875rem] text-[var(--yrdly-label)] flex items-center gap-0.5">
-                    <MapPin className="w-3 h-3 text-primary inline-block" />
-                    {postLocationLabel}
+                  <span aria-hidden className="flex-shrink-0">·</span>
+                  <span className="flex min-w-0 items-center gap-0.5">
+                    <MapPin className="h-3 w-3 flex-shrink-0 text-primary" />
+                    <span className="truncate">{postLocationLabel}</span>
                   </span>
                 </>
               )}
               {post.is_edited && (
                 <>
-                  <span className="text-[var(--yrdly-label)] text-[0.6875rem]">
-                    •
-                  </span>
-                  <span className="font-yrdly-body font-normal text-[0.6875rem] text-[var(--yrdly-label)]">
-                    edited
-                  </span>
+                  <span aria-hidden className="flex-shrink-0">·</span>
+                  <span className="flex-shrink-0">edited</span>
                 </>
               )}
             </div>
           </div>
-        )}
-      </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <CategoryTag category={post.category} />
-        {currentUser && currentUser.id !== post.user_id && (
-          <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  aria-label="Post options"
-                  className="p-2 -m-2 rounded hover:bg-accent text-[var(--yrdly-label)] hover:text-foreground"
-                >
-                  <MoreHorizontal className="w-5 h-5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="bg-card border-border font-yrdly-body"
-              >
-                <DropdownMenuItem
-                  onSelect={() => setReportOpen(true)}
-                  className="text-red-400 focus:text-red-400 focus:bg-red-500/10 cursor-pointer"
-                >
-                  <Flag className="mr-2 h-4 w-4" /> Report
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <AlertDialog
-              open={reportOpen}
-              onOpenChange={(open) => {
-                setReportOpen(open);
-                if (!open) {
-                  setSelectedReportReason(null);
-                  setReportDetails("");
-                }
-              }}
-            >
-              <AlertDialogContent className="max-h-[85dvh] overflow-y-auto bg-card border-border text-foreground rounded-[24px] max-w-[400px] font-yrdly-body">
-                <AlertDialogHeader className="text-center">
-                  <AlertDialogTitle className="font-yrdly-display">
-                    Report post
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Why are you reporting this?
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <div className="flex flex-col gap-2 mt-2">
-                  {POST_REPORT_REASONS.map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      disabled={reporting}
-                      onClick={() => setSelectedReportReason(reason)}
-                      aria-pressed={selectedReportReason === reason}
-                      className={`w-full text-left px-4 py-3 rounded-[14px] border border-border hover:bg-accent text-sm font-medium transition-colors disabled:opacity-50 ${
-                        selectedReportReason === reason ? "bg-accent" : ""
-                      }`}
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                </div>
-                {selectedReportReason && (
-                  <div className="mt-3 space-y-2">
-                    <label
-                      htmlFor="post-report-details"
-                      className="text-sm font-medium"
-                    >
-                      {selectedReportReason === "Other"
-                        ? "Describe what you want to report"
-                        : "Additional details (optional)"}
-                    </label>
-                    <textarea
-                      id="post-report-details"
-                      value={reportDetails}
-                      onChange={(event) => setReportDetails(event.target.value)}
-                      placeholder="Add details to help us review this report"
-                      rows={3}
-                      maxLength={1000}
-                      disabled={reporting}
-                      className="w-full resize-y rounded-[14px] border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                  </div>
-                )}
-                <AlertDialogFooter className="mt-2">
-                  <button
-                    type="button"
-                    disabled={
-                      reporting ||
-                      !selectedReportReason ||
-                      (selectedReportReason === "Other" &&
-                        !reportDetails.trim())
-                    }
-                    onClick={() => {
-                      if (!selectedReportReason) return;
-                      const reason =
-                        selectedReportReason === "Other"
-                          ? reportDetails.trim()
-                          : reportDetails.trim()
-                            ? `${selectedReportReason}: ${reportDetails.trim()}`
-                            : selectedReportReason;
-                      void handleReportPost(reason);
-                    }}
-                    className="w-full rounded-[14px] bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {reporting ? "Submitting..." : "Submit report"}
-                  </button>
-                  <AlertDialogCancel className="w-full mt-0 bg-transparent hover:bg-accent text-foreground border border-border rounded-[14px] h-12 font-semibold">
-                    Cancel
-                  </AlertDialogCancel>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </>
-        )}
-        {currentUser?.id === post.user_id && (
-          <AlertDialog>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="p-2 -m-2 rounded hover:bg-accent text-[var(--yrdly-label)] hover:text-foreground">
-                  <MoreHorizontal className="w-5 h-5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="bg-card border-border font-yrdly-body"
-              >
-                {(() => {
-                  const canEdit =
-                    Date.now() -
-                      new Date(
-                        post.created_at || post.timestamp || Date.now(),
-                      ).getTime() <=
-                    15 * 60 * 1000;
-                  if (!canEdit) return null;
-
-                  if (post.category === "Event") {
-                    return (
-                      <DropdownMenuItem
-                        onClick={() => router.push(`/events/${post.id}/manage`)}
-                        className="focus:bg-accent cursor-pointer"
-                      >
-                        <Edit className="mr-2 h-4 w-4" /> Manage Event
-                      </DropdownMenuItem>
-                    );
-                  }
-
-                  if (
-                    (post as any).category === "For Sale" ||
-                    (post as any).category === "Giveaway"
-                  ) {
-                    return (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          router.push(`/marketplace/edit/${post.id}`)
-                        }
-                        className="focus:bg-accent cursor-pointer"
-                      >
-                        <Edit className="mr-2 h-4 w-4" /> Edit Listing
-                      </DropdownMenuItem>
-                    );
-                  }
-
-                  return null;
-                })()}
-                <AlertDialogTrigger asChild>
-                  <DropdownMenuItem
-                    onSelect={(e) => e.preventDefault()}
-                    className="text-red-400 focus:text-red-400 focus:bg-red-500/10"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Delete
-                  </DropdownMenuItem>
-                </AlertDialogTrigger>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <AlertDialogContent className="bg-card border-border font-yrdly-body">
-              <AlertDialogHeader>
-                <AlertDialogTitle className="font-yrdly-display">
-                  Delete post?
-                </AlertDialogTitle>
-                <AlertDialogDescription className="font-yrdly-body">
-                  This will permanently delete your post and all its comments.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel className="bg-muted border-0 font-yrdly-body">
-                  Cancel
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={handleDelete}
-                  className="bg-red-600 hover:bg-red-700 font-yrdly-body"
-                >
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
         )}
       </div>
     </div>
