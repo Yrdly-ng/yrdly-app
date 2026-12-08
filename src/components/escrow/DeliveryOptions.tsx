@@ -4,7 +4,17 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '@/lib/supabase/supabase';
 import { formatKobo } from '@/lib/marketplace/delivery-total';
 
-export type BuyerDeliveryQuote = { feeKobo: number; eta: string | null; kwik: boolean; token: string; expiresAt: number };
+export type BuyerDeliveryQuote = {
+  feeKobo: number;
+  courierName: string;
+  eta: string | null;
+  pickupEta: string | null;
+  cheapest: boolean;
+  fastest: boolean;
+  token: string;
+  expiresAt: number;
+};
+type QuoteResponse = { expiresAt: number; options: Omit<BuyerDeliveryQuote, 'expiresAt'>[] };
 export type Fulfilment = { method: 'meetup' | 'delivery'; quote: BuyerDeliveryQuote | null };
 
 const PHONE = /^(?:\+234|0)[789][01]\d{8}$/;
@@ -17,6 +27,7 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
   onChange: (value: Fulfilment) => void;
 }) {
   const [method, setMethod] = useState<Fulfilment['method']>('meetup');
+  const [couriers, setCouriers] = useState<BuyerDeliveryQuote[]>([]);
   const [quote, setQuote] = useState<BuyerDeliveryQuote | null>(null);
   const [form, setForm] = useState({ name: '', phone: '', address: '' });
   const [error, setError] = useState('');
@@ -29,6 +40,7 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
     if (!quote) return;
     const timer = setTimeout(() => {
       setQuote(null);
+      setCouriers([]);
       setError('Your delivery quote expired. Get a new one.');
     }, Math.max(0, quote.expiresAt - Date.now()));
     return () => clearTimeout(timer);
@@ -37,6 +49,7 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
   const edit = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setForm(current => ({ ...current, [key]: event.target.value }));
     setQuote(null);
+    setCouriers([]);
     setError('');
   };
 
@@ -48,6 +61,7 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
       return;
     }
     setQuote(null);
+    setCouriers([]);
     setError('');
     setLoading(true);
     try {
@@ -60,7 +74,11 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Delivery quotes are temporarily unavailable.');
-      setQuote(result);
+      const { expiresAt, options } = result as QuoteResponse;
+      const list = (Array.isArray(options) ? options : []).map(option => ({ ...option, expiresAt }));
+      if (!list.length) throw new Error('No courier can collect from this seller to your address.');
+      setCouriers(list);
+      setQuote(list[0]); // cheapest first
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Delivery quotes are temporarily unavailable.');
     } finally {
@@ -104,13 +122,28 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
           </label>
           <button type="submit" disabled={loading}
             className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
-            {loading ? 'Getting quote…' : quote ? 'Refresh quote' : 'Get delivery quote'}
+            {loading ? 'Getting quotes…' : couriers.length ? 'Refresh quotes' : 'Get delivery quotes'}
           </button>
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-          {quote && (
-            <p role="status" className="text-sm text-foreground">
-              Delivery {formatKobo(quote.feeKobo)}{quote.eta && ' · ' + quote.eta}
-            </p>
+          {couriers.length > 0 && (
+            <div role="radiogroup" aria-label="Choose a courier" className="space-y-2">
+              {couriers.map(option => (
+                <label key={option.token} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 text-sm">
+                  <input type="radio" name={`courier-${itemId}`} className="mt-1" checked={quote?.token === option.token}
+                    onChange={() => setQuote(option)} />
+                  <span className="flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">{option.courierName}</span>
+                      <span className="font-semibold text-foreground">{formatKobo(option.feeKobo)}</span>
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {[option.eta && 'Delivery ' + option.eta.toLowerCase(), option.cheapest && 'Cheapest', option.fastest && 'Fastest']
+                        .filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
           )}
         </form>
       )}
