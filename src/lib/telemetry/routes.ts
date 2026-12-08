@@ -6,6 +6,8 @@ export const pageRoutes = [
   "/profile/payouts/[payoutId]",
   "/profile/payouts/add",
   "/admin/appeals",
+  "/admin/community-review",
+  "/admin/safety",
   "/admin/campaigns/small-businesses",
   "/admin/create-alert",
   "/admin/daily-prompts",

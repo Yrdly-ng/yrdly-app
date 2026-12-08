@@ -58,13 +58,8 @@ export function ProfileDropdown({ onClose }: ProfileDropdownProps) {
       icon: Trophy,
       onClick: () => navigate("/campaigns/small-businesses"),
     },
-    ...((profile as { is_admin?: boolean; role?: string } | null)?.is_admin || (profile as { role?: string } | null)?.role === "admin" ? [{
-      label: "Campaign review",
-      icon: Trophy,
-      onClick: () => navigate("/admin/campaigns/small-businesses"),
-    }] : []),
     ...((profile as {is_admin?:boolean;role?:string}|null)?.is_admin || (profile as {role?:string}|null)?.role === "admin" ? [{
-      label:"Admin Centre",
+      label:"Admin dashboard",
       icon:ShieldCheck,
       onClick:()=>navigate("/admin"),
     }] : []),

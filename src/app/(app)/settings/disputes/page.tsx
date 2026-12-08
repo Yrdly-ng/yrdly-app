@@ -1,6 +1,6 @@
-import AdminDisputesPage from "@/app/(app)/admin/disputes/page";
-import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
+import { redirect } from "next/navigation";
 
-export default function SettingsDisputesPage() {
-  return <AdminRouteGuard><AdminDisputesPage /></AdminRouteGuard>;
+// Dispute resolution now lives in the admin dashboard.
+export default function SettingsDisputesRedirect() {
+  redirect("/admin/disputes");
 }

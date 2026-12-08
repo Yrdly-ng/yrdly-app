@@ -206,14 +206,14 @@ test('cash rewards require per-winner approval and independent transfer confirma
  assert.match(notificationRouting,/daily_challenges/);
 });
 
-test('admin centre links to the existing daily prompt, challenge and giveaway operations',()=>{
- const centre=fs.readFileSync('src/app/(app)/admin/page.tsx','utf8');
+test('the admin dashboard reaches the daily prompt, challenge and giveaway operations',()=>{
+ const centre=fs.readFileSync('src/app/(app)/admin/page.tsx','utf8')+fs.readFileSync('src/lib/admin/admin-sections.ts','utf8');
  const profileMenu=fs.readFileSync('src/components/profile/ProfileDropdown.tsx','utf8');
  const settingsMenu=fs.readFileSync('src/components/settings/settings-menu.ts','utf8');
- assert.match(settingsMenu,/label: "Admin Centre"/);
+ assert.match(settingsMenu,/label: "Admin dashboard"/);
  assert.match(centre,/\/admin\/daily-prompts/);
  assert.match(centre,/\/admin\/daily-challenges/);
  assert.match(centre,/\/admin\/daily-challenges\/analytics/);
- assert.match(profileMenu,/label:"Admin Centre"/);
+ assert.match(profileMenu,/label:"Admin dashboard"/);
  assert.match(profileMenu,/navigate\("\/admin"\)/);
 });

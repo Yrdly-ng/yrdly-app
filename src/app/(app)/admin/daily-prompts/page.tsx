@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { authenticatedFetch } from '@/lib/auth/authenticated-fetch';
 import Link from 'next/link';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 type Prompt = {
   id:string;prompt_date:string;question:string;category:string;status:string;
@@ -43,9 +43,6 @@ export default function AdminDailyPromptsPage() {
   };
   return (
     <main className="mx-auto max-w-4xl p-4 sm:p-8 pb-24 space-y-5">
-      <Link href="/settings" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-        <ArrowLeft className="h-4 w-4" /> Admin
-      </Link>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold font-yrdly-display">Daily neighbourhood questions</h1><div className="flex flex-wrap gap-2"><Link href="/admin/daily-engagement" className="inline-flex min-h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">Daily Engagement Calendar</Link><Link href="/admin/daily-challenges" className="inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold">Manage Daily Challenges</Link></div></div>
         <p className="text-sm text-muted-foreground">Approve one question per Nigeria-local date. Drafts never appear to users.</p>

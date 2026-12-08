@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase/supabase';
@@ -9,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
+import { Clock, Mail, Phone, CheckCircle, AlertTriangle, Loader2, Trash2, Eye, EyeOff } from 'lucide-react';
 import { maskContact } from '@/lib/shared/mask-contact';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -37,7 +36,6 @@ interface DeletionRequest {
 }
 
 export default function AdminDeletionRequestsPage() {
-  const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -104,9 +102,6 @@ export default function AdminDeletionRequestsPage() {
   return (
     <div className="container max-w-4xl py-6 space-y-6 font-yrdly-body text-foreground">
       <div className="flex items-center space-x-3">
-        <Button aria-label="Back" variant="ghost" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
         <div>
           <h1 className="text-2xl font-bold tracking-tight font-yrdly-display text-foreground">Account Deletion Requests</h1>
           <p className="text-sm text-muted-foreground">Review and track user-submitted erasure requests.</p>

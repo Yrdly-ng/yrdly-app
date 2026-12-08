@@ -34,7 +34,7 @@ test("web Club submissions retain moderator approval and interest type", () => {
   assert.match(policy, /type = 'interest'/);
   assert.match(policy, /approval_status = 'pending'/);
   assert.match(policy, /u.phone_verified = true/);
-  const review = read("src/app/(app)/community-review/page.tsx");
+  const review = read("src/components/communities/CommunityReviewQueue.tsx");
   assert.match(review, /\.eq\("type", "interest"\)/);
   assert.match(review, /Club submissions/);
   assert.match(service, /static async submitCommunity/);

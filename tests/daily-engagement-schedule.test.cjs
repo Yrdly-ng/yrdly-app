@@ -69,10 +69,10 @@ test('challenge participation is one immutable submission per user per challenge
  assert.match(detail,/You’ve already joined this challenge/);
 });
 
-test('Admin Centre exposes the shared Daily Engagement calendar',()=>{
- const admin=fs.readFileSync('src/app/(app)/admin/page.tsx','utf8');
- assert.match(admin,/Daily Engagement Calendar/);
- assert.match(admin,/href: "\/admin\/daily-engagement"/);
+test('the admin dashboard exposes the shared Daily Engagement calendar',()=>{
+ const admin=fs.readFileSync('src/app/(app)/admin/page.tsx','utf8')+fs.readFileSync('src/lib/admin/admin-sections.ts','utf8');
+ assert.match(admin,/"\/admin\/daily-engagement"/);
+ assert.match(admin,/Schedule a daily activity/);
 });
 
 test('prompt submission API checks the selected daily activity',()=>{
