@@ -6,10 +6,10 @@ import {
   ArrowLeft,
   ArrowUpRight,
   RefreshCw,
-  Share2,
   Store,
   Trophy,
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -419,7 +419,7 @@ export function CampaignScreen() {
           onClick={() => void share()}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold"
         >
-          <Share2 size={16} aria-hidden="true" /> Share campaign
+          <ShareIcon size={16} aria-hidden="true" /> Share campaign
         </button>
       </div>
       {shareMessage && (

@@ -10,13 +10,13 @@ import {
   ChevronRight,
   Heart,
   MessageCircleMore,
-  Share2,
   Bookmark,
   MoreHorizontal,
   Trash2,
   Edit,
   X,
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -451,7 +451,7 @@ export function PostDetailView({
                 onClick={handleShare}
                 className="p-1 rounded hover:bg-accent"
               >
-                <Share2 className="w-6 h-6" />
+                <ShareIcon className="w-6 h-6" />
               </button>
             </div>
             {currentUser?.id === post.user_id && (

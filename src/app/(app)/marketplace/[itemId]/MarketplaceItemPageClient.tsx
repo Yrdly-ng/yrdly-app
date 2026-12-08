@@ -8,11 +8,11 @@ import {
   Send,
   ShoppingBag,
   MapPin,
-  Share2,
   X,
   MessageCircle,
   ChevronRight,
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase/supabase";
@@ -484,7 +484,7 @@ export default function MarketplaceItemPage() {
               aria-label="Share this listing"
               className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#111511] shadow-sm"
             >
-              <Share2 className="h-[18px] w-[18px]" />
+              <ShareIcon className="h-[18px] w-[18px]" />
             </button>
           </div>
         </div>
@@ -509,7 +509,7 @@ export default function MarketplaceItemPage() {
               aria-label="Share this listing"
               className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--c-border)] hover:bg-[var(--surface-container)] lg:flex"
             >
-              <Share2 className="h-4 w-4" />
+              <ShareIcon className="h-4 w-4" />
             </button>
           </div>
           {justShared && <p className="mt-1 text-xs text-[var(--yrdly-action)]">Link copied</p>}

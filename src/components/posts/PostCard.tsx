@@ -8,7 +8,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Heart,
   MessageCircleMore,
-  Share2,
   Bookmark,
   MapPin,
   Calendar,
@@ -27,6 +26,7 @@ import {
   ChevronRight,
   X,
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { useLocation } from "@/contexts/LocationContext";
 import { supportsPostEngagement } from "@/lib/posts/post-engagement";
@@ -637,7 +637,7 @@ function EngagementRow({
           onClick={onShare}
           className="flex min-h-[40px] items-center gap-1.5 px-3 rounded-full motion-snappy hover:bg-[var(--yrdly-glass-bg)] hover:scale-[0.97] active:scale-[0.95]"
         >
-          <Share2 className="w-5 h-5 text-[var(--yrdly-label)]" />
+          <ShareIcon className="w-5 h-5 text-[var(--yrdly-label)]" />
         </button>
         {/* Bookmark */}
         <button
@@ -1718,7 +1718,7 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
               onClick={handleShare}
               className="text-[var(--yrdly-label)] hover:text-foreground"
             >
-              <Share2 className="w-5 h-5" />
+              <ShareIcon className="w-5 h-5" />
             </button>
           </div>
         )}
@@ -1801,7 +1801,7 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
               onClick={handleShare}
               className="text-[var(--yrdly-label)] hover:text-foreground"
             >
-              <Share2 className="w-5 h-5" />
+              <ShareIcon className="w-5 h-5" />
             </button>
           </div>
         </div>

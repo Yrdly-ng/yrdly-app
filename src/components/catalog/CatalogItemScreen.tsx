@@ -11,11 +11,11 @@ import {
   Clock,
   Phone,
   MessageCircle,
-  Share2,
   Heart,
   ShoppingCart,
   BadgeCheck,
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import type { Business, CatalogItem } from "@/types/index";
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-supabase-auth";
@@ -142,7 +142,7 @@ export function CatalogItemScreen({
             className="bg-background/80 backdrop-blur-sm hover:bg-background"
             onClick={handleShare}
           >
-            <Share2 className="w-5 h-5" />
+            <ShareIcon className="w-5 h-5" />
           </Button>
         </div>
 

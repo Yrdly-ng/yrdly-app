@@ -68,3 +68,17 @@ test('the comment section posts optimistically and leaves like counts to the dat
   assert.doesNotMatch(source, /update\(\{ like_count/);
   assert.doesNotMatch(source, /bookmarkedComments/);
 });
+
+test('comment authors open their profile from their name or avatar, once the comment is saved', () => {
+  const section = readFileSync('src/components/CommentSection.tsx', 'utf8');
+  assert.match(section, /href=\{`\/profile\/\$\{userId\}`\}/);
+  assert.match(section, /const profileId = comment\.status \? null : comment\.userId;/);
+  assert.match(section, /<ProfileLink userId=\{profileId\} label=\{comment\.authorName\} className="font-semibold/);
+  assert.match(section, /<ProfileLink userId=\{author\.id\} label=\{author\.name\}/);
+});
+
+test('share buttons use the YRDLY share icon, not lucide Share2', () => {
+  const { execSync } = require('node:child_process');
+  const left = execSync('grep -rlw Share2 src --include=*.tsx || true', { encoding: 'utf8' }).trim().split('\n').filter(f => f && !f.endsWith('icons/ShareIcon.tsx'));
+  assert.deepEqual(left, []);
+});

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Copy, Check, Share2, Users, Gift, Sparkles } from "lucide-react";
+import { ArrowLeft, Copy, Check, Users, Gift, Sparkles } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { useToast } from "@/hooks/use-toast";
 
@@ -101,7 +102,7 @@ export default function InviteFriendsPage() {
             onClick={handleShare}
             className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-md hover:opacity-90 transition-all flex items-center justify-center gap-2 mt-2 font-yrdly-body"
           >
-            <Share2 className="w-4 h-4" /> Share Invite Link
+            <ShareIcon className="w-4 h-4" /> Share Invite Link
           </button>
         </div>
 
