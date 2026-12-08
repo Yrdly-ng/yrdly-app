@@ -64,6 +64,7 @@ import {
   shouldShowBusinessCatalog,
 } from "@/lib/businesses/presentation";
 import { GetDirectionsLink } from "@/components/location/GetDirectionsLink";
+import { BOTTOM_NAV_CLEARANCE } from "@/components/layout/BottomNav";
 import { useBusinessCart } from "@/hooks/use-business-cart";
 import { BusinessOrdersPanel } from "@/components/businesses/BusinessOrdersPanel";
 
@@ -111,6 +112,7 @@ export function BusinessDetailScreen({
   const { user } = useAuth();
   const { toast } = useToast();
   const businessCart = useBusinessCart(business.id);
+  const [cartOpen, setCartOpen] = useState(false);
   const isOwner = user?.id === business.owner_id;
   const reviewCount = reviews.length;
   const averageRating =
@@ -912,18 +914,16 @@ export function BusinessDetailScreen({
               )}
 
               {!isOwner && businessCart.count > 0 && (
-                <div className="sticky bottom-4 z-20 mt-5 rounded-2xl border border-primary/30 bg-card/95 p-4 shadow-xl backdrop-blur">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-semibold flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> {businessCart.count} item{businessCart.count === 1 ? "" : "s"} in your cart</p>
-                      <p className="text-sm text-muted-foreground">₦{businessCart.subtotal.toLocaleString()} · this business only</p>
-                      <p className="text-xs text-muted-foreground">In-person handover; delivery is arranged separately.</p>
-                    </div>
-                    <Button onClick={() => void handleBusinessCartCheckout()} disabled={businessCart.checkingOut || !businessCart.cartId}>
-                      {businessCart.checkingOut ? "Starting..." : "Checkout"}
-                    </Button>
-                  </div>
-                  <div className="mt-3 space-y-2">
+                // Pinned to the screen (above the phone tab bar) so the cart is always in reach,
+                // not only after scrolling past the whole catalog.
+                <>
+                  <div aria-hidden="true" className="h-28" />
+                  <div
+                    className="fixed inset-x-3 z-40 mx-auto max-w-2xl rounded-2xl border border-primary/30 bg-card shadow-xl lg:bottom-4"
+                    style={{ bottom: BOTTOM_NAV_CLEARANCE }}
+                  >
+                    {cartOpen && (
+                      <div className="max-h-[40vh] space-y-2 overflow-y-auto border-b border-border p-4">
                     {businessCart.items.map((entry) => (
                       <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
                         <span className="min-w-0 truncate">{entry.catalog_items?.title} × {entry.quantity}</span>
@@ -934,8 +934,27 @@ export function BusinessDetailScreen({
                         </div>
                       </div>
                     ))}
+                        <p className="text-xs text-muted-foreground">In-person handover; delivery is arranged separately.</p>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-3 p-3">
+                      <button
+                        type="button"
+                        onClick={() => setCartOpen((open) => !open)}
+                        aria-expanded={cartOpen}
+                        className="min-w-0 text-left"
+                      >
+                        <p className="flex items-center gap-2 font-semibold">
+                          <ShoppingCart className="h-4 w-4" /> {businessCart.count} item{businessCart.count === 1 ? "" : "s"} · ₦{businessCart.subtotal.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{cartOpen ? "Hide items" : "View cart"} · this business only</p>
+                      </button>
+                      <Button onClick={() => void handleBusinessCartCheckout()} disabled={businessCart.checkingOut || !businessCart.cartId}>
+                        {businessCart.checkingOut ? "Starting..." : "Checkout"}
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                </>
               )}
 
               {isOwner && <BusinessOrdersPanel businessId={business.id} />}
