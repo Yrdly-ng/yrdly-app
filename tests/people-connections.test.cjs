@@ -22,7 +22,7 @@ test("Explore uses Discover and My Connections labels without changing route key
   const explore = read("src/app/(app)/explore/page.tsx");
   assert.match(explore, /key: "nearby", label: "Discover"/);
   assert.match(explore, /key: "circle", label: "My Connections"/);
-  assert.match(explore, /mode === "circle"/);
+  assert.match(explore, /requestedMode === "circle"/);
   const directory = read("src/components/communities/PeopleDirectory.tsx");
   assert.match(directory, /useState<PeopleFilter>\("recommended"\)/);
   assert.match(directory, /supabase\.rpc\("recommended_people"/);

@@ -75,7 +75,11 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         (users || []).forEach(u => found.push({ type: 'user', data: u as unknown as User }));
 
         // Posts — scoped to user's state
-        let postsQuery = supabase.from('posts').select('*').or(`text.ilike.%${q}%,title.ilike.%${q}%,description.ilike.%${q}%`);
+        let postsQuery = supabase
+          .from('posts')
+          // Only what the result rows show; never pull every post column into the browser.
+          .select('id, user_id, author_name, author_image, text, title, description, category, image_urls, price, is_sold, event_date, attendees, timestamp')
+          .or(`text.ilike.%${q}%,title.ilike.%${q}%,description.ilike.%${q}%`);
         if (userState) postsQuery = postsQuery.eq('state', userState);
         const { data: posts } = await postsQuery.limit(10); // Increase limit slightly to account for filtered out sold items
         (posts || []).forEach(p => {

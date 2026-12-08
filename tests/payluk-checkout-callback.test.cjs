@@ -29,7 +29,8 @@ test("business-cart checkout stays locked until the Payluk widget closes", () =>
 });
 
 test("marketplace Payluk callback verifies even when status is absent", () => {
-  const callbackStart = buyButton.indexOf("callback: async (result: any) => {");
+  // The callback may or may not take the SDK payload; either way it must verify server-side.
+  const callbackStart = buyButton.search(/callback: async \([^)]*\) => \{/);
   const callbackEnd = buyButton.indexOf("onClose: async () => {", callbackStart);
   assert.notEqual(callbackStart, -1, "BuyButton callback must exist");
   assert.notEqual(callbackEnd, -1, "BuyButton onClose must exist after callback");

@@ -6,33 +6,36 @@ const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 async function setup() {
   const db = new PGlite();
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+ CREATE SCHEMA private;
+ -- The fixture clock lives outside private so any role's inserts can read it, as now() can in production.
+ CREATE SCHEMA fixture; GRANT USAGE ON SCHEMA fixture TO PUBLIC;
+ CREATE TABLE fixture.test_clock(value timestamptz); GRANT SELECT ON fixture.test_clock TO PUBLIC; INSERT INTO fixture.test_clock VALUES('2026-11-03T12:00:00Z');
+ CREATE FUNCTION fixture.test_now() RETURNS timestamptz LANGUAGE sql STABLE AS $$ SELECT value FROM fixture.test_clock $$;
  CREATE TABLE users(id uuid PRIMARY KEY,is_admin boolean DEFAULT false);
- CREATE TABLE businesses(id uuid PRIMARY KEY,owner_id uuid,name text,logo_url text,logo text,image_urls text[] DEFAULT '{}',is_active boolean DEFAULT true,moderation_status text DEFAULT 'approved',mode text DEFAULT 'product',created_at timestamptz DEFAULT clock_timestamp());
+ CREATE TABLE businesses(id uuid PRIMARY KEY,owner_id uuid,name text,logo_url text,logo text,image_urls text[] DEFAULT '{}',is_active boolean DEFAULT true,moderation_status text DEFAULT 'approved',mode text DEFAULT 'product',created_at timestamptz DEFAULT fixture.test_now());
  CREATE TABLE catalog_items(id uuid PRIMARY KEY,business_id uuid,price numeric);
- CREATE TABLE escrow_transactions(id uuid PRIMARY KEY,item_id text,item_type text,buyer_id uuid,seller_id uuid,amount numeric,status text DEFAULT 'pending',payment_provider text DEFAULT 'payluk',payluk_escrow_id text,payluk_tx_ref text,created_at timestamptz DEFAULT clock_timestamp(),updated_at timestamptz DEFAULT clock_timestamp(),completed_at timestamptz,metadata jsonb DEFAULT '{}',delivery_details jsonb DEFAULT '{}');
+ CREATE TABLE escrow_transactions(id uuid PRIMARY KEY,item_id text,item_type text,buyer_id uuid,seller_id uuid,amount numeric,status text DEFAULT 'pending',payment_provider text DEFAULT 'payluk',payluk_escrow_id text,payluk_tx_ref text,created_at timestamptz DEFAULT fixture.test_now(),updated_at timestamptz DEFAULT fixture.test_now(),completed_at timestamptz,metadata jsonb DEFAULT '{}',delivery_details jsonb DEFAULT '{}');
  CREATE TABLE disputes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),transaction_id uuid,refund_amount numeric DEFAULT 0,status text DEFAULT 'open');
  CREATE TABLE payment_reconciliation_flags(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),transaction_id uuid,status text DEFAULT 'open',reason text);
  GRANT SELECT,INSERT,UPDATE,DELETE ON users,businesses,catalog_items,escrow_transactions,disputes,payment_reconciliation_flags TO service_role;
- CREATE SCHEMA private;
- CREATE TABLE private.test_clock(value timestamptz); GRANT SELECT ON private.test_clock TO service_role; INSERT INTO private.test_clock VALUES('2026-11-03T12:00:00Z');
- CREATE FUNCTION private.test_now() RETURNS timestamptz LANGUAGE sql STABLE AS $$ SELECT value FROM private.test_clock $$;`);
+`);
   let migration = readFileSync(
     "supabase/migrations/20261031180409_small_business_campaign.sql",
     "utf8",
   );
   migration = migration
-    .replaceAll("clock_timestamp()", "private.test_now()")
-    .replaceAll("statement_timestamp()", "private.test_now()")
-    .replace(/\bnow\(\)/g, "private.test_now()");
+    .replaceAll("clock_timestamp()", "fixture.test_now()")
+    .replaceAll("statement_timestamp()", "fixture.test_now()")
+    .replace(/\bnow\(\)/g, "fixture.test_now()");
   await db.exec(migration);
   let automaticEntry = readFileSync(
     "supabase/migrations/20261101180745_automatic_small_business_campaign_entry.sql",
     "utf8",
   );
   automaticEntry = automaticEntry
-    .replaceAll("clock_timestamp()", "private.test_now()")
-    .replaceAll("statement_timestamp()", "private.test_now()")
-    .replace(/\bnow\(\)/g, "private.test_now()");
+    .replaceAll("clock_timestamp()", "fixture.test_now()")
+    .replaceAll("statement_timestamp()", "fixture.test_now()")
+    .replace(/\bnow\(\)/g, "fixture.test_now()");
   await db.exec(automaticEntry);
   await db.query(
     "INSERT INTO users VALUES($1,true),($2,false),($3,false),($4,false)",
@@ -56,7 +59,7 @@ async function setup() {
     ).rows[0].value;
   const part = (await db.query("SELECT id FROM campaign_participations"))
     .rows[0].id;
-  await db.exec("UPDATE private.test_clock SET value='2026-11-04T12:00:00Z'");
+  await db.exec("UPDATE fixture.test_clock SET value='2026-11-04T12:00:00Z'");
   async function order(n = 40, env = "live", extra = {}) {
     await db.query(
       `INSERT INTO escrow_transactions(id,item_id,item_type,buyer_id,seller_id,amount,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)`,
@@ -249,7 +252,7 @@ test("order creation and completion must be inside the campaign window", async (
     );
     await t.order(42);
     await t.db.exec(
-      "UPDATE private.test_clock SET value='2026-11-30T22:59:59.999Z'",
+      "UPDATE fixture.test_clock SET value='2026-11-30T22:59:59.999Z'",
     );
     await t.rpc("begin_campaign_receipt", [id(42), id(3)]);
     await t.rpc("finish_campaign_receipt", [
@@ -262,12 +265,12 @@ test("order creation and completion must be inside the campaign window", async (
     ]);
     assert.equal((await t.read()).snapshot.entries[0].completedSales, 1);
     await t.db.exec(
-      "UPDATE private.test_clock SET value='2026-11-04T12:00:00Z'",
+      "UPDATE fixture.test_clock SET value='2026-11-04T12:00:00Z'",
     );
     await t.order(43);
     await t.rpc("begin_campaign_receipt", [id(43), id(3)]);
     await t.db.exec(
-      "UPDATE private.test_clock SET value='2026-11-30T23:00:00Z'",
+      "UPDATE fixture.test_clock SET value='2026-11-30T23:00:00Z'",
     );
     await t.rpc("finish_campaign_receipt", [
       id(43),
@@ -299,7 +302,7 @@ test("finalization binds reviewed snapshot, waits seven days and never initiates
       /Review period/,
     );
     await t.db.exec(
-      "UPDATE private.test_clock SET value='2026-12-08T00:00:00Z'",
+      "UPDATE fixture.test_clock SET value='2026-12-08T00:00:00Z'",
     );
     await assert.rejects(
       t.rpc("admin_sales_campaign", [
@@ -403,7 +406,7 @@ test("equal first-place ranks split exactly 50 million kobo with deterministic r
       50000000,
     );
     await t.db.exec(
-      "UPDATE private.test_clock SET value='2026-12-08T00:00:00Z'",
+      "UPDATE fixture.test_clock SET value='2026-12-08T00:00:00Z'",
     );
     await t.rpc("admin_sales_campaign", [
       id(1),

@@ -38,11 +38,7 @@ function getNotificationDestination(input) {
             return profileId ? `/profile/${profileId}` : "/community";
         }
         case "message":
-        case "group_message":
-        case "message_reaction":
-        case "group_invite":
-        case "group_update":
-        case "group_mention": {
+        case "message_reaction": {
             const conversationId = firstId(data?.conversationId, data?.conversation_id, relatedId);
             return conversationId ? `/messages/${conversationId}` : "/messages";
         }
@@ -228,7 +224,7 @@ function getNotificationTarget(data) {
             }
             : { table: "communities", id: communityId, fallback: "/communities" };
     }
-    if (["message", "message_reaction", "marketplace_message", "group_invite", "group_update", "group_mention"].includes(type) ||
+    if (["message", "message_reaction", "marketplace_message"].includes(type) ||
         (type === "catalog_item_inquiry" &&
             (data.relatedType === "conversation" ||
                 data.conversationId ||
