@@ -1,5 +1,5 @@
 "use client";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { VideoCrop } from "@/lib/media/video-editing";
 const handles = ["nw", "n", "ne", "w", "e", "sw", "s", "se"] as const;
 export function CropSelection({
@@ -10,6 +10,7 @@ export function CropSelection({
   aspect,
   disabled,
   showCrop = true,
+  maxHeight = "380px",
 }: {
   children: ReactNode;
   crop: VideoCrop;
@@ -18,7 +19,11 @@ export function CropSelection({
   aspect?: number | null;
   disabled?: boolean;
   showCrop?: boolean;
+  /** Tallest the stage may grow, as a CSS length; width follows the photo's shape. */
+  maxHeight?: string;
 }) {
+  // The thirds grid only appears while the frame is being adjusted, as in Instagram.
+  const [active, setActive] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     crop: VideoCrop;
@@ -62,7 +67,7 @@ export function CropSelection({
       className="relative overflow-hidden mx-auto w-full select-none"
       style={{
         aspectRatio: sourceAspect,
-        maxWidth: `${Math.min(900, 380 * sourceAspect)}px`,
+        maxWidth: `min(900px, calc(${maxHeight} * ${sourceAspect}))`,
         touchAction: "none",
       }}
       onPointerDown={(event) => {
@@ -73,6 +78,7 @@ export function CropSelection({
           y: event.clientY,
         });
         event.currentTarget.setPointerCapture(event.pointerId);
+        setActive(true);
         const points = [...pointers.current.values()];
         drag.current = {
           crop,
@@ -135,83 +141,122 @@ export function CropSelection({
       onPointerUp={(event) => {
         pointers.current.delete(event.pointerId);
         drag.current = null;
+        if (pointers.current.size === 0) setActive(false);
       }}
       onPointerCancel={() => {
         pointers.current.clear();
         drag.current = null;
+        setActive(false);
       }}
     >
       {children}
       {showCrop && (
         <div
-          className="absolute border-2 border-[#82DB7E]"
+          className="absolute border border-white/90"
           style={{
             left: `${crop.x * 100}%`,
             top: `${crop.y * 100}%`,
             width: `${crop.width * 100}%`,
             height: `${crop.height * 100}%`,
-            boxShadow: "0 0 0 9999px rgba(0,0,0,0.5)",
+            boxShadow: "0 0 0 9999px rgba(0,0,0,0.6)",
           }}
         >
-          {[1, 2].map((index) => (
-            <span key={index} className="absolute inset-0 pointer-events-none">
-              <span
-                className="absolute inset-y-0 w-px bg-white/40"
-                style={{ left: `${(index * 100) / 3}%` }}
-              />
-              <span
-                className="absolute inset-x-0 h-px bg-white/40"
-                style={{ top: `${(index * 100) / 3}%` }}
-              />
-            </span>
-          ))}
-          {handles.map((handle) => (
-            <button
-              key={handle}
-              type="button"
-              data-crop-handle={handle}
-              disabled={disabled}
-              aria-label={`Resize crop ${handle}`}
-              className="absolute w-10 h-10 flex items-center justify-center -translate-x-1/2 -translate-y-1/2"
-              style={{
-                left: handle.includes("w")
-                  ? "0%"
-                  : handle.includes("e")
-                    ? "100%"
-                    : "50%",
-                top: handle.includes("n")
-                  ? "0%"
-                  : handle.includes("s")
-                    ? "100%"
-                    : "50%",
-              }}
-              onKeyDown={(event) => {
-                if (
-                  ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(
-                    event.key,
-                  )
-                ) {
-                  event.preventDefault();
-                  change(
-                    event.key === "ArrowLeft"
-                      ? -0.01
-                      : event.key === "ArrowRight"
-                        ? 0.01
-                        : 0,
-                    event.key === "ArrowUp"
-                      ? -0.01
-                      : event.key === "ArrowDown"
-                        ? 0.01
-                        : 0,
-                    handle,
-                    crop,
-                  );
-                }
-              }}
-            >
-              <span className="w-3 h-3 rounded-sm bg-white border-2 border-[#82DB7E]" />
-            </button>
-          ))}
+          <span
+            aria-hidden
+            className="absolute inset-0 pointer-events-none transition-opacity duration-200"
+            style={{ opacity: active ? 1 : 0 }}
+          >
+            {[1, 2].map((index) => (
+              <span key={index}>
+                <span
+                  className="absolute inset-y-0 w-px bg-white/50"
+                  style={{ left: `${(index * 100) / 3}%` }}
+                />
+                <span
+                  className="absolute inset-x-0 h-px bg-white/50"
+                  style={{ top: `${(index * 100) / 3}%` }}
+                />
+              </span>
+            ))}
+          </span>
+          {handles.map((handle) => {
+            const corner = handle.length === 2;
+            return (
+              <button
+                key={handle}
+                type="button"
+                data-crop-handle={handle}
+                disabled={disabled}
+                aria-label={`Resize crop ${handle}`}
+                className="yrdly-no-tap-scale absolute w-11 h-11 -ml-[22px] -mt-[22px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--yrdly-g)] rounded-md"
+                style={{
+                  left: handle.includes("w")
+                    ? "0%"
+                    : handle.includes("e")
+                      ? "100%"
+                      : "50%",
+                  top: handle.includes("n")
+                    ? "0%"
+                    : handle.includes("s")
+                      ? "100%"
+                      : "50%",
+                  cursor: `${handle}-resize`,
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(
+                      event.key,
+                    )
+                  ) {
+                    event.preventDefault();
+                    change(
+                      event.key === "ArrowLeft"
+                        ? -0.01
+                        : event.key === "ArrowRight"
+                          ? 0.01
+                          : 0,
+                      event.key === "ArrowUp"
+                        ? -0.01
+                        : event.key === "ArrowDown"
+                          ? 0.01
+                          : 0,
+                      handle,
+                      crop,
+                    );
+                  }
+                }}
+              >
+                {corner ? (
+                  // L-shaped corner bracket hugging the frame's corner.
+                  <span
+                    aria-hidden
+                    className="absolute w-5 h-5 border-white"
+                    style={{
+                      left: handle.includes("w") ? "50%" : undefined,
+                      right: handle.includes("e") ? "50%" : undefined,
+                      top: handle.includes("n") ? "50%" : undefined,
+                      bottom: handle.includes("s") ? "50%" : undefined,
+                      margin: -1.5,
+                      borderTopWidth: handle.includes("n") ? 3 : 0,
+                      borderBottomWidth: handle.includes("s") ? 3 : 0,
+                      borderLeftWidth: handle.includes("w") ? 3 : 0,
+                      borderRightWidth: handle.includes("e") ? 3 : 0,
+                    }}
+                  />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+                    style={
+                      handle === "n" || handle === "s"
+                        ? { width: 18, height: 3 }
+                        : { width: 3, height: 18 }
+                    }
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
