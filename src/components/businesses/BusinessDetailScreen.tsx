@@ -13,7 +13,6 @@ import {
   Phone,
   Mail,
   MessageCircle,
-  Share2,
   Heart,
   MoreVertical,
   Edit,
@@ -24,6 +23,7 @@ import {
   Minus,
   X,
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -553,7 +553,7 @@ export function BusinessDetailScreen({
             onClick={handleShare}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#111511] shadow-sm"
           >
-            <Share2 className="w-[18px] h-[18px]" />
+            <ShareIcon className="w-[18px] h-[18px]" />
           </button>
         </div>
 

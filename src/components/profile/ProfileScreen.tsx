@@ -7,8 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   ArrowLeft, MapPin, Calendar, Users, MessageCircle, ShoppingBag,
   Briefcase, CalendarDays, Clock, Heart, MoreHorizontal, UserMinus,
-  Ticket, Package, ChevronRight, TrendingUp, Shield, Check, X, BadgeCheck, Star, Play, Bookmark, Settings, Camera, Share2
+  Ticket, Package, ChevronRight, TrendingUp, Shield, Check, X, BadgeCheck, Star, Play, Bookmark, Settings, Camera
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
 import { useRouter } from "next/navigation";
@@ -523,7 +524,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                     className="min-h-11 px-4 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] text-sm font-semibold text-foreground font-yrdly-body transition-colors hover:bg-white/10 flex items-center gap-1.5"
                     aria-label="Share profile"
                   >
-                    <Share2 className="w-3.5 h-3.5" /> Share
+                    <ShareIcon className="w-3.5 h-3.5" /> Share
                   </button>
                   
                   {!actualIsOwnProfile && isMutualFollow && (
@@ -620,7 +621,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
               className="min-h-11 px-4 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] text-sm font-semibold text-foreground font-yrdly-body transition-colors hover:bg-white/10 flex items-center gap-1.5"
               aria-label="Share profile"
             >
-              <Share2 className="w-3.5 h-3.5" /> Share
+              <ShareIcon className="w-3.5 h-3.5" /> Share
             </button>
             
             {!actualIsOwnProfile && isMutualFollow && (

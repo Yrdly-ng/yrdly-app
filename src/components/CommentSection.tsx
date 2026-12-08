@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo, FormEvent } from 'react';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     DropdownMenu,
@@ -69,6 +71,16 @@ const mapRow = (c: any, liked = false, byAuthor = false): Comment => ({
     verifiedSeller: c.user?.verified_seller || false,
     isVerified: c.user?.verified_seller || c.user?.phone_verified || false,
 });
+
+/** Opens the person's profile; plain content when there is no saved user to link to. */
+function ProfileLink({ userId, label, className, children }: { userId?: string | null; label: string; className?: string; children: ReactNode }) {
+    if (!userId) return <span className={className}>{children}</span>;
+    return (
+        <Link href={`/profile/${userId}`} aria-label={`View ${label}'s profile`} className={cn(className, 'hover:opacity-80')}>
+            {children}
+        </Link>
+    );
+}
 
 function CommentSkeleton() {
     return (
@@ -348,6 +360,8 @@ export function CommentSection({
         const isOpen = expanded.has(comment.id);
         const isOwn = currentUser?.id === comment.userId;
         const isAuthor = !!postAuthorId && comment.userId === postAuthorId;
+        // A comment still sending has no saved row yet; link only once it exists.
+        const profileId = comment.status ? null : comment.userId;
         return (
             <motion.div
                 key={comment.id}
@@ -358,17 +372,19 @@ export function CommentSection({
                 className={cn(isReply ? 'pl-11 pt-3' : 'pt-4')}
             >
                 <div className={cn('group flex items-start gap-3', comment.status === 'pending' && 'opacity-60')}>
-                    <Avatar className={cn('flex-shrink-0', isReply ? 'h-6 w-6' : 'h-8 w-8')}>
-                        <AvatarImage src={comment.authorImage} />
-                        <AvatarFallback className="text-[0.6875rem] bg-[var(--yrdly-g)] text-[#050505] font-bold">{comment.authorName?.charAt(0)}</AvatarFallback>
-                    </Avatar>
+                    <ProfileLink userId={profileId} label={comment.authorName} className="flex-shrink-0 rounded-full">
+                        <Avatar className={cn('flex-shrink-0', isReply ? 'h-6 w-6' : 'h-8 w-8')}>
+                            <AvatarImage src={comment.authorImage} />
+                            <AvatarFallback className="text-[0.6875rem] bg-[var(--yrdly-g)] text-[#050505] font-bold">{comment.authorName?.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                    </ProfileLink>
 
                     <div
                         className="flex-1 min-w-0"
                         onDoubleClick={() => { if (!comment.isLikedByMe) void handleLike(comment); }}
                     >
                         <div className="flex items-center gap-1 text-[0.75rem] leading-tight min-w-0">
-                            <span className="font-semibold text-[0.8125rem] text-foreground truncate">{comment.authorName}</span>
+                            <ProfileLink userId={profileId} label={comment.authorName} className="font-semibold text-[0.8125rem] text-foreground truncate">{comment.authorName}</ProfileLink>
                             {(comment.isVerified || comment.verifiedSeller) && (
                                 <VerifiedBadge size={12} type={comment.verifiedSeller ? 'seller' : 'user'} />
                             )}
@@ -585,12 +601,14 @@ export function CommentSection({
             </div>
             {!hidePostPreview && post && author && (
                 <div className="px-4 pt-4 pb-3 flex-shrink-0 border-b border-[var(--yrdly-glass-border)] flex gap-3">
-                    <Avatar className="h-8 w-8 flex-shrink-0">
-                        <AvatarImage src={author.avatar_url} />
-                        <AvatarFallback className="text-xs bg-[var(--yrdly-g)] text-[#050505] font-bold">{author.name?.charAt(0)}</AvatarFallback>
-                    </Avatar>
+                    <ProfileLink userId={author.id} label={author.name} className="flex-shrink-0 rounded-full">
+                        <Avatar className="h-8 w-8 flex-shrink-0">
+                            <AvatarImage src={author.avatar_url} />
+                            <AvatarFallback className="text-xs bg-[var(--yrdly-g)] text-[#050505] font-bold">{author.name?.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                    </ProfileLink>
                     <p className="text-[0.875rem] text-foreground leading-[1.35]">
-                        <span className="font-semibold mr-1.5">{author.name}</span>
+                        <ProfileLink userId={author.id} label={author.name} className="font-semibold mr-1.5">{author.name}</ProfileLink>
                         {post.text}
                     </p>
                 </div>

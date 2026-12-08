@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, AlertTriangle, ShieldCheck, MapPin, Calendar, Share2 } from "lucide-react";
+import { ArrowLeft, AlertTriangle, ShieldCheck, MapPin, Calendar } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { supabase } from "@/lib/supabase/supabase";
 import { useToast } from "@/hooks/use-toast";
 
@@ -144,7 +145,7 @@ export default function AlertDetailPage() {
           onClick={handleShare}
           className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-card transition-colors"
         >
-          <Share2 className="w-5 h-5 text-foreground" />
+          <ShareIcon className="w-5 h-5 text-foreground" />
         </button>
       </header>
 

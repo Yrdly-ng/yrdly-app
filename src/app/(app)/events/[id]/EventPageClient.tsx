@@ -13,7 +13,6 @@ import {
   Users,
   Ticket,
   ArrowLeft,
-  Share2,
   Globe,
   ChevronLeft,
   ChevronRight,
@@ -23,6 +22,7 @@ import {
   BadgeCheck,
   MessageCircle,
 } from "lucide-react";
+import { ShareIcon } from "@/components/icons/ShareIcon";
 import { ImageSwiper } from "@/components/media/ImageSwiper";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -494,7 +494,7 @@ export default function EventDetailPage() {
               aria-label="Share event"
               className="w-10 h-10 rounded-full bg-white/95 text-[#111511] shadow-sm flex items-center justify-center"
             >
-              <Share2 className="w-[18px] h-[18px]" />
+              <ShareIcon className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
