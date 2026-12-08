@@ -1,0 +1,279 @@
+const assert = require('node:assert/strict');
+const { createHmac } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const { test } = require('node:test');
+const ts = require('typescript');
+
+const read = path => readFileSync(path, 'utf8');
+// The app targets ES2017+; ES5 output would break instanceof on Error subclasses.
+const transpile = path => ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+const KEY = 'sb_sandbox_fixture';
+const env = { SHIPBUBBLE_DELIVERY_ENABLED: 'true', SHIPBUBBLE_API_KEY: KEY };
+
+function load(path, deps, globals = {}) {
+  const exports = {};
+  const names = ['exports', 'require', 'process', ...Object.keys(globals)];
+  new Function(...names, transpile(path))(exports, name => {
+    if (name in deps) return deps[name];
+    if (name.startsWith('.') || name.startsWith('@/')) throw new Error('Unstubbed dependency ' + name);
+    return require(name);
+  }, { env }, ...Object.values(globals));
+  return exports;
+}
+
+/** A single escrow row and a query builder that applies eq() filters, as PostgREST would. */
+function fakeDb(row) {
+  const state = { row: structuredClone(row), updates: [] };
+  const field = (obj, key) => {
+    if (!key.includes('->>')) return obj[key];
+    const [column, name] = key.split('->>');
+    return obj[column]?.[name];
+  };
+  const builder = () => {
+    const filters = [];
+    let patch = null;
+    const b = {
+      select: () => b,
+      eq: (key, value) => { filters.push([key, value]); return b; },
+      update: value => { patch = value; return b; },
+      maybeSingle: async () => {
+        const match = state.row && filters.every(([k, v]) => String(field(state.row, k)) === String(v));
+        if (!patch) return { data: match ? structuredClone(state.row) : null, error: null };
+        if (!match) return { data: null, error: null };
+        state.row = { ...state.row, ...structuredClone(patch) };
+        state.updates.push(patch);
+        return { data: { id: state.row.id }, error: null };
+      },
+      then: (resolve, reject) => b.maybeSingle().then(resolve, reject),
+    };
+    return b;
+  };
+  // Like postgrest-js, each select() or update() on a table handle starts a fresh request.
+  return { state, client: { from: () => ({ select: () => builder().select(), update: value => builder().update(value) }) } };
+}
+
+const sizes = {};
+new Function('exports', 'process', transpile('src/lib/marketplace/package-sizes.ts'))(sizes, { env: {} });
+const categories = {};
+new Function('exports', transpile('src/lib/marketplace/shipbubble-categories.ts'))(categories);
+
+function services({ fetch = () => assert.fail('unexpected provider call'), db, escrow, notes = [] } = {}) {
+  const quote = load('src/lib/marketplace/shipbubble-quote.ts', { './package-sizes': sizes, './shipbubble-categories': categories }, { fetch });
+  const shipments = load('src/lib/marketplace/shipbubble-shipments.ts', {}, { fetch });
+  const state = {};
+  new Function('exports', transpile('src/lib/payments/payment-state.ts'))(state);
+  const admin = { supabaseAdmin: db?.client };
+  const tracking = load('src/lib/marketplace/shipbubble-tracking.ts', {
+    '@/lib/supabase/supabase-admin': admin,
+    '@/lib/notifications/server-notification-service': { NotificationService: { createNotification: async n => { notes.push(n); } } },
+    './shipbubble-shipments': shipments,
+  });
+  const dispatch = load('src/lib/marketplace/shipbubble-dispatch.ts', {
+    '@/lib/supabase/supabase-admin': admin,
+    '@/lib/payments/payluk-service': { PaylukService: { verifyEscrow: async () => escrow } },
+    '@/lib/payments/payment-state': state,
+    './shipbubble-quote': quote,
+    './shipbubble-shipments': shipments,
+  });
+  return { quote, shipments, tracking, dispatch, notes };
+}
+
+const ok = data => new Response(JSON.stringify({ status: 'success', data }));
+const provider = { requestToken: 'req-1', serviceCode: 'bubble', courierId: 'bubble-id' };
+
+function paidOrder(quoteModule, overrides = {}) {
+  const config = quoteModule.shipbubbleQuoteConfig();
+  const token = quoteModule.sealDeliveryQuote(config, {
+    buyerId: 'buyer', itemId: 'item', priceKobo: 10_000_000, feeKobo: 400_000, courierName: 'Bubble Express',
+    expiresAt: Date.now() + 10 * 60_000, provider, ...overrides.quote,
+  });
+  return {
+    id: 'tx-1', buyer_id: 'buyer', seller_id: 'seller', item_id: 'item', item_type: 'catalog_item', status: 'paid',
+    amount: 100000, commission: 3000, payluk_tx_ref: 'pay-token', payluk_escrow_id: 'esc-1',
+    metadata: { payluk_fee_mode: 'native_commission_delivery_v1', delivery_fee_kobo: 400_000 },
+    delivery_details: { option: 'shipbubble', quote: token, quote_id: 'q', fee_kobo: 400_000, delivery_status: 'awaiting_seller' },
+    ...overrides.row,
+  };
+}
+const fundedEscrow = { id: 'esc-1', status: 'ONGOING', amount: 100000, whoPays: 'seller', additionalFee: 4000 };
+
+function shipbubble({ wallet = 999_045, booking } = {}) {
+  const calls = [];
+  const fetch = async (url, options = {}) => {
+    const path = url.split('/shipping/')[1];
+    calls.push({ path, body: options.body ? JSON.parse(options.body) : undefined });
+    if (path === 'wallet/balance') return ok({ balance: wallet, currency: 'NGN' });
+    if (path === 'labels') return booking();
+    assert.fail('unexpected ' + path);
+  };
+  return { fetch, calls };
+}
+
+test('tracking links are shown only for public HTTPS pages', () => {
+  const { safeTrackingUrl } = services().shipments;
+  assert.equal(safeTrackingUrl('https://track.shipbubble.com/SB-1'), 'https://track.shipbubble.com/SB-1');
+  for (const bad of ['http://track.shipbubble.com/x', 'https://localhost:5000/orders/tracking/x', 'javascript:alert(1)', 'https://a:b@x.com', 7, null]) {
+    assert.equal(safeTrackingUrl(bad), null);
+  }
+});
+
+test('shipment replies are read defensively', () => {
+  const { parseShipment } = services().shipments;
+  assert.deepEqual(parseShipment({ order_id: 'SB-6BAD4363F17C', status: 'Picked_Up', tracking_url: 'https://t.example/1', courier: { name: 'Darum NG', tracking_code: '2232' }, payment: { shipping_fee: 630 } }),
+    { orderId: 'SB-6BAD4363F17C', status: 'picked_up', trackingUrl: 'https://t.example/1', courierName: 'Darum NG', trackingCode: '2232', shippingFeeKobo: 63000 });
+  assert.equal(parseShipment({ order_id: '../x', status: 'pending' }), null);
+  assert.equal(parseShipment({ order_id: 'SB-1', status: 'lost' }).status, null);
+});
+
+test('webhook signatures are HMAC-SHA512 of the raw body with the API key, hex or base64', () => {
+  const { validShipbubbleSignature } = services().shipments;
+  const body = Buffer.from('{"event":"shipment.status.changed"}');
+  const digest = createHmac('sha512', KEY).update(body).digest();
+  assert.equal(validShipbubbleSignature(KEY, body, digest.toString('hex')), true);
+  assert.equal(validShipbubbleSignature(KEY, body, digest.toString('hex').toUpperCase()), true);
+  assert.equal(validShipbubbleSignature(KEY, body, digest.toString('base64')), true);
+  assert.equal(validShipbubbleSignature(KEY, Buffer.from(body + ' '), digest.toString('hex')), false);
+  assert.equal(validShipbubbleSignature('other', body, digest.toString('hex')), false);
+  for (const bad of [null, '', 'abc', digest.toString('hex').slice(2)]) assert.equal(validShipbubbleSignature(KEY, body, bad), false);
+});
+
+test('delivery only moves forward; late or repeated events are ignored', () => {
+  const { advancesDelivery } = services().tracking;
+  assert.equal(advancesDelivery('pending', 'picked_up'), true);
+  assert.equal(advancesDelivery('in_transit', 'completed'), true);
+  assert.equal(advancesDelivery('picked_up', 'confirmed'), false);
+  assert.equal(advancesDelivery('in_transit', 'in_transit'), false);
+  assert.equal(advancesDelivery('completed', 'cancelled'), false);
+  assert.equal(advancesDelivery('in_transit', 'cancelled'), true);
+  for (const unbooked of ['awaiting_seller', 'booking', 'needs_review', 'cancelled', undefined]) {
+    assert.equal(advancesDelivery(unbooked, 'completed'), false);
+  }
+});
+
+test('the seller books the exact courier the buyer paid for, once', async () => {
+  const sb = shipbubble({ booking: () => ok({ order_id: 'SB-1', status: 'pending', tracking_url: 'https://t.example/SB-1', courier: { name: 'Bubble Express' }, payment: { shipping_fee: 4000 } }) });
+  const base = services({ fetch: sb.fetch });
+  const db = fakeDb(paidOrder(base.quote));
+  const { dispatch } = services({ fetch: sb.fetch, db, escrow: fundedEscrow });
+  assert.deepEqual(await dispatch.requestCourierPickup('tx-1', 'seller'), { status: 200 });
+  assert.deepEqual(sb.calls.find(c => c.path === 'labels').body, { request_token: 'req-1', service_code: 'bubble', courier_id: 'bubble-id' });
+  const details = db.state.row.delivery_details;
+  assert.equal(details.delivery_status, 'pending');
+  assert.equal(details.shipment_id, 'SB-1');
+  assert.equal(details.charged_kobo, 400_000);
+  assert.equal(details.review_reason, undefined);
+  assert.equal(db.state.updates[0].delivery_details.delivery_status, 'booking');
+  // A second request does not book again.
+  assert.deepEqual(await dispatch.requestCourierPickup('tx-1', 'seller'), { status: 200 });
+  assert.equal(sb.calls.filter(c => c.path === 'labels').length, 1);
+});
+
+test('only the seller of a paid, funded, waiting order can book', async () => {
+  const sb = shipbubble({ booking: () => assert.fail('must not book') });
+  const base = services({ fetch: sb.fetch });
+  const cases = [
+    [{ row: { status: 'pending' } }, fundedEscrow, 409],
+    [{ row: { delivery_details: { option: 'face_to_face' } } }, fundedEscrow, 404],
+    [{}, { ...fundedEscrow, status: 'PENDING' }, 409],
+    [{}, { ...fundedEscrow, additionalFee: 0 }, 409],
+  ];
+  for (const [overrides, escrow, status] of cases) {
+    const db = fakeDb(paidOrder(base.quote, overrides));
+    const { dispatch } = services({ fetch: sb.fetch, db, escrow });
+    assert.equal((await dispatch.requestCourierPickup('tx-1', 'seller')).status, status, JSON.stringify(overrides));
+    assert.deepEqual(db.state.updates, [], 'no state change');
+  }
+  const db = fakeDb(paidOrder(base.quote));
+  assert.equal((await services({ fetch: sb.fetch, db, escrow: fundedEscrow }).dispatch.requestCourierPickup('tx-1', 'someone-else')).status, 404);
+});
+
+test('a tampered or stale quote goes to support instead of booking', async () => {
+  const sb = shipbubble({ booking: () => assert.fail('must not book') });
+  const base = services({ fetch: sb.fetch });
+  const tampered = fakeDb(paidOrder(base.quote, { row: { metadata: { payluk_fee_mode: 'native_commission_delivery_v1', delivery_fee_kobo: 100 } } }));
+  assert.equal((await services({ fetch: sb.fetch, db: tampered, escrow: fundedEscrow }).dispatch.requestCourierPickup('tx-1', 'seller')).status, 409);
+  assert.equal(tampered.state.row.delivery_details.review_reason, 'quote_invalid');
+  const stale = fakeDb(paidOrder(base.quote, { quote: { expiresAt: Date.now() - 7 * 24 * 60 * 60_000 } }));
+  assert.equal((await services({ fetch: sb.fetch, db: stale, escrow: fundedEscrow }).dispatch.requestCourierPickup('tx-1', 'seller')).status, 409);
+  assert.equal(stale.state.row.delivery_details.review_reason, 'quote_expired');
+});
+
+test('a short wallet pauses booking without locking the order', async () => {
+  const sb = shipbubble({ wallet: 3999, booking: () => assert.fail('must not book') });
+  const base = services({ fetch: sb.fetch });
+  const db = fakeDb(paidOrder(base.quote));
+  assert.equal((await services({ fetch: sb.fetch, db, escrow: fundedEscrow }).dispatch.requestCourierPickup('tx-1', 'seller')).status, 503);
+  assert.equal(db.state.row.delivery_details.delivery_status, 'awaiting_seller');
+});
+
+test('a refused or unconfirmed booking is held for support, never retried blindly', async () => {
+  for (const [booking, reason] of [
+    [() => new Response(JSON.stringify({ status: 'failed', message: 'Request token expired' }), { status: 400 }), 'booking_rejected'],
+    [() => new Response('upstream', { status: 502 }), 'booking_uncertain'],
+    [() => { throw new TypeError('network'); }, 'booking_uncertain'],
+    [() => ok({ status: 'pending' }), 'booking_uncertain'],
+  ]) {
+    const sb = shipbubble({ booking });
+    const base = services({ fetch: sb.fetch });
+    const db = fakeDb(paidOrder(base.quote));
+    const { dispatch } = services({ fetch: sb.fetch, db, escrow: fundedEscrow });
+    assert.equal((await dispatch.requestCourierPickup('tx-1', 'seller')).status, 502);
+    assert.equal(db.state.row.delivery_details.delivery_status, 'needs_review');
+    assert.equal(db.state.row.delivery_details.review_reason, reason);
+    assert.equal((await dispatch.requestCourierPickup('tx-1', 'seller')).status, 409);
+    assert.equal(sb.calls.filter(c => c.path === 'labels').length, 1);
+  }
+});
+
+test('a wallet charge above the quote is flagged for support', async () => {
+  const sb = shipbubble({ booking: () => ok({ order_id: 'SB-2', status: 'pending', payment: { shipping_fee: 4500 } }) });
+  const base = services({ fetch: sb.fetch });
+  const db = fakeDb(paidOrder(base.quote));
+  await services({ fetch: sb.fetch, db, escrow: fundedEscrow }).dispatch.requestCourierPickup('tx-1', 'seller');
+  assert.equal(db.state.row.delivery_details.review_reason, 'charged_more_than_quote');
+  assert.equal(db.state.row.delivery_details.shipment_id, 'SB-2');
+});
+
+test('courier collection marks the order shipped and tells the buyer; delivery asks them to confirm', async () => {
+  const base = services();
+  const db = fakeDb(paidOrder(base.quote, { row: { delivery_details: { option: 'shipbubble', shipment_id: 'SB-1', delivery_status: 'pending' } } }));
+  const notes = [];
+  const { tracking } = services({ db, notes });
+  assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'picked_up', trackingUrl: 'https://t.example/1' }), 'updated');
+  assert.equal(db.state.row.status, 'shipped');
+  assert.ok(db.state.row.shipped_at);
+  assert.equal(db.state.row.delivery_details.tracking_url, 'https://t.example/1');
+  assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'picked_up', trackingUrl: null }), 'unchanged');
+  assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'confirmed', trackingUrl: null }), 'unchanged');
+  assert.equal(await tracking.syncShipment({ orderId: 'SB-1', status: 'completed', trackingUrl: null }), 'updated');
+  // The courier finishing never releases escrow; the buyer still confirms receipt.
+  assert.equal(db.state.row.status, 'shipped');
+  assert.equal(db.state.row.delivery_details.delivery_status, 'completed');
+  assert.deepEqual(notes.map(n => n.title), ['Order on its way', 'Order delivered']);
+  assert.equal(await tracking.syncShipment({ orderId: 'SB-404', status: 'completed', trackingUrl: null }), 'not_found');
+});
+
+test('a courier cancellation is recorded for support and the buyer is told', async () => {
+  const base = services();
+  const db = fakeDb(paidOrder(base.quote, { row: { delivery_details: { option: 'shipbubble', shipment_id: 'SB-1', delivery_status: 'confirmed' } } }));
+  const notes = [];
+  assert.equal(await services({ db, notes }).tracking.syncShipment({ orderId: 'SB-1', status: 'cancelled', trackingUrl: null }), 'updated');
+  assert.equal(db.state.row.status, 'paid');
+  assert.equal(db.state.row.delivery_details.review_reason, 'courier_cancelled');
+  assert.equal(notes[0].title, 'Delivery cancelled');
+});
+
+test('routes: signed webhook, seller-only pickup, buyer or seller refresh, no manual shipping', () => {
+  const hook = read('src/app/api/webhooks/shipbubble/route.ts');
+  assert.match(hook, /validShipbubbleSignature\(config\.key, body, request\.headers\.get\('x-ship-signature'\)\)/);
+  assert.ok(hook.indexOf('validShipbubbleSignature(') < hook.indexOf('JSON.parse('));
+  assert.match(hook, /body\.length > 64 \* 1024/);
+  assert.doesNotMatch(hook, /^export (?!async function POST|const maxDuration)/m);
+  const pickup = read('src/app/api/transactions/[id]/delivery/pickup/route.ts');
+  assert.match(pickup, /requestCourierPickup\(id\.data, user\.id\)/);
+  assert.match(pickup, /consume_rate_limit/);
+  const refresh = read('src/app/api/transactions/[id]/delivery/route.ts');
+  assert.match(refresh, /tx\.buyer_id !== user\.id && tx\.seller_id !== user\.id/);
+  const status = read('src/app/api/transactions/[id]/status/route.ts');
+  assert.match(status, /if \(shipping && initial\.delivery_details\?\.option === 'shipbubble'\)/);
+});
