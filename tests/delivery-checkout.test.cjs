@@ -32,14 +32,14 @@ test('delivery is offered only when enabled, for catalog items, to a signed-in b
   assert.match(buy, /!pendingTransactionId/);
 });
 
-test('buyers cannot pay while delivery is selected, because the server does not accept a delivery fee yet', () => {
+test('buyers cannot pay for delivery until delivery payment is switched on and a courier is chosen', () => {
   const buy = read('src/components/escrow/BuyButton.tsx');
-  assert.match(buy, /const paymentBlocked = deliverySelected/);
-  assert.match(buy, /if \(paymentBlocked\) return;/);
-  assert.equal((buy.match(/disabled=\{loading \|\| paymentBlocked\}/g) ?? []).length, 2);
-  // Nothing about delivery is sent to payment initialisation until the server handles it.
-  const initialise = buy.slice(buy.indexOf('/api/payment/initialize'), buy.indexOf('/api/payment/initialize') + 600);
-  assert.doesNotMatch(initialise, /quote|delivery|fulfilment/i);
+  assert.match(buy, /const paymentBlocked = deliverySelected && \(!deliveryPaymentOpen \|\| !fulfilment\.quote\);/);
+  assert.match(buy, /if \(paymentBlocked \|\| \(method === 'wallet' && deliverySelected\)\) return;/);
+  assert.match(buy, /onClick=\{\(\) => handleBuy\('checkout'\)\}\s*\n\s*disabled=\{loading \|\| paymentBlocked\}/);
+  // The chosen courier's sealed token is the only delivery detail sent to payment initialisation.
+  const initialise = buy.slice(buy.indexOf('/api/payment/initialize'), buy.indexOf('/api/payment/initialize') + 800);
+  assert.deepEqual(initialise.match(/delivery\w*|fulfilment\.\w+/gi), ['deliverySelected', 'fulfilment.quote', 'deliveryQuoteToken', 'fulfilment.quote']);
 });
 
 test('the delivery form refreshes expired or edited quotes and sends only what the buyer typed', () => {

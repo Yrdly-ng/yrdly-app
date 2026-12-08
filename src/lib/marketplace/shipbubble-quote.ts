@@ -27,6 +27,16 @@ export function shipbubbleQuoteConfig() {
 }
 
 export type QuoteConfig = NonNullable<ReturnType<typeof shipbubbleQuoteConfig>>;
+
+/**
+ * Paying for delivery at checkout is a separate switch, off until Payluk confirms how the
+ * buyer-paid delivery fee (an escrow additional fee) settles to YRDLY. Quotes can be shown
+ * without it; with it off, a delivery quote is never charged.
+ */
+export function deliveryPaymentEnabled(config: QuoteConfig | null): config is QuoteConfig {
+  return Boolean(config) && process.env.SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED === 'true';
+}
+
 export type Party = { name: string; email: string; phone: string; address: string };
 type PackageItem = { name: string; price: number; size: PackageSize; category?: string | null };
 
@@ -172,6 +182,12 @@ export type DeliveryQuote = {
   expiresAt: number;
   provider: { requestToken: string; serviceCode: string; courierId: string };
 };
+
+/** One courier quote can fund only one escrow order (enforced by a unique index). */
+export function deliveryQuoteId(quote: DeliveryQuote): string {
+  const { requestToken, serviceCode, courierId } = quote.provider;
+  return createHash('sha256').update([requestToken, serviceCode, courierId].join('\n')).digest('hex');
+}
 
 function tokenKey(key: string) {
   return createHash('sha256').update('yrdly-shipbubble-checkout:' + key).digest();

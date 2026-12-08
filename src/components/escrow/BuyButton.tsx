@@ -112,16 +112,18 @@ export function BuyButton({
     itemType === 'catalog_item' && Boolean(deliveryPackageSize) && Boolean(user) && user?.id !== sellerId && !pendingTransactionId;
   const deliverySelected = deliveryAvailable && fulfilment.method === 'delivery';
   const deliveryFeeKobo = deliverySelected ? fulfilment.quote?.feeKobo ?? 0 : 0;
-  // Delivery payment is not open yet: the server does not accept a delivery fee, so
-  // never let a buyer pay while delivery is selected.
-  const paymentBlocked = deliverySelected;
+  // Paying for delivery has its own switch, off until Payluk confirms how the fee settles.
+  // Until then, and until a quote is chosen, a buyer cannot pay while delivery is selected.
+  const deliveryPaymentOpen = process.env.NEXT_PUBLIC_SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED === 'true';
+  const paymentBlocked = deliverySelected && (!deliveryPaymentOpen || !fulfilment.quote);
 
   const commission = Math.round(price * MARKETPLACE_CONSTANTS.COMMISSION_RATE * 100) / 100;
   // Native commission is charged to the seller, not added to the buyer's total.
   const totalPay = totalWithDelivery(price, deliveryFeeKobo);
 
   const handleBuy = async (method: 'checkout' | 'wallet' = 'checkout') => {
-    if (paymentBlocked) return;
+    // Wallet payment only covers escrows without an additional fee.
+    if (paymentBlocked || (method === 'wallet' && deliverySelected)) return;
     if (!user) {
       toast({ title: "Sign in required", description: "Please log in to purchase items.", variant: "destructive" });
       return;
@@ -160,6 +162,8 @@ export function BuyButton({
           itemTitle,
           sellerName,
           itemType,
+          ...(deliverySelected && fulfilment.quote ? { deliveryQuoteToken: fulfilment.quote.token } : {}),
+          ...(pendingTransactionId ? { resumeTransactionId: pendingTransactionId } : {}),
         }),
       });
 
@@ -512,19 +516,19 @@ export function BuyButton({
                       Processing Payment...
                     </span>
                   ) : paymentBlocked ? (
-                    'Paying for delivery is not open yet'
+                    deliveryPaymentOpen ? 'Get a delivery quote to continue' : 'Paying for delivery is not open yet'
                   ) : (
                     `Pay ₦${totalPay.toLocaleString()} Securely`
                   )}
                 </button>
-                {paymentBlocked && (
+                {paymentBlocked && !deliveryPaymentOpen && (
                   <p className="text-xs text-muted-foreground text-center">
                     You can preview the delivery fee now. Choose &quot;Meet in person&quot; to pay for the item today.
                   </p>
                 )}
                 {walletRecoveryAvailable && (
                 <>
-                <button type="button" onClick={() => handleBuy('wallet')} disabled={loading || paymentBlocked}
+                <button type="button" onClick={() => handleBuy('wallet')} disabled={loading || paymentBlocked || deliverySelected}
                   className="w-full rounded-2xl border border-border px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50">
                   {loading ? 'Processing...' : 'Pay from my Payluk wallet'}
                 </button>
