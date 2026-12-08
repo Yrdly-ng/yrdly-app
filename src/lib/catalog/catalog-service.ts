@@ -1,6 +1,7 @@
 import { supabase } from '../supabase/supabase';
 import { StorageService } from '../media/storage-service';
 import type { CatalogItem } from '@/types/index';
+import { CATALOG_ITEM_COLUMNS, type PackageSize } from '@/lib/marketplace/package-sizes';
 
 
 export class CatalogService {
@@ -16,6 +17,7 @@ export class CatalogService {
       category?: string;
       in_stock?: boolean;
       quantity?: number;
+      delivery_package_size?: PackageSize | null;
     },
     imageFiles?: FileList | File[]
   ): Promise<string> {
@@ -54,6 +56,8 @@ export class CatalogService {
               in_stock: (itemData.quantity !== undefined ? itemData.quantity > 0 : true) && (itemData.in_stock ?? true),
               quantity: itemData.quantity ?? 1,
               inventory_count: itemData.quantity ?? 1,
+              // Sent only when the caller sets it: the column exists only after its migration.
+              ...(itemData.delivery_package_size !== undefined ? { delivery_package_size: itemData.delivery_package_size } : {}),
             })
             .select('id')
             .single();
@@ -85,6 +89,7 @@ export class CatalogService {
       category: string;
       in_stock: boolean;
       quantity: number;
+      delivery_package_size: PackageSize | null;
     }>,
     newImageFiles?: FileList | File[],
     existingImages?: string[]
@@ -244,7 +249,7 @@ export class CatalogService {
     try {
       const { data, error } = await supabase
         .from('catalog_items')
-        .select('id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at')
+        .select(CATALOG_ITEM_COLUMNS)
         .eq('business_id', businessId)
         .order('created_at', { ascending: false });
 

@@ -10,8 +10,16 @@
 DELETE FROM public.notifications
 WHERE type IN ('group_message', 'group_invite', 'group_update', 'group_mention');
 
-DELETE FROM public.typing_status
-WHERE conversation_id IN (SELECT id FROM public.conversations WHERE type = 'group');
+-- typing_status exists in production but no migration creates it, so a fresh
+-- replay (Supabase preview branches, local resets) would fail here. Skip it there.
+DO $$
+BEGIN
+  IF to_regclass('public.typing_status') IS NOT NULL THEN
+    DELETE FROM public.typing_status
+    WHERE conversation_id IN (SELECT id FROM public.conversations WHERE type = 'group');
+  END IF;
+END
+$$;
 
 DELETE FROM public.messages
 WHERE conversation_id IN (SELECT id FROM public.conversations WHERE type = 'group');

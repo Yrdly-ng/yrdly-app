@@ -6,7 +6,8 @@ export type AdminCountKey =
   | "appeals"
   | "safetyAlerts"
   | "clubs"
-  | "deletionRequests";
+  | "deletionRequests"
+  | "deliveries";
 
 export type AdminCounts = Partial<Record<AdminCountKey, number | null>>;
 
@@ -27,6 +28,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { key: "overview", label: "Overview", href: "/admin", match: [], group: "queues", description: "Everything waiting on staff, at a glance." },
   { key: "reports", label: "Reports", href: "/admin/moderation", match: ["/admin/moderation"], group: "queues", countKey: "reports", description: "Reported posts, comments and accounts." },
   { key: "disputes", label: "Disputes", href: "/admin/disputes", match: ["/admin/disputes"], group: "queues", countKey: "disputes", description: "Buyer and seller claims on Payluk escrow orders." },
+  { key: "deliveries", label: "Deliveries", href: "/admin/deliveries", match: ["/admin/deliveries"], group: "queues", countKey: "deliveries", description: "Courier bookings held for support, cancellations and fee flags." },
   { key: "appeals", label: "Appeals", href: "/admin/appeals", match: ["/admin/appeals"], group: "queues", countKey: "appeals", description: "Booking strike appeals from customers and businesses." },
   { key: "safety", label: "Safety alerts", href: "/admin/safety", match: ["/admin/safety", "/admin/create-alert"], group: "queues", countKey: "safetyAlerts", description: "Approve neighbour safety alerts or publish your own." },
   { key: "clubs", label: "Clubs", href: "/admin/community-review", match: ["/admin/community-review"], group: "queues", countKey: "clubs", description: "New interest clubs waiting for approval." },

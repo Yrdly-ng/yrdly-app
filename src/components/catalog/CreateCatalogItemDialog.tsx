@@ -16,6 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { PackageSizeField } from "./PackageSizeField";
+import { deliveryEnabledClient, isPackageSize } from "@/lib/marketplace/package-sizes";
 import { X, Image as ImageIcon, Loader2, PlusCircle } from "lucide-react";
 import { useState, useEffect, memo, useCallback, useMemo } from "react";
 import * as React from "react";
@@ -79,6 +81,7 @@ const getFormSchema = (existingImageCount: number) =>
     ),
     category: z.string().min(1, "Category is required."),
     in_stock: z.boolean().default(true),
+    delivery_package_size: z.string().optional(),
     quantity: z.preprocess(
       (val) =>
         val === "" || val === null || val === undefined ? 1 : Number(val),
@@ -120,6 +123,8 @@ interface FormBodyProps {
   onClose: () => void;
   categories: string[];
   businessCategory: string;
+  /** Rendered after stock when delivery is on; kept out of FormBody so it needs no delivery imports. */
+  packageSizeField?: React.ReactNode;
 }
 
 function FormBody({
@@ -134,6 +139,7 @@ function FormBody({
   onClose,
   categories,
   businessCategory,
+  packageSizeField,
 }: FormBodyProps) {
   return (
     <div className="max-w-2xl mx-auto p-4 sm:p-6 text-foreground pb-6 font-yrdly-body">
@@ -297,6 +303,8 @@ function FormBody({
                       className="bg-background border-border h-12 rounded-xl text-base"
                       {...field}
                     />
+
+            {packageSizeField}
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -510,6 +518,7 @@ const CreateCatalogItemDialogComponent = ({
       category: getCatalogCategories(businessCategory)[0],
       in_stock: true,
       quantity: 5,
+      delivery_package_size: "",
       image: undefined,
     },
   });
@@ -530,6 +539,7 @@ const CreateCatalogItemDialogComponent = ({
             category:
               itemToEdit.category || getCatalogCategories(businessCategory)[0],
             in_stock: itemToEdit.in_stock ?? true,
+            delivery_package_size: itemToEdit.delivery_package_size ?? "",
             quantity:
               itemToEdit.quantity ??
               itemToEdit.inventory_count ??
@@ -544,6 +554,7 @@ const CreateCatalogItemDialogComponent = ({
             category: getCatalogCategories(businessCategory)[0],
             in_stock: true,
             quantity: 5,
+            delivery_package_size: "",
             image: undefined,
           });
         }
@@ -566,6 +577,10 @@ const CreateCatalogItemDialogComponent = ({
 
   async function onSubmit(values: z.output<typeof formSchema>) {
     setLoading(true);
+    // Only send the column when delivery is on: it exists only after its migration.
+    const delivery = deliveryEnabledClient
+      ? { delivery_package_size: isPackageSize(values.delivery_package_size) ? values.delivery_package_size : null }
+      : {};
     try {
       let existingImages: string[] = [];
       if (itemToEdit?.images) {
@@ -596,6 +611,7 @@ const CreateCatalogItemDialogComponent = ({
             category: values.category,
             in_stock: values.in_stock,
             quantity: values.quantity,
+            ...delivery,
           },
           validImageFiles,
           existingImages,
@@ -614,6 +630,7 @@ const CreateCatalogItemDialogComponent = ({
             category: values.category,
             in_stock: values.in_stock,
             quantity: values.quantity,
+            ...delivery,
           },
           validImageFiles,
         );
@@ -649,6 +666,7 @@ const CreateCatalogItemDialogComponent = ({
     setRemovedImageIndexes,
     remainingExistingImages,
     onClose: () => handleOpenChange(false),
+    packageSizeField: deliveryEnabledClient ? <PackageSizeField form={form} /> : null,
   };
 
   const trigger = children ?? (

@@ -13,7 +13,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = await request.json().catch(() => null);
   if (!['shipped', 'delivered'].includes(body?.action)) return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   const { data: initial, error } = await supabaseAdmin.from('escrow_transactions')
-    .select('buyer_id,seller_id,status,amount,commission,metadata,payment_provider,payluk_tx_ref,payluk_escrow_id,total_amount,item_type,item_id')
+    .select('buyer_id,seller_id,status,amount,commission,metadata,payment_provider,payluk_tx_ref,payluk_escrow_id,total_amount,item_type,item_id,delivery_details')
     .eq('id', id).maybeSingle();
   if (error) return NextResponse.json({ error: 'Could not load transaction' }, { status: 500 });
   if (!initial) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
@@ -22,6 +22,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
   if (initial.status === body.action) return NextResponse.json({ success: true });
+  // A courier order is marked shipped when the courier collects it, never by hand.
+  if (shipping && initial.delivery_details?.option === 'shipbubble') {
+    return NextResponse.json({ error: 'Request a courier pickup instead. The order updates when the courier collects it.' }, { status: 409 });
+  }
 
   // Webhooks are the normal fast path. If delayed, reconcile a pending order
   // against Payluk directly; never trust the browser callback for shipment.

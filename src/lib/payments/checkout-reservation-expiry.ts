@@ -8,7 +8,7 @@ import { flagPayment } from './payment-reconciliation';
 // Keep provider-backed escrows available for four cycles; no-provider setup
 // orphans still expire after 10 minutes through the SQL cleanup worker.
 export const CHECKOUT_RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
-export const RESERVATION_SELECT = 'id,buyer_id,seller_id,item_type,status,payluk_tx_ref,payluk_escrow_id,total_amount,metadata,creating_escrow_started_at,created_at,updated_at';
+export const RESERVATION_SELECT = 'id,buyer_id,seller_id,item_type,status,payluk_tx_ref,payluk_escrow_id,amount,commission,total_amount,metadata,delivery_details,creating_escrow_started_at,created_at,updated_at';
 
 type Reservation = {
   id: string;

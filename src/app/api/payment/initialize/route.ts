@@ -12,6 +12,10 @@ import { getPaylukCustomerId } from "@/lib/payments/payluk-onboarding";
 import { expireCheckoutReservation, expireItemCheckoutReservations, reservationHasExpired, RESERVATION_SELECT } from '@/lib/payments/checkout-reservation-expiry';
 
 import { captureCampaignOrder } from "@/lib/campaigns/order-evidence";
+import { deliveryPaymentEnabled, deliveryQuoteId, readDeliveryQuote, shipbubbleQuoteConfig } from '@/lib/marketplace/shipbubble-quote';
+import { paylukAmountsMatch } from '@/lib/payments/payment-state';
+
+const DELIVERY_FEE_MODE = 'native_commission_delivery_v1';
 
 export const maxDuration = 60;
 
@@ -96,6 +100,8 @@ export async function POST(request: NextRequest) {
       price,
       buyerEmail,
       itemType = 'post',
+      deliveryQuoteToken,
+      resumeTransactionId,
     } = body as {
       itemId: string;
       buyerId: string;
@@ -103,7 +109,12 @@ export async function POST(request: NextRequest) {
       price: number;
       buyerEmail: string;
       itemType?: 'post' | 'catalog_item';
+      deliveryQuoteToken?: unknown;
+      resumeTransactionId?: unknown;
     };
+    if (deliveryQuoteToken !== undefined && (typeof deliveryQuoteToken !== 'string' || itemType !== 'catalog_item')) {
+      return NextResponse.json({ error: 'Get a new delivery quote before paying.' }, { status: 400 });
+    }
 
     const effectiveBuyerEmail = buyerEmail || user.email || `${buyerId}@placeholder.yrdly.com`;
 
@@ -244,9 +255,34 @@ export async function POST(request: NextRequest) {
     if (existing) {
       if (existing.buyer_id !== buyerId) return NextResponse.json({ error:'Item reserved by another buyer' },{ status:409 });
       if (['paid','shipped','delivered'].includes(existing.status)) return NextResponse.json({ success:true,alreadyPaid:true,transactionId:existing.id,totalAmount:existing.total_amount });
+      // A checkout keeps the delivery terms it was created with.
+      const existingDelivery = existing.metadata?.payluk_fee_mode === DELIVERY_FEE_MODE;
+      // Reopening a saved checkout by its id keeps whatever terms it was created with.
+      const sameDeliveryChoice = resumeTransactionId === existing.id || (existingDelivery
+        ? deliveryQuoteToken === existing.delivery_details?.quote
+        : deliveryQuoteToken === undefined);
+      if (existing.status === 'pending' && !sameDeliveryChoice) {
+        if (existing.payluk_escrow_id) {
+          return NextResponse.json({ error: 'Finish or wait out your existing checkout before changing how you receive this item.' }, { status: 409 });
+        }
+        // No provider resource exists yet, so the old reservation can be released and replaced.
+        const { error: abandonError } = await supabaseAdmin.rpc('abandon_checkout_reservation', { p_transaction_id: existing.id });
+        if (abandonError) throw abandonError;
+        const { data: stock, error: stockError } = await supabaseAdmin.from('catalog_items').select('in_stock').eq('id', itemId).single();
+        if (stockError || !stock) throw stockError || new Error('Could not refresh stock');
+        itemData.is_sold = !stock.in_stock;
+        existing = null;
+      }
+    }
+    if (existing) {
       if (existing.status === 'pending' && existing.payluk_escrow_id && existing.payluk_tx_ref) {
         const remote = await PaylukService.verifyEscrow(existing.payluk_tx_ref);
         const status = (remote.status || '').toUpperCase();
+        if (existing.metadata?.payluk_fee_mode === DELIVERY_FEE_MODE &&
+            (remote.id !== existing.payluk_escrow_id || !paylukAmountsMatch(existing, remote))) {
+          await flagPayment('payluk',existing.payluk_escrow_id,existing.id,'delivery_amount_mismatch');
+          return NextResponse.json({ error:'Previous checkout requires reconciliation. Contact support.' },{ status:409 });
+        }
         if (['ONGOING','COMPLETED','CLAIMED'].includes(status)) {
           await applyEscrowPayment(existing.id,'payluk',existing.payluk_escrow_id);
           return NextResponse.json({ success:true,alreadyPaid:true,transactionId:existing.id,totalAmount:existing.total_amount });
@@ -306,10 +342,30 @@ export async function POST(request: NextRequest) {
     const reservationMode = existingTxToResume?.metadata?.payluk_fee_mode;
     // Pre-cutover unfinished rows have no explicit mode; preserve their former
     // buyer-paid fee contract instead of changing terms during a retry.
-    const feeMode = existingTxToResume ? (reservationMode || 'buyer_commission_v1') : 'native_commission_v1';
-    const totalAmount = feeMode === 'buyer_commission_v1'
-      ? Math.round((authorizedPrice + commission) * 100) / 100
-      : authorizedPrice;
+    // Delivery: the buyer pays the sealed courier quote on top of the price, as a Payluk
+    // additional fee that settles to YRDLY, which pays Ship Bubble from its wallet.
+    const deliveryToken = existingTxToResume
+      ? (reservationMode === DELIVERY_FEE_MODE ? existingTxToResume.delivery_details?.quote : undefined)
+      : deliveryQuoteToken;
+    let delivery: ReturnType<typeof readDeliveryQuote> = null;
+    if (deliveryToken !== undefined) {
+      const config = shipbubbleQuoteConfig();
+      delivery = itemType === 'catalog_item' && typeof deliveryToken === 'string' && deliveryPaymentEnabled(config)
+        ? readDeliveryQuote(config, deliveryToken) : null;
+      if (!delivery || delivery.buyerId !== buyerId || delivery.itemId !== itemId ||
+          delivery.priceKobo !== Math.round(authorizedPrice * 100) ||
+          !Number.isSafeInteger(delivery.feeKobo) || delivery.feeKobo <= 0 ||
+          (!existingTxToResume && delivery.expiresAt <= Date.now())) {
+        return NextResponse.json({ error: 'Get a new delivery quote before paying.' }, { status: 409 });
+      }
+    }
+    const feeMode = delivery ? DELIVERY_FEE_MODE
+      : existingTxToResume ? (reservationMode || 'buyer_commission_v1') : 'native_commission_v1';
+    const totalAmount = delivery
+      ? (Math.round(authorizedPrice * 100) + delivery.feeKobo) / 100
+      : feeMode === 'buyer_commission_v1'
+        ? Math.round((authorizedPrice + commission) * 100) / 100
+        : authorizedPrice;
 
     // ── STEP 1: DB Reservation FIRST (Before external Payluk call) ──
     // Inserting into escrow_transactions first enforces single-buyer reservation at the DB layer
@@ -330,11 +386,20 @@ export async function POST(request: NextRequest) {
         seller_amount: authorizedPrice,
         status: EscrowStatus.PENDING,
         payment_method: PaymentMethod.CARD,
-        delivery_details: { option: DeliveryOption.FACE_TO_FACE },
+        delivery_details: delivery ? {
+          option: 'shipbubble',
+          quote: deliveryToken,
+          quote_id: deliveryQuoteId(delivery),
+          courier_name: delivery.courierName,
+          fee_kobo: delivery.feeKobo,
+          delivery_status: 'awaiting_seller',
+        } : { option: DeliveryOption.FACE_TO_FACE },
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         item_type: itemType,
-        metadata: { payluk_fee_mode: 'native_commission_v1' },
+        metadata: delivery
+          ? { payluk_fee_mode: DELIVERY_FEE_MODE, delivery_fee_kobo: delivery.feeKobo }
+          : { payluk_fee_mode: 'native_commission_v1' },
       };
 
       const { data: txData, error: txError } = await supabaseAdmin.rpc('create_checkout_reservation', { p_payload: txPayload });
@@ -342,6 +407,9 @@ export async function POST(request: NextRequest) {
       if (txError) {
         console.error("[PaymentInit] Escrow reservation insert error:", txError);
         
+        if (txError.code === '23505' && txError.message?.includes('escrow_transactions_shipbubble_quote_id')) {
+          return NextResponse.json({ error: 'Get a new delivery quote before paying.' }, { status: 409 });
+        }
         // 23505 = PostgreSQL Unique Violation (idx_escrow_transactions_single_active_post)
         if (txError.code === '23514' || txError.code === '23505' || txError.message?.includes('idx_escrow_transactions_single_active_post')) {
           return NextResponse.json(
@@ -421,7 +489,8 @@ export async function POST(request: NextRequest) {
         if (!Number.isFinite(providerFee) || providerFee < 0 || providerFee > authorizedPrice) {
           throw new Error('Invalid Payluk escrow fee. Checkout requires reconciliation.');
         }
-        if (feeMode === 'native_commission_v1' && (providerFee < commission || Number(paylukEscrow.additionalFee ?? 0) !== 0)) {
+        if ((feeMode === 'native_commission_v1' || feeMode === DELIVERY_FEE_MODE) &&
+            (providerFee < commission || Number(paylukEscrow.additionalFee ?? 0) !== 0)) {
           throw new Error('Payluk native commission configuration needs reconciliation.');
         }
         const sellerAmount = Math.round((authorizedPrice - providerFee) * 100) / 100;
@@ -431,6 +500,14 @@ export async function POST(request: NextRequest) {
         if (proceedsError || !proceedsSaved) throw new Error('Could not persist payment proceeds');
         if (feeMode === 'buyer_commission_v1' && commission > 0) {
           await PaylukService.addAdditionalFee(paylukPaymentToken,commission,setupDeadline);
+        }
+        if (delivery) {
+          await PaylukService.addAdditionalFee(paylukPaymentToken,delivery.feeKobo / 100,setupDeadline);
+          const payerTerms = await PaylukService.verifyEscrow(paylukPaymentToken,setupDeadline);
+          if (payerTerms.id !== paylukEscrowId || (payerTerms.status || '').toUpperCase() !== 'PENDING' ||
+              !paylukAmountsMatch({ amount: authorizedPrice, metadata: { payluk_fee_mode: feeMode, delivery_fee_kobo: delivery.feeKobo } }, payerTerms)) {
+            throw new Error('Could not verify the Payluk delivery fee. Checkout requires reconciliation.');
+          }
         }
       } catch (paylukError: any) {
         const verificationResponse = phoneVerificationResponse(paylukError, authenticatedBuyerId);

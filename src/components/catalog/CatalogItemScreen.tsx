@@ -242,6 +242,7 @@ export function CatalogItemScreen({
                   sellerId={business.owner_id}
                   sellerName={business.name}
                   itemType="catalog_item"
+                  deliveryPackageSize={item.delivery_package_size}
                 />
               </div>
             ) : (
