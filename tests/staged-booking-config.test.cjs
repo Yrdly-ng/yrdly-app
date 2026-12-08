@@ -1,7 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');
 const code=ts.transpileModule(fs.readFileSync('src/lib/bookings/staged-booking-config.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
 const load=env=>{const e={};new Function('exports','process',code)(e,{env});return e;};
-const env={PAYLUK_STAGED_COMMISSION_CONFIRMED:'true',QA_ENVIRONMENT:'staging',NEXT_PUBLIC_SUPABASE_URL:'https://jxgpvvehajxegeeozlnl.supabase.co',PAYLUK_SECRET_KEY:'sk_test_fixture',PAYLUK_BASE_URL:'https://staging.api.payluk.ng'};
+const env={PAYLUK_STAGED_COMMISSION_CONFIRMED:'true',QA_ENVIRONMENT:'staging',NEXT_PUBLIC_SUPABASE_URL:'https://jybuylsnbrlelulburxm.supabase.co',PAYLUK_SECRET_KEY:'sk_test_fixture',PAYLUK_BASE_URL:'https://staging.api.payluk.ng'};
 test('recovery can remain available while all new escrow creation is disabled',()=>{
  const c=load({...env,PAYLUK_STAGED_RECOVERY_ENABLED:'true'});assert.equal(c.stagedBookingPaymentsEnabled(),false);assert.equal(c.stagedBookingOperationsEnabled(),true);
  const off=load(env);assert.equal(off.stagedBookingPaymentsEnabled(),false);assert.equal(off.stagedBookingOperationsEnabled(),false);

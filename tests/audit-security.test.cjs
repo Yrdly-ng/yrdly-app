@@ -1574,7 +1574,7 @@ for (const scenario of ['success', 'provider-failure', 'commission-failure', 'on
       },
     };
     const { createTicketCheckout } = load('src/lib/events/ticket-checkout.ts', {
-      env: { QA_ENVIRONMENT:'staging',QA_EXPECTED_PROJECT_REF:'jxgpvvehajxegeeozlnl',NEXT_PUBLIC_SUPABASE_URL:'https://jxgpvvehajxegeeozlnl.supabase.co', PAYLUK_EVENT_CHECKOUT_ENABLED: 'true', PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED: 'true', PAYLUK_SECRET_KEY: 'sk_test_audit', PAYLUK_BASE_URL: 'https://staging.api.payluk.ng' },
+      env: { QA_ENVIRONMENT:'staging',QA_EXPECTED_PROJECT_REF:'jybuylsnbrlelulburxm',NEXT_PUBLIC_SUPABASE_URL:'https://jybuylsnbrlelulburxm.supabase.co', PAYLUK_EVENT_CHECKOUT_ENABLED: 'true', PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED: 'true', PAYLUK_SECRET_KEY: 'sk_test_audit', PAYLUK_BASE_URL: 'https://staging.api.payluk.ng' },
       '@/lib/supabase-admin': { supabaseAdmin: admin },
       '@/lib/payluk-onboarding': { getPaylukCustomerId: async id => { if (scenario === 'onboarding-failure') throw new Error('Phone verification required'); return 'provider-' + id; } },
       '@/lib/ticket-service': { TicketService: {} },

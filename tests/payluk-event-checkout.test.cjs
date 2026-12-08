@@ -11,7 +11,7 @@ function load(file, env = {}) {
 const file = 'src/lib/events/payluk-event-checkout.ts';
 test('refund finance activation cannot enable event withdrawals without a separate switch', () => {
   const config = 'src/lib/events/payluk-event-finance-config.ts';
-  const env = { QA_ENVIRONMENT:'staging',QA_EXPECTED_PROJECT_REF:'jxgpvvehajxegeeozlnl',NEXT_PUBLIC_SUPABASE_URL:'https://jxgpvvehajxegeeozlnl.supabase.co',PAYLUK_BASE_URL:'https://staging.api.payluk.ng',PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED:'true', PAYLUK_SECRET_KEY: 'sk_test_fixture', PAYLUK_EVENT_FINANCE_ENABLED: 'true' };
+  const env = { QA_ENVIRONMENT:'staging',QA_EXPECTED_PROJECT_REF:'jybuylsnbrlelulburxm',NEXT_PUBLIC_SUPABASE_URL:'https://jybuylsnbrlelulburxm.supabase.co',PAYLUK_BASE_URL:'https://staging.api.payluk.ng',PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED:'true', PAYLUK_SECRET_KEY: 'sk_test_fixture', PAYLUK_EVENT_FINANCE_ENABLED: 'true' };
   assert.equal(load(config, env).paylukEventFinanceEnabled(), true);
   assert.equal(load(config, env).paylukEventWithdrawalsEnabled(), false);
   const enabled = { ...env, PAYLUK_EVENT_WITHDRAWALS_ENABLED: 'true' };
@@ -24,7 +24,7 @@ test('refund finance activation cannot enable event withdrawals without a separa
   ]) assert.equal(load(config, { ...enabled, ...change }).paylukEventWithdrawalsEnabled(), false);
 });
 test('Payluk ticket checkout requires explicit staging and native commission confirmation', () => {
-  const env = { QA_ENVIRONMENT:'staging',QA_EXPECTED_PROJECT_REF:'jxgpvvehajxegeeozlnl',NEXT_PUBLIC_SUPABASE_URL:'https://jxgpvvehajxegeeozlnl.supabase.co',PAYLUK_BASE_URL:'https://staging.api.payluk.ng',PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED:'true', PAYLUK_SECRET_KEY: 'sk_test_fixture', PAYLUK_EVENT_CHECKOUT_ENABLED: 'true' };
+  const env = { QA_ENVIRONMENT:'staging',QA_EXPECTED_PROJECT_REF:'jybuylsnbrlelulburxm',NEXT_PUBLIC_SUPABASE_URL:'https://jybuylsnbrlelulburxm.supabase.co',PAYLUK_BASE_URL:'https://staging.api.payluk.ng',PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED:'true', PAYLUK_SECRET_KEY: 'sk_test_fixture', PAYLUK_EVENT_CHECKOUT_ENABLED: 'true' };
   assert.equal(load(file, env).paylukEventCheckoutEnabled(), true);
   for (const change of [
     { PAYLUK_EVENT_CHECKOUT_ENABLED: 'false' }, { PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED: 'false' },
@@ -59,7 +59,7 @@ test('live event mode requires matching database, key, host and explicit approva
  const file='src/lib/events/payluk-event-finance-config.ts';
  const env={PAYLUK_EVENT_NATIVE_COMMISSION_CONFIRMED:'true',PAYLUK_EVENT_LIVE_APPROVED:'true',PAYLUK_EVENT_EXPECTED_PROJECT_REF:'yoiyqxtpmxnrrbqqidcs',NEXT_PUBLIC_SUPABASE_URL:'https://api.yrdly.ng',PAYLUK_SECRET_KEY:'sk_live_fixture',PAYLUK_BASE_URL:'https://api.payluk.ng'};
  assert.equal(load(file,env).paylukEventEnvironment(),'live');
- for(const patch of [{PAYLUK_EVENT_LIVE_APPROVED:'false'},{QA_ENVIRONMENT:'staging'},{NEXT_PUBLIC_SUPABASE_URL:'https://jxgpvvehajxegeeozlnl.supabase.co'},{PAYLUK_SECRET_KEY:'sk_test_fixture'},{PAYLUK_BASE_URL:'https://staging.api.payluk.ng'},{PAYLUK_EVENT_EXPECTED_PROJECT_REF:'other'}])assert.equal(load(file,{...env,...patch}).paylukEventEnvironment(),null);
+ for(const patch of [{PAYLUK_EVENT_LIVE_APPROVED:'false'},{QA_ENVIRONMENT:'staging'},{NEXT_PUBLIC_SUPABASE_URL:'https://jybuylsnbrlelulburxm.supabase.co'},{PAYLUK_SECRET_KEY:'sk_test_fixture'},{PAYLUK_BASE_URL:'https://staging.api.payluk.ng'},{PAYLUK_EVENT_EXPECTED_PROJECT_REF:'other'}])assert.equal(load(file,{...env,...patch}).paylukEventEnvironment(),null);
  const config=load(file,env);assert.throws(()=>config.assertPaylukEventEnvironment({item_type:'ticket',metadata:{payluk_environment:'test',payluk_fee_mode:'native_commission_v1'}},{environment:'live'}));
  assert.doesNotThrow(()=>config.assertPaylukEventEnvironment({item_type:'ticket',metadata:{payluk_environment:'live',payluk_fee_mode:'native_commission_v1'}},{environment:'live'}));
 });

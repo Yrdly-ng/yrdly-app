@@ -10,8 +10,8 @@ export function paylukEventCheckoutEnabled(): boolean {
 export function allowStagingPaidEventWithoutPayoutAccount(): boolean {
   return process.env.PAYLUK_EVENT_ALLOW_UNLINKED_PAYOUT_STAGING === 'true' &&
     process.env.QA_ENVIRONMENT === 'staging' &&
-    process.env.QA_EXPECTED_PROJECT_REF === 'jxgpvvehajxegeeozlnl' &&
-    process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://jxgpvvehajxegeeozlnl.supabase.co' &&
+    process.env.QA_EXPECTED_PROJECT_REF === 'jybuylsnbrlelulburxm' &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://jybuylsnbrlelulburxm.supabase.co' &&
     process.env.PAYLUK_SECRET_KEY?.startsWith('sk_test_') === true &&
     process.env.PAYLUK_BASE_URL === 'https://staging.api.payluk.ng' &&
     process.env.PAYLUK_EVENT_CHECKOUT_ENABLED === 'true' &&
