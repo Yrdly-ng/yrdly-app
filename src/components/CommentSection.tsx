@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef, FormEvent } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, FormEvent } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     DropdownMenu,
@@ -17,58 +17,25 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-    AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import {
-    MoreHorizontal,
-    Heart,
-    Trash2,
-    Edit2,
-    MessageCircleMore,
-    Smile,
-    Flag,
-    Share,
-    ChevronDown,
-    CheckCircle2,
-    BadgeCheck,
-} from 'lucide-react';
+import { MoreHorizontal, Heart, Trash2, Edit2, Flag, ArrowUp, Check, X, Copy } from 'lucide-react';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase/supabase';
 import { cn } from '@/lib/shared/utils';
 import type { Post, User } from '@/types';
-import Image from 'next/image';
-
 import { motion, AnimatePresence } from 'framer-motion';
 import TextareaAutosize from 'react-textarea-autosize';
-
-/* ─── design tokens ─────────────────────────────────────────────── */
-const BG = 'var(--c-bg)';
-const CARD_BG = 'var(--c-card)';
-const FONT_RALEWAY = 'var(--font-sans)';
-const FONT_PACIFICO = "var(--font-jersey25)";
-
 import { VerifiedBadge } from '@/components/VerifiedBadge';
+import {
+    ThreadComment as Comment,
+    buildCommentTree,
+    compactAge,
+    isEchoOfPending,
+    threadRootId,
+} from '@/lib/comments/comment-thread';
 
-interface Comment {
-    id: string;
-    userId: string;
-    authorName: string;
-    authorImage: string;
-    text: string;
-    timestamp: string;
-    parentId: string | null;
-    likeCount: number;
-    isLikedByMe: boolean;
-    verifiedSeller?: boolean;
-    isVerified?: boolean;
-}
-
-const QUICK_EMOJIS = [
-    '😀', '😂', '🥹', '😍', '😎', '🤔', '😢', '😡',
-    '👍', '👎', '🙏', '👏', '🔥', '💯', '🎉', '❤️',
-    '😭', '😅', '🤣', '😳', '🥺', '😴', '🤝', '💀',
-];
+export const QUICK_REACTIONS = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'];
 
 const REPORT_REASONS = ['Spam', 'Harassment or bullying', 'Hate speech', 'Inappropriate content', 'Other'];
 
@@ -82,35 +49,41 @@ interface CommentSectionProps {
     hidePostPreview?: boolean;
 }
 
-
-/* ─── L-bracket pointer for "View Replies" ──────────────────────── */
-function Pointer({ className }: { className?: string }) {
-    return (
-        <div
-            className={[cn('w-4 h-5 flex-shrink-0', className), "border-primary"].filter(Boolean).join(" ")}
-            style={{
-                borderWidth: '0px 0px 1px 1px',
-                borderStyle: 'solid',
-                borderRadius: '0px 6px 6px 6px',
-            }}
-        />
-    );
-}
-
-/* ─── format time ──────────────────────────────────────────────── */
-function timeAgoStr(timestamp: string): string {
-    const diff = (Date.now() - new Date(timestamp).getTime()) / 1000;
-    if (diff < 60) return 'now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return `${Math.floor(diff / 86400)}d ago`;
-}
-
-/* ─── format counts ─────────────────────────────────────────────── */
 function fmt(n: number) {
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
     if (n >= 1_000) return `${(n / 1_000).toFixed(0)}k`;
     return String(n);
+}
+
+const mapRow = (c: any, liked = false, byAuthor = false): Comment => ({
+    id: c.id,
+    userId: c.user_id,
+    authorName: c.author_name,
+    authorImage: c.author_image || '',
+    text: c.text,
+    timestamp: c.timestamp,
+    parentId: c.parent_id || null,
+    likeCount: c.like_count || 0,
+    isLikedByMe: liked,
+    likedByAuthor: byAuthor,
+    verifiedSeller: c.user?.verified_seller || false,
+    isVerified: c.user?.verified_seller || c.user?.phone_verified || false,
+});
+
+function CommentSkeleton() {
+    return (
+        <div className="space-y-5 px-4 pt-4 animate-pulse" aria-label="Loading comments">
+            {['w-24', 'w-20', 'w-28', 'w-16'].map((w, i) => (
+                <div key={i} className="flex gap-3">
+                    <div className="h-8 w-8 rounded-full bg-[var(--yrdly-surface)]" />
+                    <div className="flex-1 space-y-2 pt-1">
+                        <div className={cn('h-2.5 rounded-full bg-[var(--yrdly-surface)]', w)} />
+                        <div className={cn('h-3 rounded-full bg-[var(--yrdly-surface)]', i % 2 ? 'w-3/5' : 'w-4/5')} />
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
 }
 
 export function CommentSection({
@@ -118,185 +91,222 @@ export function CommentSection({
     post,
     author,
     onCommentCountChange,
-    onClose,
     variant = 'default',
     hidePostPreview,
 }: CommentSectionProps) {
     const { user: currentUser, profile: userDetails, loading } = useAuth();
     const { toast } = useToast();
-    const inputRef = useRef<HTMLInputElement>(null);
-    const commentsScrollRef = useRef<HTMLDivElement>(null);
-
-    const scrollCommentsToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-        const container = commentsScrollRef.current;
-        if (!container) return;
-        container.scrollTo({
-            top: container.scrollHeight,
-            behavior,
-        });
-    }, []);
+    const inputRef = useRef<HTMLTextAreaElement>(null);
+    const scrollRef = useRef<HTMLDivElement>(null);
 
     const [comments, setComments] = useState<Comment[]>([]);
-    const [newComment, setNewComment] = useState('');
-    const [replyingTo, setReplyingTo] = useState<string | null>(null);
-    const [editingComment, setEditingComment] = useState<string | null>(null);
-    const [editText, setEditText] = useState('');
-    const [expandedReplies, setExpandedReplies] = useState<Set<string>>(new Set());
-    const [likedComments, setLikedComments] = useState<Set<string>>(new Set());
-    const [bookmarkedComments, setBookmarkedComments] = useState<Set<string>>(new Set());
-    const [sortMode, setSortMode] = useState<'top' | 'latest'>('latest');
-    const [sortMenuOpen, setSortMenuOpen] = useState(false);
-    const [authTimeout, setAuthTimeout] = useState(false);
-    const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+    const [loadingComments, setLoadingComments] = useState(true);
+    const [pinned, setPinned] = useState<string[]>([]);
+    const [draft, setDraft] = useState('');
+    const [replyingTo, setReplyingTo] = useState<Comment | null>(null);
+    const [editing, setEditing] = useState<Comment | null>(null);
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [reportTarget, setReportTarget] = useState<string | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<Comment | null>(null);
+    const [authTimeout, setAuthTimeout] = useState(false);
+    const [poppedHeart, setPoppedHeart] = useState<string | null>(null);
+
+    const postAuthorId = post?.user_id || author?.id || null;
+    const commentsRef = useRef(comments);
+    useEffect(() => { commentsRef.current = comments; }, [comments]);
 
     useEffect(() => {
         const t = setTimeout(() => { if (loading) setAuthTimeout(true); }, 5000);
         return () => clearTimeout(t);
     }, [loading]);
-
     const isAuthLoading = loading && !authTimeout;
 
     /* ── fetch + realtime ── */
     useEffect(() => {
         if (!postId || !currentUser) return;
-        const fetch = async () => {
+        let active = true;
+        setLoadingComments(true);
+        setPinned([]);
+        (async () => {
             const { data, error } = await supabase
                 .from('comments')
                 .select('*, user:public_profiles!comments_user_id_fkey(verified_seller, phone_verified)')
                 .eq('post_id', postId)
                 .order('timestamp', { ascending: true });
-            if (!error && data) {
-                let userLikes = new Set<string>();
-                if (data.length > 0) {
-                    const { data: likes } = await supabase
-                        .from('comment_likes')
-                        .select('comment_id')
-                        .eq('user_id', currentUser.id)
-                        .in('comment_id', data.map(c => c.id));
-                    if (likes) {
-                        likes.forEach(l => userLikes.add(l.comment_id));
-                    }
+            if (!active) return;
+            if (error || !data) { setLoadingComments(false); return; }
+            const mine = new Set<string>();
+            const byAuthor = new Set<string>();
+            const likers = [currentUser.id, postAuthorId].filter(Boolean) as string[];
+            if (data.length) {
+                const { data: likes } = await supabase
+                    .from('comment_likes')
+                    .select('comment_id, user_id')
+                    .in('user_id', likers)
+                    .in('comment_id', data.map((c) => c.id));
+                for (const l of likes || []) {
+                    if (l.user_id === currentUser.id) mine.add(l.comment_id);
+                    if (l.user_id === postAuthorId) byAuthor.add(l.comment_id);
                 }
-
-                const mapped = data.map((c: any) => ({
-                    id: c.id,
-                    userId: c.user_id,
-                    authorName: c.author_name,
-                    authorImage: c.author_image,
-                    text: c.text,
-                    timestamp: c.timestamp,
-                    parentId: c.parent_id,
-                    likeCount: c.like_count || 0,
-                    isLikedByMe: userLikes.has(c.id),
-                    verifiedSeller: c.user?.verified_seller || false,
-                    isVerified: c.user?.verified_seller || c.user?.is_verified || c.user?.phone_verified || false,
-                }));
-                setComments(mapped);
-                setLikedComments(new Set(userLikes));
-                const count = mapped.length;
-                onCommentCountChange?.(count);
             }
-        };
-        fetch();
+            if (!active) return;
+            setComments(data.map((c: any) => mapRow(c, mine.has(c.id), byAuthor.has(c.id))));
+            setLoadingComments(false);
+        })();
 
         const ch = supabase
             .channel(`comments_${postId}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'comments', filter: `post_id=eq.${postId}` }, (payload) => {
                 if (payload.eventType === 'INSERT' && payload.new) {
-                    const d = payload.new as any;
-                    const nc: Comment = { id: d.id, userId: d.user_id, authorName: d.author_name, authorImage: d.author_image, text: d.text, timestamp: d.timestamp, parentId: d.parent_id, likeCount: d.like_count || 0, isLikedByMe: false };
-                    setComments(prev => [...prev.filter(c => c.id !== nc.id), nc].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()));
-                    requestAnimationFrame(() => scrollCommentsToBottom('smooth'));
+                    const row = payload.new as any;
+                    setComments((prev) =>
+                        prev.some((c) => c.id === row.id) || isEchoOfPending(prev, row, currentUser.id)
+                            ? prev
+                            : [...prev, mapRow(row)]
+                    );
                 } else if (payload.eventType === 'UPDATE' && payload.new) {
                     const d = payload.new as any;
-                    setComments(prev => prev.map(c => c.id === d.id ? { ...c, text: d.text, likeCount: d.like_count || 0 } : c));
+                    setComments((prev) => prev.map((c) => (c.id === d.id ? { ...c, text: d.text, likeCount: d.like_count || 0 } : c)));
                 } else if (payload.eventType === 'DELETE') {
-                    setComments(prev => prev.filter(c => c.id !== payload.old.id));
+                    setComments((prev) => prev.filter((c) => c.id !== payload.old.id && c.parentId !== payload.old.id));
                 }
             })
             .subscribe();
-        return () => { supabase.removeChannel(ch); };
-    }, [postId, currentUser, onCommentCountChange, scrollCommentsToBottom]);
+        return () => { active = false; supabase.removeChannel(ch); };
+    }, [postId, currentUser, postAuthorId]);
 
-    const isFirstSync = useRef(true);
+    // The visible count follows the list, including comments still posting.
     useEffect(() => {
-        if (isFirstSync.current) { isFirstSync.current = false; return; }
-        onCommentCountChange?.(comments.length);
-    }, [comments.length, onCommentCountChange]);
+        if (!loadingComments) onCommentCountChange?.(comments.filter((c) => c.status !== 'failed').length);
+    }, [comments, loadingComments, onCommentCountChange]);
 
     useEffect(() => {
-        if (replyingTo && inputRef.current) inputRef.current.focus();
-    }, [replyingTo]);
+        if (editing) {
+            setDraft(editing.text);
+            requestAnimationFrame(() => inputRef.current?.focus());
+        }
+    }, [editing]);
 
-    const handlePostComment = useCallback(async (e: FormEvent) => {
-        e.preventDefault();
-        if (!currentUser || !userDetails || !newComment.trim()) return;
-        const text = newComment.trim();
-        const parentId = replyingTo;
+    /* ── posting: instant, with "Posting…", then confirmed or retryable ── */
+    const persist = useCallback(async (tempId: string, text: string, parentId: string | null) => {
+        if (!currentUser) return;
+        const authorName = userDetails?.name || userDetails?.email || 'Anonymous';
+        const { data, error } = await supabase
+            .from('comments')
+            .insert({ post_id: postId, user_id: currentUser.id, author_name: authorName, author_image: userDetails?.avatar_url || '', text, parent_id: parentId })
+            .select()
+            .single();
+        if (error || !data) {
+            setComments((prev) => prev.map((c) => (c.id === tempId ? { ...c, status: 'failed' } : c)));
+            return;
+        }
+        setComments((prev) => prev.filter((c) => c.id !== data.id).map((c) => (c.id === tempId ? mapRow({ ...data, user: { phone_verified: userDetails?.phone_verified } }) : c)));
+        setPinned((prev) => prev.map((id) => (id === tempId ? data.id : id)));
+        try {
+            const { NotificationTriggers } = await import('@/lib/notifications/notification-triggers');
+            await Promise.all([
+                NotificationTriggers.onPostCommented(postId, currentUser.id),
+                NotificationTriggers.onMentionsInContent(currentUser.id, postId, text),
+            ]);
+        } catch { /* notifications are best effort */ }
+    }, [currentUser, userDetails, postId]);
 
-        const optimistic: Comment = {
-            id: `temp-${Date.now()}`,
+    const saveEdit = useCallback(async (comment: Comment, text: string) => {
+        if (text === comment.text) return;
+        setComments((prev) => prev.map((c) => (c.id === comment.id ? { ...c, text } : c)));
+        const { error } = await supabase.from('comments').update({ text }).eq('id', comment.id);
+        if (error) {
+            setComments((prev) => prev.map((c) => (c.id === comment.id ? { ...c, text: comment.text } : c)));
+            toast({ variant: 'destructive', title: 'Edit not saved', description: 'Try again in a moment.' });
+        }
+    }, [toast]);
+
+    const handleSubmit = useCallback((e?: FormEvent) => {
+        e?.preventDefault();
+        const text = draft.trim();
+        if (!currentUser || !text) return;
+        setDraft('');
+        if (editing) {
+            setEditing(null);
+            void saveEdit(editing, text);
+            return;
+        }
+        const parentId = replyingTo ? threadRootId(replyingTo) : null;
+        const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        setComments((prev) => [...prev, {
+            id: tempId,
             userId: currentUser.id,
-            authorName: userDetails.name || userDetails.email || 'Anonymous',
-            authorImage: userDetails.avatar_url || '',
+            authorName: userDetails?.name || userDetails?.email || 'Anonymous',
+            authorImage: userDetails?.avatar_url || '',
             text,
             timestamp: new Date().toISOString(),
-            parentId: parentId || null,
+            parentId,
             likeCount: 0,
             isLikedByMe: false,
-        };
-        setComments(prev => [...prev, optimistic]);
-        setNewComment('');
-        setReplyingTo(null);
-        requestAnimationFrame(() => scrollCommentsToBottom('smooth'));
-
-        try {
-            const { data, error } = await supabase.from('comments').insert({ post_id: postId, user_id: currentUser.id, author_name: optimistic.authorName, author_image: optimistic.authorImage, text, parent_id: parentId || null }).select().single();
-            if (error) throw error;
-            setComments(prev => prev.map(c => c.id === optimistic.id ? { id: data.id, userId: data.user_id, authorName: data.author_name, authorImage: data.author_image, text: data.text, timestamp: data.timestamp, parentId: data.parent_id, likeCount: 0, isLikedByMe: false } : c));
-            if (onCommentCountChange) {
-                const { data: pr } = await supabase.from('posts').select('comment_count').eq('id', postId).single();
-                if (pr) { onCommentCountChange(pr.comment_count || 0); }
-            }
-            try {
-                const { NotificationTriggers } = await import('@/lib/notifications/notification-triggers');
-                await Promise.all([
-                    NotificationTriggers.onPostCommented(postId, currentUser.id),
-                    NotificationTriggers.onMentionsInContent(currentUser.id, postId, text),
-                ]);
-            } catch {}
-        } catch {
-            setComments(prev => prev.filter(c => c.id !== optimistic.id));
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not post comment.' });
+            isVerified: !!userDetails?.phone_verified,
+            status: 'pending',
+        }]);
+        if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
+        else {
+            setPinned((prev) => [tempId, ...prev]);
+            requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' }));
         }
-    }, [currentUser, userDetails, newComment, postId, replyingTo, toast, onCommentCountChange]);
+        setReplyingTo(null);
+        void persist(tempId, text, parentId);
+    }, [draft, currentUser, userDetails, editing, replyingTo, persist, saveEdit]);
 
-    const insertEmoji = useCallback((emoji: string) => {
-        const el = inputRef.current as unknown as HTMLTextAreaElement | null;
+    const retry = useCallback((comment: Comment) => {
+        setComments((prev) => prev.map((c) => (c.id === comment.id ? { ...c, status: 'pending' } : c)));
+        void persist(comment.id, comment.text, comment.parentId);
+    }, [persist]);
+
+    const addReaction = useCallback((emoji: string) => {
+        const el = inputRef.current;
         if (el && typeof el.selectionStart === 'number') {
             const start = el.selectionStart;
             const end = el.selectionEnd ?? start;
-            setNewComment(prev => prev.slice(0, start) + emoji + prev.slice(end));
-            setTimeout(() => { el.focus(); el.selectionStart = el.selectionEnd = start + emoji.length; }, 0);
+            setDraft((prev) => prev.slice(0, start) + emoji + prev.slice(end));
+            requestAnimationFrame(() => { el.focus(); el.selectionStart = el.selectionEnd = start + emoji.length; });
         } else {
-            setNewComment(prev => prev + emoji);
+            setDraft((prev) => prev + emoji);
         }
-        setShowEmojiPicker(false);
     }, []);
 
-    const handleReportComment = useCallback(async (commentId: string, reason: string) => {
+    const handleLike = useCallback(async (comment: Comment) => {
+        if (!currentUser || comment.status) return;
+        const liked = !comment.isLikedByMe;
+        const apply = (on: boolean) => setComments((prev) => prev.map((c) => c.id === comment.id ? {
+            ...c,
+            isLikedByMe: on,
+            likeCount: Math.max(0, c.likeCount + (on ? 1 : -1)),
+            likedByAuthor: currentUser.id === postAuthorId ? on : c.likedByAuthor,
+        } : c));
+        apply(liked);
+        if (liked) { setPoppedHeart(comment.id); setTimeout(() => setPoppedHeart(null), 350); }
+        // A database trigger keeps comments.like_count in step with comment_likes.
+        const { error } = liked
+            ? await supabase.from('comment_likes').insert({ comment_id: comment.id, user_id: currentUser.id })
+            : await supabase.from('comment_likes').delete().eq('comment_id', comment.id).eq('user_id', currentUser.id);
+        if (error) apply(!liked);
+    }, [currentUser, postAuthorId]);
+
+    const handleDelete = useCallback(async (comment: Comment) => {
+        setDeleteTarget(null);
+        const snapshot = commentsRef.current;
+        setComments((prev) => prev.filter((c) => c.id !== comment.id && c.parentId !== comment.id));
+        if (comment.status === 'failed') return;
+        const { error } = await supabase.from('comments').delete().eq('id', comment.id).eq('user_id', currentUser?.id ?? '');
+        if (error) {
+            setComments(snapshot);
+            toast({ variant: 'destructive', title: 'Could not delete comment' });
+        }
+    }, [currentUser?.id, toast]);
+
+    const handleReport = useCallback(async (commentId: string, reason: string) => {
         if (!currentUser) return;
         try {
-            const { error: primaryErr } = await supabase.from('comment_reports').insert({
-                comment_id: commentId,
-                post_id: postId,
-                reporter_id: currentUser.id,
-                reason,
-            });
-
+            const { error: primaryErr } = await supabase.from('comment_reports').insert({ comment_id: commentId, post_id: postId, reporter_id: currentUser.id, reason });
             if (primaryErr) {
-                console.warn('[CommentSection] comment_reports insert failed, falling back to reports table:', primaryErr.message);
                 const { error: fallbackErr } = await supabase.from('reports').insert({
                     reporter_id: currentUser.id,
                     user_id: currentUser.id,
@@ -307,477 +317,283 @@ export function CommentSection({
                 });
                 if (fallbackErr) throw fallbackErr;
             }
-
-            setComments(prev => prev.filter(c => c.id !== commentId));
+            setComments((prev) => prev.filter((c) => c.id !== commentId));
             setReportTarget(null);
             toast({ title: 'Comment reported', description: "Thanks, we'll review it." });
-        } catch (err: any) {
-            console.error('[CommentSection] Report submission error:', err);
+        } catch {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not submit report.' });
         }
     }, [currentUser, postId, toast]);
 
-    const handleLikeComment = useCallback(async (commentId: string) => {
-        if (!currentUser) return;
-        const isLiked = likedComments.has(commentId);
-
-        // Optimistic UI update
-        if (isLiked) {
-            setLikedComments(prev => { const s = new Set(prev); s.delete(commentId); return s; });
-            setComments(prev => prev.map(c => c.id === commentId ? { ...c, likeCount: Math.max(0, c.likeCount - 1), isLikedByMe: false } : c));
-        } else {
-            setLikedComments(prev => new Set(prev).add(commentId));
-            setComments(prev => prev.map(c => c.id === commentId ? { ...c, likeCount: c.likeCount + 1, isLikedByMe: true } : c));
-        }
-
-        try {
-            if (isLiked) {
-                const { error } = await supabase.from('comment_likes').delete().eq('comment_id', commentId).eq('user_id', currentUser.id);
-                if (error) throw error;
-            } else {
-                const { error } = await supabase.from('comment_likes').insert({ comment_id: commentId, user_id: currentUser.id });
-                if (error) throw error;
-            }
-        } catch {
-            // Revert on failure
-            if (isLiked) {
-                setLikedComments(prev => new Set(prev).add(commentId));
-                setComments(prev => prev.map(c => c.id === commentId ? { ...c, likeCount: c.likeCount + 1, isLikedByMe: true } : c));
-            } else {
-                setLikedComments(prev => { const s = new Set(prev); s.delete(commentId); return s; });
-                setComments(prev => prev.map(c => c.id === commentId ? { ...c, likeCount: Math.max(0, c.likeCount - 1), isLikedByMe: false } : c));
-            }
-        }
-    }, [currentUser, likedComments]);
-
-    const toggleBookmark = useCallback((commentId: string) => {
-        setBookmarkedComments(prev => {
-            const s = new Set(prev);
-            if (s.has(commentId)) s.delete(commentId); else s.add(commentId);
-            return s;
-        });
+    const startReply = useCallback((comment: Comment) => {
+        setEditing(null);
+        setReplyingTo(comment);
+        requestAnimationFrame(() => inputRef.current?.focus());
     }, []);
 
-    const handleDeleteComment = useCallback(async (commentId: string) => {
-        if (!currentUser) return;
-        try {
-            const { error } = await supabase.from('comments').delete().eq('id', commentId).eq('user_id', currentUser.id);
-            if (error) throw error;
-            if (onCommentCountChange) {
-                const { data: pr } = await supabase.from('posts').select('comment_count').eq('id', postId).single();
-                if (pr) { onCommentCountChange(pr.comment_count || 0); }
-            }
-            toast({ title: 'Comment deleted' });
-        } catch { toast({ variant: 'destructive', title: 'Error', description: 'Could not delete comment.' }); }
-    }, [currentUser, postId, toast, onCommentCountChange]);
-
-    const toggleReplies = useCallback((id: string) => {
-        setExpandedReplies(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
+    const toggleThread = useCallback((id: string) => {
+        setExpanded((prev) => { const s = new Set(prev); if (s.has(id)) s.delete(id); else s.add(id); return s; });
     }, []);
 
-    const parentComments = comments.filter(c => !c.parentId);
-    const sortedParentComments = parentComments.toSorted((a, b) => {
-        if (sortMode === 'top') {
-            return b.likeCount - a.likeCount;
-        }
-        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-    });
-    const repliesByParent = comments.reduce((acc, c) => {
-        if (c.parentId) { if (!acc[c.parentId]) acc[c.parentId] = []; acc[c.parentId].push(c); }
-        return acc;
-    }, {} as Record<string, Comment[]>);
+    const { roots, replies } = useMemo(() => buildCommentTree(comments, pinned), [comments, pinned]);
 
-    /* ── single comment row ─────────────────────────────────────── */
-    const renderComment = useCallback((comment: Comment, depth: number = 0, parentAuthorName?: string) => {
-        const replies = repliesByParent[comment.id] || [];
-        const hasReplies = replies.length > 0;
-        const showReplies = expandedReplies.has(comment.id);
-        const isLiked = likedComments.has(comment.id);
-        const isBookmarked = bookmarkedComments.has(comment.id);
-        const replyCount = replies.length;
-        const isReply = depth > 0;
-
+    /* ── one comment, Instagram layout: text left, heart and count right ── */
+    const renderComment = (comment: Comment, isReply = false) => {
+        const thread = replies[comment.id] || [];
+        const isOpen = expanded.has(comment.id);
+        const isOwn = currentUser?.id === comment.userId;
+        const isAuthor = !!postAuthorId && comment.userId === postAuthorId;
         return (
-            <motion.div 
-                initial={{ opacity: 0, y: 10 }} 
-                animate={{ opacity: 1, y: 0 }} 
-                exit={{ opacity: 0, scale: 0.95 }}
-                key={comment.id} 
-                className="flex gap-3 pt-2"
+            <motion.div
+                key={comment.id}
+                layout="position"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, height: 0 }}
+                className={cn(isReply ? 'pl-11 pt-3' : 'pt-4')}
             >
-                {/* Avatar (connector now lives on the replies wrapper below, so it runs straight down) */}
-                <div className="flex flex-col items-center gap-0 flex-shrink-0">
-                    <Avatar className={cn(isReply ? "h-7 w-7" : "h-8 w-8")}>
+                <div className={cn('group flex items-start gap-3', comment.status === 'pending' && 'opacity-60')}>
+                    <Avatar className={cn('flex-shrink-0', isReply ? 'h-6 w-6' : 'h-8 w-8')}>
                         <AvatarImage src={comment.authorImage} />
-                        <AvatarFallback className="text-xs bg-primary text-primary-foreground">{comment.authorName?.charAt(0)}</AvatarFallback>
+                        <AvatarFallback className="text-[0.6875rem] bg-[var(--yrdly-g)] text-[#050505] font-bold">{comment.authorName?.charAt(0)}</AvatarFallback>
                     </Avatar>
-                </div>
 
-                {/* Content */}
-                <div className="flex-1 min-w-0 pb-1">
-                    {/* Header + Text */}
-                    <div className="mb-0.5">
-                        <div className="flex items-center gap-1.5">
-                            <span className="text-[0.875rem] font-bold text-foreground leading-tight truncate">
-                                {comment.authorName}
-                            </span>
+                    <div
+                        className="flex-1 min-w-0"
+                        onDoubleClick={() => { if (!comment.isLikedByMe) void handleLike(comment); }}
+                    >
+                        <div className="flex items-center gap-1 text-[0.75rem] leading-tight min-w-0">
+                            <span className="font-semibold text-[0.8125rem] text-foreground truncate">{comment.authorName}</span>
                             {(comment.isVerified || comment.verifiedSeller) && (
-                                <VerifiedBadge size={14} type={comment.verifiedSeller ? 'seller' : 'user'} />
+                                <VerifiedBadge size={12} type={comment.verifiedSeller ? 'seller' : 'user'} />
                             )}
-                            <span className="text-[0.75rem] text-muted-foreground font-light leading-tight whitespace-nowrap ml-0.5">
-                                {timeAgoStr(comment.timestamp)}
-                            </span>
+                            {comment.status !== 'pending' && <span className="text-[var(--yrdly-label)] whitespace-nowrap ml-0.5">{compactAge(comment.timestamp)}</span>}
+                            {isAuthor && <span className="text-[var(--yrdly-label)] whitespace-nowrap">· Author</span>}
+                            {comment.likedByAuthor && !isAuthor && (
+                                <span className="text-[var(--yrdly-label)] whitespace-nowrap inline-flex items-center gap-0.5">
+                                    · <Heart className="w-2.5 h-2.5 fill-red-500 text-red-500" /> by author
+                                </span>
+                            )}
                         </div>
-                        {isReply && parentAuthorName && (
-                            <p className="text-[0.75rem] text-muted-foreground mb-0.5">
-                                Replying to <span className="text-primary">@{parentAuthorName.replace(/\s+/g, '')}</span>
-                            </p>
-                        )}
-                        {editingComment === comment.id ? (
-                            <form onSubmit={async (e) => {
-                                e.preventDefault();
-                                if (!currentUser || !editText.trim()) return;
-                                try { await supabase.from('comments').update({ text: editText.trim() }).eq('id', comment.id); setEditingComment(null); } catch { }
-                            }} className="flex gap-2 mt-1">
-                                <input value={editText} onChange={e => setEditText(e.target.value)} className="flex-1 bg-transparent text-foreground text-sm outline-none border-b border-border" />
-                                <button type="submit" className="text-xs text-primary font-semibold">Save</button>
-                                <button type="button" onClick={() => setEditingComment(null)} className="text-xs text-muted-foreground">Cancel</button>
-                            </form>
-                        ) : (
-                            <>
-                                {comment.text && (
-                                    <p className="text-[0.875rem] font-normal text-foreground leading-[1.3] mt-0.5 break-words whitespace-pre-wrap">
-                                        {comment.text}
-                                    </p>
-                                )}
-                            </>
-                        )}
-                    </div>
 
-                    {/* Inline quick-action toolbar: Like / Reply / Share */}
-                    <div className="flex items-center gap-5 mt-1.5">
-                        <motion.button 
-                            whileTap={{ scale: 1.3 }}
-                            onClick={() => handleLikeComment(comment.id)} 
-                            className="flex items-center gap-1.5 group"
-                        >
-                            <Heart className={cn("w-3.5 h-3.5 transition-colors", isLiked ? "fill-[var(--yrdly-action)] text-[var(--yrdly-action)]" : "text-muted-foreground group-hover:text-[var(--yrdly-action)]")} />
-                            {comment.likeCount > 0 && <span className={cn("text-xs font-medium transition-colors", isLiked ? "text-[var(--yrdly-action)]" : "text-muted-foreground")}>{fmt(comment.likeCount)}</span>}
-                        </motion.button>
+                        <p className="text-[0.875rem] text-foreground leading-[1.35] mt-0.5 break-words whitespace-pre-wrap">{comment.text}</p>
 
-                        <button
-                            onClick={() => setReplyingTo(comment.id)}
-                            className="flex items-center gap-1.5 group"
-                        >
-                            <MessageCircleMore className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
-                            {replyCount > 0 && <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">{fmt(replyCount)}</span>}
-                        </button>
-
-                        <motion.button
-                            whileTap={{ scale: 1.2 }}
-                            onClick={() => toggleBookmark(comment.id)}
-                            className="flex items-center gap-1.5 group"
-                        >
-                            <Share className={cn("w-3.5 h-3.5 transition-colors", isBookmarked ? "text-primary" : "text-muted-foreground group-hover:text-primary")} />
-                        </motion.button>
-
-                        {/* Own comment menu */}
-                        {currentUser?.id === comment.userId && (
-                            <AlertDialog>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <button className="text-muted-foreground hover:text-foreground ml-auto">
-                                            <MoreHorizontal className="h-4 w-4" />
-                                        </button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="bg-card border-border rounded-2xl shadow-xl min-w-[150px] p-1.5">
-                                        <DropdownMenuItem onClick={() => { setEditingComment(comment.id); setEditText(comment.text); }} className="text-foreground focus:bg-accent rounded-xl cursor-pointer py-2 px-3 text-sm font-medium">
-                                            <Edit2 className="mr-2 h-4 w-4" /> Edit
-                                        </DropdownMenuItem>
-                                        <AlertDialogTrigger asChild>
-                                            <DropdownMenuItem className="text-red-400 focus:text-red-400 focus:bg-red-500/10 rounded-xl cursor-pointer py-2 px-3 text-sm font-medium">
-                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                        <div className="flex items-center gap-4 mt-1.5 text-[0.75rem] font-semibold">
+                            {comment.status === 'pending' ? (
+                                <span className="text-[var(--yrdly-label)]">Posting…</span>
+                            ) : comment.status === 'failed' ? (
+                                <>
+                                    <button onClick={() => retry(comment)} className="text-red-500 hover:underline">Couldn’t post. Retry</button>
+                                    <button onClick={() => handleDelete(comment)} className="text-[var(--yrdly-label)] hover:text-foreground">Discard</button>
+                                </>
+                            ) : (
+                                <>
+                                    <button onClick={() => startReply(comment)} className="text-[var(--yrdly-muted)] hover:text-foreground">Reply</button>
+                                    {isOwn && <button onClick={() => { setReplyingTo(null); setEditing(comment); }} className="text-[var(--yrdly-muted)] hover:text-foreground">Edit</button>}
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <button aria-label="More options" className="text-[var(--yrdly-label)] hover:text-foreground md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity">
+                                                <MoreHorizontal className="h-4 w-4" />
+                                            </button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start" className="bg-card border-border rounded-2xl shadow-xl min-w-[150px] p-1.5">
+                                            <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(comment.text)} className="rounded-xl cursor-pointer py-2 px-3 text-sm font-medium">
+                                                <Copy className="mr-2 h-4 w-4" /> Copy
                                             </DropdownMenuItem>
-                                        </AlertDialogTrigger>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                                <AlertDialogContent className="bg-card border-border text-foreground rounded-[24px] max-w-[400px]">
-                                    <AlertDialogHeader className="text-center">
-                                        <AlertDialogTitle>Delete comment?</AlertDialogTitle>
-                                        <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter className="flex-col sm:flex-col gap-2 mt-4">
-                                        <AlertDialogAction onClick={() => handleDeleteComment(comment.id)} className="w-full bg-red-600 hover:bg-red-700 text-primary-foreground rounded-[14px] h-12 font-semibold">Delete</AlertDialogAction>
-                                        <AlertDialogCancel className="w-full mt-0 bg-transparent hover:bg-accent text-foreground border border-border rounded-[14px] h-12 font-semibold">Cancel</AlertDialogCancel>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
-                        )}
-
-                        {/* Other users' comment menu: Report */}
-                        {currentUser?.id !== comment.userId && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <button className="text-muted-foreground hover:text-foreground ml-auto">
-                                        <MoreHorizontal className="h-4 w-4" />
-                                    </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="bg-card border-border rounded-2xl shadow-xl min-w-[150px] p-1.5">
-                                    <DropdownMenuItem onClick={() => setReportTarget(comment.id)} className="text-red-400 focus:text-red-400 focus:bg-red-500/10 rounded-xl cursor-pointer py-2 px-3 text-sm font-medium">
-                                        <Flag className="mr-2 h-4 w-4" /> Report
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
+                                            {isOwn ? (
+                                                <DropdownMenuItem onClick={() => setDeleteTarget(comment)} className="text-red-500 focus:text-red-500 focus:bg-red-500/10 rounded-xl cursor-pointer py-2 px-3 text-sm font-medium">
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                </DropdownMenuItem>
+                                            ) : (
+                                                <DropdownMenuItem onClick={() => setReportTarget(comment.id)} className="text-red-500 focus:text-red-500 focus:bg-red-500/10 rounded-xl cursor-pointer py-2 px-3 text-sm font-medium">
+                                                    <Flag className="mr-2 h-4 w-4" /> Report
+                                                </DropdownMenuItem>
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </>
+                            )}
+                        </div>
                     </div>
 
-                    {/* View Replies — shown for ANY comment with replies, at any depth, like Instagram */}
-                    {hasReplies && (
+                    {!comment.status && (
                         <button
-                            onClick={() => toggleReplies(comment.id)}
-                            className="flex items-center gap-2 mt-2"
+                            onClick={() => handleLike(comment)}
+                            aria-label={comment.isLikedByMe ? 'Unlike comment' : 'Like comment'}
+                            aria-pressed={comment.isLikedByMe}
+                            className="w-7 flex-shrink-0 flex flex-col items-center pt-1.5 text-[var(--yrdly-label)] hover:text-foreground"
                         >
-                            <div className="w-6 h-[1px] bg-border" />
-                            <span className="text-[0.8125rem] font-semibold text-muted-foreground hover:text-foreground transition-colors">
-                                {showReplies ? 'Hide' : 'View'} replies ({replyCount})
-                            </span>
+                            <motion.span animate={poppedHeart === comment.id ? { scale: [1, 1.35, 1] } : { scale: 1 }} transition={{ duration: 0.3 }}>
+                                <Heart className={cn('w-[0.875rem] h-[0.875rem]', comment.isLikedByMe && 'fill-red-500 text-red-500')} />
+                            </motion.span>
+                            {comment.likeCount > 0 && <span className="text-[0.6875rem] mt-0.5">{fmt(comment.likeCount)}</span>}
                         </button>
-                    )}
-
-                    {/* Replies list — stacked straight down, no horizontal indent */}
-                    {showReplies && hasReplies && (
-                        <div className="mt-2 flex flex-col gap-1">
-                            <AnimatePresence initial={false}>
-                                {replies.map(reply => renderComment(reply, depth + 1, comment.authorName))}
-                            </AnimatePresence>
-                        </div>
                     )}
                 </div>
+
+                {thread.length > 0 && isOpen && (
+                    <AnimatePresence initial={false}>
+                        {thread.map((reply) => renderComment(reply, true))}
+                    </AnimatePresence>
+                )}
+                {thread.length > 0 && (
+                    <button onClick={() => toggleThread(comment.id)} className="flex items-center gap-3 mt-3 ml-11 text-[0.75rem] font-semibold text-[var(--yrdly-muted)] hover:text-foreground">
+                        <span className="w-6 h-px bg-[var(--yrdly-label)]" />
+                        {isOpen ? 'Hide replies' : `View ${thread.length} more ${thread.length === 1 ? 'reply' : 'replies'}`}
+                    </button>
+                )}
             </motion.div>
         );
-    }, [repliesByParent, expandedReplies, likedComments, bookmarkedComments, currentUser, handleLikeComment, toggleBookmark, handleDeleteComment, toggleReplies, editingComment, editText]); // setReportTarget is a stable setState fn, safe to omit
+    };
 
-    /* ── guards ─────────────────────────────────────────────────── */
-    if (isAuthLoading) return <div className="p-4 text-center text-muted-foreground text-sm" style={{ fontFamily: FONT_RALEWAY }}>Loading comments…</div>;
-    if (!currentUser) return <div className="p-4 text-center text-muted-foreground text-sm" style={{ fontFamily: FONT_RALEWAY }}>Sign in to view comments.</div>;
+    if (isAuthLoading) return <CommentSkeleton />;
+    if (!currentUser) return <div className="p-4 text-center text-muted-foreground text-sm">Sign in to view comments.</div>;
 
-    const isInline = variant === 'inline';
+    const banner = editing ? 'Editing your comment' : replyingTo ? `Replying to ${replyingTo.authorName}` : null;
+    const hasText = draft.trim().length > 0;
 
-    /* ── sort dropdown header ───────────────────────────────────── */
-    const sortHeader = (
-        <div className="relative flex-shrink-0 px-4 pt-2 pb-1">
-            <button
-                onClick={() => setSortMenuOpen(o => !o)}
-                className="flex items-center gap-1 text-[0.8125rem] font-semibold text-foreground"
-                style={{ fontFamily: FONT_RALEWAY }}
-            >
-                {sortMode === 'top' ? 'Top Replies' : 'Latest Replies'}
-                <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", sortMenuOpen && "rotate-180")} />
-            </button>
-            {sortMenuOpen && (
-                <div
-                    className="absolute left-4 top-full mt-1 z-20 rounded-xl overflow-hidden shadow-xl border border-border bg-card min-w-[160px]"
-                >
-                    <button
-                        onClick={() => { setSortMode('top'); setSortMenuOpen(false); }}
-                        className={cn(
-                            "w-full text-left px-3 py-2 text-sm font-medium hover:bg-accent transition-colors",
-                            sortMode === 'top' ? "text-primary" : "text-foreground"
-                        )}
-                    >
-                        Top Replies
-                    </button>
-                    <button
-                        onClick={() => { setSortMode('latest'); setSortMenuOpen(false); }}
-                        className={cn(
-                            "w-full text-left px-3 py-2 text-sm font-medium hover:bg-accent transition-colors",
-                            sortMode === 'latest' ? "text-primary" : "text-foreground"
-                        )}
-                    >
-                        Latest Replies
+    const composer = (
+        <div className="flex-shrink-0 w-full bg-background/95 backdrop-blur-xl border-t border-[var(--yrdly-glass-border)] px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] z-20">
+            {banner ? (
+                <div className="mb-2 flex items-center justify-between rounded-xl bg-[var(--yrdly-surface)] px-3 py-1.5 text-xs text-[var(--yrdly-muted)]">
+                    <span className="truncate">{banner}</span>
+                    <button type="button" aria-label="Cancel" onClick={() => { setReplyingTo(null); if (editing) { setEditing(null); setDraft(''); } }} className="hover:text-foreground">
+                        <X className="w-3.5 h-3.5" />
                     </button>
                 </div>
-            )}
-        </div>
-    );
-
-    /* ── comment input box (X-style composer) ──────────────────── */
-    const inputBox = (
-        <div className="flex flex-col w-full">
-            {replyingTo && (
-                <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground font-medium px-2">
-                    <span>Replying to {comments.find(c => c.id === replyingTo)?.authorName}</span>
-                    <button onClick={() => setReplyingTo(null)} className="hover:text-foreground font-semibold">Cancel</button>
+            ) : (
+                <div className="mb-2 flex items-center justify-between px-2">
+                    {QUICK_REACTIONS.map((emoji) => (
+                        <button key={emoji} type="button" onClick={() => addReaction(emoji)} aria-label={`Add ${emoji}`} className="text-[1.375rem] leading-none transition-transform hover:scale-125 active:scale-90">
+                            {emoji}
+                        </button>
+                    ))}
                 </div>
             )}
-            <form onSubmit={handlePostComment} className="flex flex-col w-full">
-                <div className="flex items-start gap-3 w-full">
-                    <Avatar className="h-9 w-9 flex-shrink-0">
-                        <AvatarImage src={userDetails?.avatar_url} />
-                        <AvatarFallback className="text-xs bg-primary text-primary-foreground">{userDetails?.name?.charAt(0) || 'U'}</AvatarFallback>
-                    </Avatar>
+            <form onSubmit={handleSubmit} className="flex items-center gap-2.5">
+                <Avatar className="h-8 w-8 flex-shrink-0">
+                    <AvatarImage src={userDetails?.avatar_url} />
+                    <AvatarFallback className="text-xs bg-[var(--yrdly-g)] text-[#050505] font-bold">{userDetails?.name?.charAt(0) || 'U'}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1 flex items-center rounded-[22px] border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-surface)] pl-4 pr-1 py-1 min-h-[42px]">
                     <TextareaAutosize
-                        ref={inputRef as any}
-                        value={newComment}
-                        onChange={e => setNewComment(e.target.value)}
-                        placeholder={replyingTo ? 'Post your reply' : 'Post your reply'}
+                        ref={inputRef}
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        placeholder={editing ? 'Edit your comment…' : replyingTo ? `Reply to ${replyingTo.authorName}…` : 'Join the conversation…'}
+                        aria-label="Write a comment"
                         minRows={1}
                         maxRows={5}
-                        onKeyDown={e => {
+                        maxLength={500}
+                        onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                                 e.preventDefault();
-                                handlePostComment(e);
+                                handleSubmit();
                             }
+                            if (e.key === 'Escape' && (editing || replyingTo)) { setEditing(null); setReplyingTo(null); setDraft(''); }
                         }}
-                        className="flex-1 bg-transparent pt-2 text-[0.9375rem] text-foreground outline-none placeholder:text-muted-foreground resize-none"
+                        className="flex-1 bg-transparent py-1.5 text-[0.9375rem] text-foreground outline-none placeholder:text-[var(--yrdly-label)] resize-none"
                     />
-                </div>
-
-                {/* Icon toolbar + pill Reply button, flush left like X */}
-                <div className="flex items-center justify-between mt-2 relative">
-                    <div className="flex items-center gap-1">
-                        <div className="relative">
-                            <button
-                                type="button"
-                                onClick={() => setShowEmojiPicker(v => !v)}
-                                className="p-1.5 rounded-full text-primary hover:bg-primary/10 transition-colors"
+                    <AnimatePresence>
+                        {hasText && (
+                            <motion.button
+                                type="submit"
+                                initial={{ scale: 0, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                exit={{ scale: 0, opacity: 0 }}
+                                transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                                aria-label={editing ? 'Save comment' : 'Post comment'}
+                                className="ml-1.5 h-8 w-8 flex-shrink-0 rounded-full bg-[var(--yrdly-action)] text-[var(--yrdly-dark)] flex items-center justify-center"
                             >
-                                <Smile className="w-[1.125rem] h-[1.125rem]" />
-                            </button>
-                            {showEmojiPicker && (
-                                <div className="absolute bottom-9 left-0 z-20 grid grid-cols-8 gap-1 p-2 bg-card border border-border rounded-2xl shadow-xl w-[15.5rem]">
-                                    {QUICK_EMOJIS.map(emoji => (
-                                        <button
-                                            key={emoji}
-                                            type="button"
-                                            onClick={() => insertEmoji(emoji)}
-                                            className="text-lg leading-none p-1 rounded-lg hover:bg-accent"
-                                        >
-                                            {emoji}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                    <button
-                        type="submit"
-                        disabled={!newComment.trim()}
-                        className="px-4 py-1.5 rounded-full text-[0.8125rem] font-extrabold bg-[#82DB7E] text-black disabled:opacity-40 disabled:cursor-not-allowed transition-all flex-shrink-0"
-                    >
-                        Reply
-                    </button>
+                                {editing ? <Check className="w-4 h-4" strokeWidth={2.5} /> : <ArrowUp className="w-4 h-4" strokeWidth={2.5} />}
+                            </motion.button>
+                        )}
+                    </AnimatePresence>
                 </div>
             </form>
         </div>
     );
 
-    /* ── report reason dialog (shared by both variants) ─────────── */
-    const reportDialog = (
-        <AlertDialog open={!!reportTarget} onOpenChange={(open) => { if (!open) setReportTarget(null); }}>
-            <AlertDialogContent className="bg-card border-border text-foreground rounded-[24px] max-w-[400px]">
-                <AlertDialogHeader className="text-center">
-                    <AlertDialogTitle>Report comment</AlertDialogTitle>
-                    <AlertDialogDescription>Why are you reporting this?</AlertDialogDescription>
-                </AlertDialogHeader>
-                <div className="flex flex-col gap-2 mt-2">
-                    {REPORT_REASONS.map(reason => (
-                        <button
-                            key={reason}
-                            type="button"
-                            onClick={() => reportTarget && handleReportComment(reportTarget, reason)}
-                            className="w-full text-left px-4 py-3 rounded-[14px] border border-border hover:bg-accent text-sm font-medium transition-colors"
-                        >
-                            {reason}
-                        </button>
-                    ))}
-                </div>
-                <AlertDialogFooter className="mt-2">
-                    <AlertDialogCancel className="w-full mt-0 bg-transparent hover:bg-accent text-foreground border border-border rounded-[14px] h-12 font-semibold">Cancel</AlertDialogCancel>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+    const list = loadingComments && comments.length === 0 ? (
+        <CommentSkeleton />
+    ) : roots.length === 0 ? (
+        <div className="py-12 text-center">
+            <p className="font-yrdly-display text-lg font-bold text-foreground">No comments yet</p>
+            <p className="text-sm text-[var(--yrdly-muted)] mt-1">Start the conversation.</p>
+        </div>
+    ) : (
+        <AnimatePresence initial={false}>{roots.map((c) => renderComment(c))}</AnimatePresence>
     );
 
-    /* ── DEFAULT variant: the standalone popup / sheet ─────────── */
-    if (!isInline) {
-        return (
-            <div
-                className="flex flex-col w-full h-full overflow-hidden relative"
-                style={{ background: BG }}
-            >
-                {/* Post preview block */}
-                {!hidePostPreview && post && author && (
-                    <div className="px-4 pt-4 pb-3 flex-shrink-0">
-                        <div className="flex items-start gap-3">
-                            {/* Poster avatar + vertical line */}
-                            <div className="flex flex-col items-center">
-                                <Avatar className="h-10 w-10 flex-shrink-0">
-                                    <AvatarImage src={author.avatar_url} />
-                                    <AvatarFallback className="text-xs bg-primary text-primary-foreground">{author.name?.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                {/* green vertical connector */}
-                                <div className="w-px flex-1 mt-1" style={{ background: 'var(--c-border)', minHeight: '40px' }} />
-                            </div>
-                            {/* Post content */}
-                            <div className="flex-1 min-w-0">
-                                <p className="text-[0.875rem] font-bold text-foreground" style={{ fontFamily: FONT_RALEWAY }}>{author.name}</p>
-                                <p className="text-[0.6875rem] text-foreground mb-2" style={{ fontFamily: FONT_RALEWAY }}>{timeAgoStr(post.timestamp)}</p>
-                                <p className="text-[0.8125rem] font-light text-foreground leading-[15px] mb-2" style={{ fontFamily: FONT_RALEWAY }}>{post.text}</p>
-                                <p className="text-[0.8125rem] text-muted-foreground" style={{ fontFamily: FONT_RALEWAY }}>
-                                    Replying to <span className="text-primary">@{author.name?.replace(/\s+/g, '') || 'user'}</span>
-                                </p>
-                            </div>
-                            {/* Close is handled by Sheet component */}
-                        </div>
+    const dialogs = (
+        <>
+            <AlertDialog open={!!reportTarget} onOpenChange={(open) => { if (!open) setReportTarget(null); }}>
+                <AlertDialogContent className="bg-card border-border text-foreground rounded-[24px] max-w-[400px]">
+                    <AlertDialogHeader className="text-center">
+                        <AlertDialogTitle>Report comment</AlertDialogTitle>
+                        <AlertDialogDescription>Why are you reporting this?</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="flex flex-col gap-2 mt-2">
+                        {REPORT_REASONS.map((reason) => (
+                            <button key={reason} type="button" onClick={() => reportTarget && handleReport(reportTarget, reason)} className="w-full text-left px-4 py-3 rounded-[14px] border border-border hover:bg-accent text-sm font-medium transition-colors">
+                                {reason}
+                            </button>
+                        ))}
                     </div>
-                )}
+                    <AlertDialogFooter className="mt-2">
+                        <AlertDialogCancel className="w-full mt-0 bg-transparent hover:bg-accent text-foreground border border-border rounded-[14px] h-12 font-semibold">Cancel</AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+                <AlertDialogContent className="bg-card border-border text-foreground rounded-[24px] max-w-[400px]">
+                    <AlertDialogHeader className="text-center">
+                        <AlertDialogTitle>Delete comment?</AlertDialogTitle>
+                        <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-col sm:flex-col gap-2 mt-4">
+                        <AlertDialogAction onClick={() => deleteTarget && handleDelete(deleteTarget)} className="w-full bg-red-600 hover:bg-red-700 text-white rounded-[14px] h-12 font-semibold">Delete</AlertDialogAction>
+                        <AlertDialogCancel className="w-full mt-0 bg-transparent hover:bg-accent text-foreground border border-border rounded-[14px] h-12 font-semibold">Cancel</AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
+    );
 
-                {/* Divider */}
-                <div className="mx-4 flex-shrink-0" style={{ borderTop: '0.2px solid var(--c-border)' }} />
-
-                {sortHeader}
-
-                {/* Comments */}
-                <div ref={commentsScrollRef} className="px-4 pb-4 space-y-3 overflow-y-auto flex-1 overscroll-contain">
-                    {sortedParentComments.length === 0 ? (
-                        <div className="py-8 text-center">
-                            <p className="text-[0.8125rem] text-muted-foreground" style={{ fontFamily: FONT_RALEWAY }}>No comments yet. Be the first!</p>
-                        </div>
-                    ) : (
-                        sortedParentComments.map(c => renderComment(c))
-                    )}
+    if (variant === 'inline') {
+        return (
+            <div className="flex flex-col h-auto relative">
+                <div ref={scrollRef} className="pr-3 pl-4 pb-4 overflow-y-auto flex-1 overscroll-contain" style={{ maxHeight: 'min(60vh, 420px)' }}>
+                    {list}
                 </div>
-
-                {/* Comment input */}
-                <div className="flex-shrink-0 w-full backdrop-blur-xl bg-background/95 border-t border-border/50 p-3 pb-[max(12px,env(safe-area-inset-bottom))] z-20">
-                    {inputBox}
-                </div>
-                {reportDialog}
+                {composer}
+                {dialogs}
             </div>
         );
     }
 
-    /* ── INLINE variant: embedded beneath a post card ─────────── */
     return (
-        <div className="flex flex-col h-auto relative">
-            {sortHeader}
-            <div ref={commentsScrollRef} className="px-4 pb-4 space-y-3 overflow-y-auto flex-1 overscroll-contain" style={{ maxHeight: 'min(60vh, 400px)' }}>
-                {sortedParentComments.length === 0 ? (
-                    <div className="py-8 text-center flex flex-col items-center gap-2">
-                        <MessageCircleMore className="w-10 h-10 text-muted-foreground" />
-                        <p className="text-[0.8125rem] text-muted-foreground" style={{ fontFamily: FONT_RALEWAY }}>No comments yet.</p>
-                        <p className="text-[0.75rem] text-muted-foreground" style={{ fontFamily: FONT_RALEWAY }}>Be the first to comment!</p>
-                    </div>
-                ) : (
-                    sortedParentComments.map(c => renderComment(c))
-                )}
+        <div className="flex flex-col w-full h-full overflow-hidden relative bg-background">
+            <div className="md:hidden flex-shrink-0 border-b border-[var(--yrdly-glass-border)] py-3 text-center">
+                <h2 className="text-[0.9375rem] font-semibold text-foreground">Comments</h2>
             </div>
-            {/* Comment input */}
-            <div className="flex-shrink-0 w-full backdrop-blur-xl bg-background/95 border-t border-border/50 p-3 pb-[max(12px,env(safe-area-inset-bottom))] z-20">
-                {inputBox}
+            {!hidePostPreview && post && author && (
+                <div className="px-4 pt-4 pb-3 flex-shrink-0 border-b border-[var(--yrdly-glass-border)] flex gap-3">
+                    <Avatar className="h-8 w-8 flex-shrink-0">
+                        <AvatarImage src={author.avatar_url} />
+                        <AvatarFallback className="text-xs bg-[var(--yrdly-g)] text-[#050505] font-bold">{author.name?.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <p className="text-[0.875rem] text-foreground leading-[1.35]">
+                        <span className="font-semibold mr-1.5">{author.name}</span>
+                        {post.text}
+                    </p>
+                </div>
+            )}
+            <div ref={scrollRef} className="pr-3 pl-4 pb-4 overflow-y-auto flex-1 overscroll-contain">
+                {list}
             </div>
-            {reportDialog}
+            {composer}
+            {dialogs}
         </div>
     );
 }
