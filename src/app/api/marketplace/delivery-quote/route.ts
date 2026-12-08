@@ -9,6 +9,7 @@ import {
   ShipbubbleQuoteError,
   shipbubbleQuoteConfig,
 } from '@/lib/marketplace/shipbubble-quote';
+import { isPackageSize } from '@/lib/marketplace/package-sizes';
 
 const quoteRequest = z.object({
   itemId: z.string().uuid(),
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
   if (!withinLimit) return NextResponse.json({ error: 'Wait a minute before requesting another quote.' }, { status: 429 });
 
   const { data: item, error: itemError } = await supabaseAdmin.from('catalog_items')
-    .select('title, price, in_stock, moderation_status, businesses!inner(owner_id, name, phone, email, location, is_active)')
+    .select('title, price, in_stock, moderation_status, delivery_package_size, businesses!inner(owner_id, name, phone, email, location, is_active)')
     .eq('id', itemId).maybeSingle();
   if (itemError) return NextResponse.json({ error: 'Delivery quotes are temporarily unavailable.' }, { status: 503 });
   const business = Array.isArray(item?.businesses) ? item.businesses[0] : item?.businesses;
@@ -50,6 +51,11 @@ export async function POST(request: Request) {
     business.owner_id === user.id || !Number.isFinite(Number(item.price)) || Number(item.price) <= 0) {
     return NextResponse.json({ error: 'This product is unavailable for delivery.' }, { status: 404 });
   }
+
+  if (!isPackageSize(item.delivery_package_size)) {
+    return NextResponse.json({ error: 'This item is not available for delivery yet.' }, { status: 422 });
+  }
+  const size = item.delivery_package_size;
 
   const sellerAddress = typeof business.location?.address === 'string' ? business.location.address : '';
   if (!business.phone || !business.email || !sellerAddress) {
@@ -59,7 +65,7 @@ export async function POST(request: Request) {
 
   try {
     const quote = await getShipbubblePickupQuote(config, sender, { ...recipient, email: user.email },
-      { name: item.title, price: Number(item.price) });
+      { name: item.title, price: Number(item.price), size });
     if (!quote?.provider || quote.feeKobo <= 0) {
       return NextResponse.json({ error: 'No courier pickup quote is available for this address.' }, { status: 422 });
     }

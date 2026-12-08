@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/supabase";
 import { getBusinessLogo } from "@/lib/businesses/presentation";
 import type { Business, CatalogItem } from "@/types";
+import { CATALOG_ITEM_COLUMNS } from "@/lib/marketplace/package-sizes";
 
 export default function CatalogItemPage() {
   const params = useParams();
@@ -37,7 +38,7 @@ export default function CatalogItemPage() {
           .single(),
         supabase
           .from("catalog_items")
-          .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
+          .select(CATALOG_ITEM_COLUMNS)
           .eq("id", itemId)
           .eq("business_id", businessId)
           .single(),

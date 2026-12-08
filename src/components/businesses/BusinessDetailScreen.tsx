@@ -47,6 +47,7 @@ import { supabase } from "@/lib/supabase/supabase";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import Image from "next/image";
 import { shortenAddress } from "@/lib/shared/utils";
+import { CATALOG_ITEM_COLUMNS } from "@/lib/marketplace/package-sizes";
 import { CreateCatalogItemDialog } from "@/components/catalog/CreateCatalogItemDialog";
 import { CreateBusinessDialog } from "@/components/businesses/CreateBusinessDialog";
 import { CatalogService } from "@/lib/catalog/catalog-service";
@@ -134,7 +135,7 @@ export function BusinessDetailScreen({
       try {
         const { data, error } = await supabase
           .from("catalog_items")
-          .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
+          .select(CATALOG_ITEM_COLUMNS)
           .eq("business_id", business.id)
           .order("created_at", { ascending: false });
 
@@ -296,7 +297,7 @@ export function BusinessDetailScreen({
       // the owner's pending rows without granting access to moderation metadata.
       const { data, error } = await supabase
         .from("catalog_items")
-        .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
+        .select(CATALOG_ITEM_COLUMNS)
         .eq("business_id", business.id)
         .order("created_at", { ascending: false });
 

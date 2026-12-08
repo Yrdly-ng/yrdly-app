@@ -53,6 +53,8 @@ export interface CatalogItem {
   in_stock: boolean;
   quantity?: number;
   inventory_count?: number | null;
+  /** Parcel size for YRDLY delivery; null or absent means not offered. */
+  delivery_package_size?: 'small' | 'medium' | 'large' | 'extra_large' | null;
   created_at?: string;
   updated_at?: string;
 }

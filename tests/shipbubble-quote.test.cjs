@@ -3,8 +3,11 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const ts = require('typescript');
 
-const source = readFileSync('src/lib/marketplace/shipbubble-quote.ts', 'utf8');
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
+const transpile = path => ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const outputText = transpile('src/lib/marketplace/shipbubble-quote.ts');
+const sizes = {};
+new Function('exports', 'process', transpile('src/lib/marketplace/package-sizes.ts'))(sizes, { env: {} });
+const localRequire = name => name === './package-sizes' ? sizes : require(name);
 const sandboxEnv = {
   SHIPBUBBLE_DELIVERY_ENABLED: 'true',
   SHIPBUBBLE_API_KEY: 'sb_sandbox_fixture',
@@ -13,13 +16,13 @@ const sandboxEnv = {
 
 function load(fetch = () => assert.fail('Unexpected provider call'), env = sandboxEnv) {
   const exports = {};
-  new Function('exports', 'process', 'fetch', 'require', outputText)(exports, { env }, fetch, require);
+  new Function('exports', 'process', 'fetch', 'require', outputText)(exports, { env }, fetch, localRequire);
   return exports;
 }
 
 const sender = { name: 'Test Shop', email: 'shop@example.com', phone: '08020000000', address: 'Ikeja, Lagos, Nigeria' };
 const recipient = { name: 'Test Buyer', email: 'buyer@example.com', phone: '08010000000', address: 'Victoria Island, Lagos, Nigeria' };
-const item = { name: 'QA parcel', price: 2500 };
+const item = { name: 'QA parcel', price: 2500, size: 'medium' };
 const result = data => new Response(JSON.stringify({ status: 'success', data }));
 const lagos = code => ({ address_code: code, country_code: 'NG', state: 'Lagos' });
 
@@ -75,6 +78,19 @@ test('validates both Lagos addresses and prefers Kwik over cheaper pickup quotes
   assert.equal(rates.reciever_address_code, 3001);
   assert.equal(rates.service_type, 'pickup');
   assert.equal(rates.category_id, 2001);
+  assert.equal(rates.package_items[0].unit_weight, '5');
+  assert.deepEqual(rates.package_dimension, { length: 45, width: 35, height: 25 });
+});
+
+test('quotes the box and top weight of the size the seller chose', async () => {
+  for (const [size, weight] of [['small', '2'], ['large', '15'], ['extra_large', '30']]) {
+    const { fetch, requests } = provider([{ service_type: 'pickup', service_code: 'a', courier_id: 'c', currency: 'NGN', total: 100 }]);
+    const service = load(fetch);
+    await service.getShipbubblePickupQuote(service.shipbubbleQuoteConfig(), sender, recipient, { ...item, size });
+    const rates = requests.find(request => request.path === 'fetch_rates').body;
+    assert.equal(rates.package_items[0].unit_weight, weight);
+    assert.deepEqual(rates.package_dimension, sizes.PACKAGE_SIZES[size].dimension);
+  }
 });
 
 test('takes the cheapest pickup quote when Kwik is absent', async () => {
@@ -146,5 +162,7 @@ test('the quote route is authenticated, rate limited and never trusts a client-s
   assert.match(route, /getAuthenticatedUser\(request\)/);
   assert.match(route, /consume_rate_limit/);
   assert.match(route, /business\.owner_id === user\.id/);
+  assert.match(route, /if \(!isPackageSize\(item\.delivery_package_size\)\)/);
+  assert.match(route, /size \}\);/);
   assert.doesNotMatch(route, /parsed\.data\.(fee|price|sender)/);
 });

@@ -35,6 +35,8 @@ interface BuyButtonProps {
   sellerId: string;
   sellerName: string;
   itemType?: 'post' | 'catalog_item';
+  /** Seller-declared parcel size; YRDLY delivery is offered only when set. */
+  deliveryPackageSize?: string | null;
 }
 
 export function BuyButton({
@@ -46,6 +48,7 @@ export function BuyButton({
   sellerId,
   sellerName,
   itemType = 'post',
+  deliveryPackageSize,
 }: BuyButtonProps) {
   const { user }  = useAuth();
   const { toast } = useToast();
@@ -106,7 +109,7 @@ export function BuyButton({
   const [fulfilment, setFulfilment] = useState<Fulfilment>(MEETUP);
   useEffect(() => { if (!open) setFulfilment(MEETUP); }, [open]);
   const deliveryAvailable = process.env.NEXT_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED === 'true' &&
-    itemType === 'catalog_item' && Boolean(user) && user?.id !== sellerId && !pendingTransactionId;
+    itemType === 'catalog_item' && Boolean(deliveryPackageSize) && Boolean(user) && user?.id !== sellerId && !pendingTransactionId;
   const deliverySelected = deliveryAvailable && fulfilment.method === 'delivery';
   const deliveryFeeKobo = deliverySelected ? fulfilment.quote?.feeKobo ?? 0 : 0;
   // Delivery payment is not open yet: the server does not accept a delivery fee, so

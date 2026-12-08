@@ -1,14 +1,11 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { PACKAGE_SIZES, type PackageSize } from './package-sizes';
 
 const SHIPPING_URL = 'https://api.shipbubble.com/v1/shipping/';
 const SANDBOX_KEY_PREFIX = 'sb_sandbox_';
 
 /** Quotes stay valid for the buyer's checkout window. */
 export const DELIVERY_QUOTE_TTL_MS = 15 * 60_000;
-
-// Catalog items do not carry parcel size yet. Until sellers can enter it, every
-// quote assumes one small parcel, so these values are a launch blocker for live use.
-const DEFAULT_PARCEL = { weightKg: '0.5', dimension: { length: 20, width: 15, height: 10 } };
 
 /**
  * Delivery is off unless SHIPBUBBLE_DELIVERY_ENABLED=true. Production only accepts a
@@ -27,7 +24,7 @@ export function shipbubbleQuoteConfig() {
 
 export type QuoteConfig = NonNullable<ReturnType<typeof shipbubbleQuoteConfig>>;
 export type Party = { name: string; email: string; phone: string; address: string };
-type PackageItem = { name: string; price: number };
+type PackageItem = { name: string; price: number; size: PackageSize };
 
 export type QuoteFailure = 'invalid_address' | 'seller_address' | 'unavailable';
 
@@ -75,14 +72,15 @@ export async function getShipbubblePickupQuote(config: QuoteConfig, sender: Part
   const pickupDate = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format();
+  const parcel = PACKAGE_SIZES[item.size];
   const rates = await post<{ couriers?: PickupQuote[]; request_token?: string }>(config.key, 'fetch_rates', {
     sender_address_code: senderAddressCode,
     reciever_address_code: receiverAddressCode,
     pickup_date: pickupDate,
     category_id: config.categoryId,
     service_type: 'pickup',
-    package_items: [{ name: item.name, description: 'YRDLY parcel', unit_weight: DEFAULT_PARCEL.weightKg, unit_amount: String(item.price), quantity: '1' }],
-    package_dimension: DEFAULT_PARCEL.dimension,
+    package_items: [{ name: item.name, description: 'YRDLY parcel', unit_weight: String(parcel.weightKg), unit_amount: String(item.price), quantity: '1' }],
+    package_dimension: parcel.dimension,
   });
 
   const quotes = (rates.couriers ?? []).flatMap(quote => {
