@@ -47,11 +47,9 @@ import {
 } from "@/lib/marketplace/price-policy";
 
 const STEPS = [
-  "Basic Info",
-  "Date & Time",
+  "Details",
   "Location",
-  "Tickets",
-  "Media",
+  "Tickets & Media",
   "Review",
 ];
 
@@ -70,6 +68,10 @@ export default function CreateEventPage() {
   const { categories, loading: categoriesLoading } = useCategories("event");
 
   const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   // Step 1: Basic Info
   const [title, setTitle] = useState("");
@@ -557,7 +559,7 @@ export default function CreateEventPage() {
           <div
             className={cn(
               "space-y-6",
-              step === 5 ? "md:col-span-6" : "md:col-span-7",
+              step === 3 ? "md:col-span-6" : "md:col-span-7",
             )}
           >
             {/* Step Indicators */}
@@ -585,7 +587,7 @@ export default function CreateEventPage() {
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
-                    Basic Info
+                    Event Details
                   </h2>
                   <p className="text-sm text-muted-foreground">
                     Title, category, and event description.
@@ -652,46 +654,6 @@ export default function CreateEventPage() {
                   />
                 </div>
 
-                <Button
-                  onClick={() => {
-                    if (!title.trim()) {
-                      toast({
-                        variant: "destructive",
-                        title: "Title Required",
-                        description: "Please enter an event title.",
-                      });
-                      return;
-                    }
-                    if (!category) {
-                      toast({
-                        variant: "destructive",
-                        title: "Category Required",
-                        description: "Please select an event category.",
-                      });
-                      return;
-                    }
-                    setStep(1);
-                  }}
-                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
-                >
-                  Continue to Date & Time
-                  <ChevronRight className="w-5 h-5 ml-1" />
-                </Button>
-              </div>
-            )}
-
-            {/* STEP 1: DATE & TIME */}
-            {step === 1 && (
-              <div className="space-y-5">
-                <div>
-                  <h2 className="text-xl font-bold font-sans text-foreground">
-                    Date & Time
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Set when your event starts and finishes.
-                  </p>
-                </div>
-
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Event Date *
@@ -730,37 +692,44 @@ export default function CreateEventPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setStep(0)}
-                    className="flex-1 rounded-full py-6 font-bold"
-                  >
-                    <ChevronLeft className="w-5 h-5 mr-1" /> Back
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      if (!eventDate) {
-                        toast({
-                          variant: "destructive",
-                          title: "Date Required",
-                          description: "Please select an event date.",
-                        });
-                        return;
-                      }
-                      setStep(2);
-                    }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
-                  >
-                    Continue to Location
-                    <ChevronRight className="w-5 h-5 ml-1" />
-                  </Button>
-                </div>
+                <Button
+                  onClick={() => {
+                    if (!title.trim()) {
+                      toast({
+                        variant: "destructive",
+                        title: "Title Required",
+                        description: "Please enter an event title.",
+                      });
+                      return;
+                    }
+                    if (!category) {
+                      toast({
+                        variant: "destructive",
+                        title: "Category Required",
+                        description: "Please select an event category.",
+                      });
+                      return;
+                    }
+                    if (!eventDate) {
+                      toast({
+                        variant: "destructive",
+                        title: "Date Required",
+                        description: "Please select an event date.",
+                      });
+                      return;
+                    }
+                    setStep(1);
+                  }}
+                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
+                >
+                  Continue to Location
+                  <ChevronRight className="w-5 h-5 ml-1" />
+                </Button>
               </div>
             )}
 
-            {/* STEP 2: LOCATION */}
-            {step === 2 && (
+            {/* STEP 1: LOCATION */}
+            {step === 1 && (
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
@@ -839,7 +808,7 @@ export default function CreateEventPage() {
                 <div className="flex gap-3 pt-2">
                   <Button
                     variant="outline"
-                    onClick={() => setStep(1)}
+                    onClick={() => setStep(0)}
                     className="flex-1 rounded-full py-6 font-bold"
                   >
                     <ChevronLeft className="w-5 h-5 mr-1" /> Back
@@ -862,7 +831,7 @@ export default function CreateEventPage() {
                         });
                         return;
                       }
-                      setStep(3);
+                      setStep(2);
                     }}
                     className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
@@ -873,8 +842,8 @@ export default function CreateEventPage() {
               </div>
             )}
 
-            {/* STEP 3: TICKETS & PAYOUT GATE */}
-            {step === 3 && (
+            {/* STEP 2: TICKETS, PAYOUT GATE & MEDIA */}
+            {step === 2 && (
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
@@ -1033,51 +1002,7 @@ export default function CreateEventPage() {
                   </Button>
                 </div>
 
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setStep(2)}
-                    className="flex-1 rounded-full py-6 font-bold"
-                  >
-                    <ChevronLeft className="w-5 h-5 mr-1" /> Back
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      if (!validateTicketPrices()) return;
-                      if (hasPaidTiers && !hasSellerAccount && !allowPaidWithoutPayoutForQa) {
-                        toast({
-                          variant: "destructive",
-                          title: "Payout Account Required",
-                          description:
-                            "Please link a bank account before continuing with paid tickets.",
-                        });
-                        return;
-                      }
-                      setStep(4);
-                    }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
-                  >
-                    Continue to Media
-                    <ChevronRight className="w-5 h-5 ml-1" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 4: MEDIA (PHOTOS & VIDEOS) */}
-            {step === 4 && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="text-xl font-bold font-sans text-foreground">
-                    Add Cover, Photos & Videos
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Upload up to 10 photos and 3 videos (40MB max each). The
-                    cover image will be displayed on event cards.
-                  </p>
-                </div>
-
-                {/* Photos Section */}
+                                {/* Photos Section */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Photos ({imageFiles.length}/10)
@@ -1208,16 +1133,29 @@ export default function CreateEventPage() {
                   onChange={handleVideoSelect}
                 />
 
+
                 <div className="flex gap-3 pt-2">
                   <Button
                     variant="outline"
-                    onClick={() => setStep(3)}
+                    onClick={() => setStep(1)}
                     className="flex-1 rounded-full py-6 font-bold"
                   >
                     <ChevronLeft className="w-5 h-5 mr-1" /> Back
                   </Button>
                   <Button
-                    onClick={() => setStep(5)}
+                    onClick={() => {
+                      if (!validateTicketPrices()) return;
+                      if (hasPaidTiers && !hasSellerAccount && !allowPaidWithoutPayoutForQa) {
+                        toast({
+                          variant: "destructive",
+                          title: "Payout Account Required",
+                          description:
+                            "Please link a bank account before continuing with paid tickets.",
+                        });
+                        return;
+                      }
+                      setStep(3);
+                    }}
                     className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Review Event
@@ -1227,8 +1165,8 @@ export default function CreateEventPage() {
               </div>
             )}
 
-            {/* STEP 5: REVIEW & PUBLISH */}
-            {step === 5 && (
+            {/* STEP 3: REVIEW & PUBLISH */}
+            {step === 3 && (
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
@@ -1305,7 +1243,7 @@ export default function CreateEventPage() {
                   <Button
                     variant="outline"
                     disabled={submitting}
-                    onClick={() => setStep(4)}
+                    onClick={() => setStep(2)}
                     className="flex-1 rounded-full py-6 font-bold"
                   >
                     <ChevronLeft className="w-5 h-5 mr-1" /> Edit Details

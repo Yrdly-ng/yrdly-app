@@ -1,7 +1,7 @@
 "use client";
 
 import { authenticatedFetch } from '@/lib/auth/authenticated-fetch';
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-supabase-auth";
@@ -45,6 +45,10 @@ export default function CreateMarketplaceListingPage() {
 
   const [step, setStep] = useState(0);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
+
   // Form State
   const [listingType, setListingType] = useState<"For Sale" | "Giveaway">("For Sale");
   const [title, setTitle] = useState("");
@@ -80,6 +84,13 @@ export default function CreateMarketplaceListingPage() {
   // Image State
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [coverIndex, setCoverIndex] = useState(0);
+  const coverFile = imageFiles[coverIndex] || imageFiles[0];
+  const coverPreviewUrl = useMemo(() => (coverFile ? URL.createObjectURL(coverFile) : null), [coverFile]);
+  useEffect(() => {
+    return () => {
+      if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+    };
+  }, [coverPreviewUrl]);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Submission State
@@ -621,7 +632,13 @@ export default function CreateMarketplaceListingPage() {
                   <p className="text-sm text-muted-foreground">Review your listing card details before publishing.</p>
                 </div>
 
-                <section aria-label="Listing summary" className="space-y-3 rounded-2xl border border-border bg-card p-4 md:hidden">
+                <section aria-label="Listing summary" className="space-y-3 overflow-hidden rounded-2xl border border-border bg-card md:hidden">
+                  {coverPreviewUrl && (
+                    <div className="relative aspect-[4/3] w-full bg-secondary">
+                      <Image src={coverPreviewUrl} alt="Cover photo" fill unoptimized className="object-cover" />
+                    </div>
+                  )}
+                  <div className="space-y-3 p-4">
                   <h3 className="break-words text-lg font-bold">{title}</h3>
                   <p className="text-lg font-bold text-primary">
                     {listingType === "Giveaway" ? "FREE" : `₦${Number(price).toLocaleString("en-NG")}`}
@@ -629,6 +646,7 @@ export default function CreateMarketplaceListingPage() {
                   <p className="text-sm text-muted-foreground">{condition} · {subCategory || "Other"}</p>
                   {description && <p className="whitespace-pre-wrap break-words text-sm">{description}</p>}
                   <p className="break-words text-sm text-muted-foreground">Location: {locationAddress || "Not specified"}</p>
+                  </div>
                 </section>
 
                 {/* Visibility Selector */}
@@ -643,7 +661,7 @@ export default function CreateMarketplaceListingPage() {
                         visibility === "public" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                       )}
                     >
-                      <Globe className="w-4 h-4 text-primary" />
+                      <Globe className={cn("w-4 h-4", visibility === "public" ? "text-primary-foreground" : "text-primary")} />
                       <span>Public (Everyone)</span>
                     </button>
                     <button
@@ -654,7 +672,7 @@ export default function CreateMarketplaceListingPage() {
                         visibility === "private" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                       )}
                     >
-                      <Users className="w-4 h-4 text-amber-500" />
+                      <Users className={cn("w-4 h-4", visibility === "private" ? "text-primary-foreground" : "text-amber-500")} />
                       <span>Friends Only</span>
                     </button>
                   </div>
@@ -714,7 +732,7 @@ export default function CreateMarketplaceListingPage() {
               <div className="relative aspect-square rounded-2xl overflow-hidden bg-secondary border border-border">
                 {imageFiles.length > 0 ? (
                   <Image
-                    src={URL.createObjectURL(imageFiles[coverIndex] || imageFiles[0])}
+                    src={coverPreviewUrl ?? ""}
                     alt="Preview"
                     fill
                     className="object-cover"
