@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Truck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -27,6 +28,7 @@ export const ADMIN_ICONS: Record<string, LucideIcon> = {
   overview: LayoutDashboard,
   reports: Flag,
   disputes: Scale,
+  deliveries: Truck,
   appeals: Gavel,
   safety: ShieldAlert,
   clubs: Users,

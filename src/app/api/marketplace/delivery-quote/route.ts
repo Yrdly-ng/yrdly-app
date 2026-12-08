@@ -65,8 +65,9 @@ export async function POST(request: Request) {
   const sender = { name: business.name, email: business.email, phone: business.phone, address: sellerAddress };
 
   try {
+    const receiver = { ...recipient, email: user.email };
     const [options, walletKobo] = await Promise.all([
-      getShipbubblePickupOptions(config, sender, { ...recipient, email: user.email },
+      getShipbubblePickupOptions(config, sender, receiver,
         { name: item.title, price: Number(item.price), size, category: item.category }),
       getShipbubbleWalletKobo(config),
     ]);
@@ -86,7 +87,7 @@ export async function POST(request: Request) {
         ...option,
         token: sealDeliveryQuote(config, {
           buyerId: user.id, itemId, priceKobo, feeKobo: option.feeKobo,
-          courierName: option.courierName, expiresAt, provider,
+          courierName: option.courierName, expiresAt, provider, recipient: receiver,
         }),
       })),
     }, { headers: noStore });

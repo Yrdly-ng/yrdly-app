@@ -330,3 +330,104 @@ test('the order page shows the courier card and hides manual hand-over for couri
   assert.match(card, /\/api\/transactions\/\$\{transactionId\}\/delivery\/pickup/);
   assert.match(card, /rel="noopener noreferrer"/);
 });
+
+function supportModule(fetch, db) {
+  const { quote, shipments } = services({ fetch });
+  return load('src/lib/marketplace/shipbubble-support.ts', {
+    '@/lib/supabase/supabase-admin': { supabaseAdmin: db?.client },
+    './package-sizes': sizes, './shipbubble-quote': quote, './shipbubble-shipments': shipments,
+  });
+}
+
+test('support sees why an order is held and only the actions that are safe for it', () => {
+  const { supportActions, supportReason } = supportModule();
+  const now = Date.parse('2026-12-08T18:00:00Z');
+  const tx = (status, details) => ({ status, delivery_details: { option: 'shipbubble', ...details } });
+  assert.deepEqual(supportActions(tx('paid', { delivery_status: 'needs_review', review_reason: 'booking_uncertain' }), now),
+    { reason: 'booking_uncertain', attach: true, confirmNotBooked: true, rebook: false, clear: false });
+  assert.deepEqual(supportActions(tx('paid', { delivery_status: 'needs_review', review_reason: 'confirmed_not_booked' }), now),
+    { reason: 'confirmed_not_booked', attach: false, confirmNotBooked: false, rebook: true, clear: false });
+  assert.equal(supportActions(tx('paid', { delivery_status: 'cancelled', review_reason: 'courier_cancelled' }), now).rebook, true);
+  assert.equal(supportActions(tx('disputed', { delivery_status: 'cancelled', review_reason: 'courier_cancelled' }), now).rebook, false);
+  assert.equal(supportActions(tx('paid', { delivery_status: 'pending', review_reason: 'charged_more_than_quote' }), now).clear, true);
+  assert.equal(supportReason({ option: 'shipbubble', delivery_status: 'booking', booking_started_at: '2026-12-08T17:58:00Z' }, now), null);
+  assert.equal(supportReason({ option: 'shipbubble', delivery_status: 'booking', booking_started_at: '2026-12-08T17:50:00Z' }, now), 'booking_stalled');
+  assert.equal(supportReason({ option: 'shipbubble', delivery_status: 'in_transit' }, now), null);
+  assert.equal(supportReason({ option: 'face_to_face', review_reason: 'x' }, now), null);
+});
+
+test('support attaches a shipment found on Ship Bubble, or confirms none exists', async () => {
+  const base = services();
+  const uncertain = { option: 'shipbubble', delivery_status: 'needs_review', review_reason: 'booking_uncertain', quote: 'sealed' };
+  const fetch = async url => {
+    assert.match(url, /labels\/list\/SB-9$/);
+    return ok([{ order_id: 'SB-9', status: 'confirmed', tracking_url: 'https://trackshipment.shipbubble.com/shipment/SB-9', courier: { name: 'Bubble Express' } }]);
+  };
+  const db = fakeDb(paidOrder(base.quote, { row: { delivery_details: uncertain } }));
+  const support = supportModule(fetch, db);
+  const config = base.quote.shipbubbleQuoteConfig();
+  assert.equal((await support.attachShipment(config, 'tx-1', '../etc', 'admin')).status, 400);
+  assert.deepEqual(await support.attachShipment(config, 'tx-1', 'SB-9', 'admin'), { status: 200 });
+  assert.equal(db.state.row.delivery_details.shipment_id, 'SB-9');
+  assert.equal(db.state.row.delivery_details.delivery_status, 'confirmed');
+  assert.equal(db.state.row.delivery_details.review_reason, null);
+  assert.equal(db.state.row.delivery_details.support.by, 'admin');
+
+  const db2 = fakeDb(paidOrder(base.quote, { row: { delivery_details: uncertain } }));
+  const support2 = supportModule(undefined, db2);
+  assert.deepEqual(await support2.confirmNotBooked('tx-1', 'admin'), { status: 200 });
+  assert.equal(db2.state.row.delivery_details.review_reason, 'confirmed_not_booked');
+  assert.equal((await support2.confirmNotBooked('tx-1', 'admin')).status, 409);
+});
+
+test('support rebooks only from a fresh quote for the same buyer and item; the buyer is not charged again', async () => {
+  const booked = [];
+  const fetch = async (url, options) => {
+    booked.push(JSON.parse(options.body));
+    return ok({ order_id: 'SB-NEW', status: 'pending', payment: { shipping_fee: 1200 } });
+  };
+  const base = services();
+  const config = base.quote.shipbubbleQuoteConfig();
+  const cancelled = { option: 'shipbubble', delivery_status: 'cancelled', review_reason: 'courier_cancelled', shipment_id: 'SB-OLD', quote: 'old', fee_kobo: 400_000 };
+  const db = fakeDb(paidOrder(base.quote, { row: { delivery_details: cancelled } }));
+  const support = supportModule(fetch, db);
+  const fresh = (over = {}) => base.quote.sealDeliveryQuote(config, {
+    buyerId: 'buyer', itemId: 'item', priceKobo: 10_000_000, feeKobo: 120_000, courierName: 'Richard Express',
+    expiresAt: Date.now() + 60_000, provider: { requestToken: 'req-2', serviceCode: 'rich', courierId: 'rich-id' }, ...over,
+  });
+  assert.equal((await support.rebook(config, 'tx-1', fresh({ buyerId: 'someone' }), 'admin')).status, 409);
+  assert.equal((await support.rebook(config, 'tx-1', fresh({ expiresAt: Date.now() - 1 }), 'admin')).status, 409);
+  assert.equal(booked.length, 0);
+  const result = await support.rebook(config, 'tx-1', fresh(), 'admin');
+  assert.deepEqual(result, { status: 200, data: { shipmentId: 'SB-NEW' } });
+  assert.deepEqual(booked, [{ request_token: 'req-2', service_code: 'rich', courier_id: 'rich-id' }]);
+  const d = db.state.row.delivery_details;
+  assert.equal(d.shipment_id, 'SB-NEW');
+  assert.equal(d.previous_shipment_id, 'SB-OLD');
+  assert.equal(d.charged_kobo, 120_000);
+  assert.equal(d.fee_kobo, 400_000, 'the buyer\'s paid fee is unchanged');
+  assert.equal(d.review_reason, null);
+  assert.equal(db.state.row.metadata.delivery_fee_kobo, 400_000);
+  assert.equal((await support.rebook(config, 'tx-1', fresh(), 'admin')).status, 409, 'not rebookable once booked');
+});
+
+test('a rebooking needs the sealed delivery address; old quotes without it ask support to contact the buyer', async () => {
+  const base = services();
+  const config = base.quote.shipbubbleQuoteConfig();
+  const db = fakeDb(paidOrder(base.quote, { row: { delivery_details: undefined } }));
+  db.state.row.delivery_details = { option: 'shipbubble', delivery_status: 'cancelled', review_reason: 'courier_cancelled',
+    quote: base.quote.sealDeliveryQuote(config, { buyerId: 'buyer', itemId: 'item', priceKobo: 1, feeKobo: 1, courierName: 'x', expiresAt: 1, provider }) };
+  const result = await supportModule(undefined, db).requote(config, 'tx-1');
+  assert.equal(result.status, 409);
+  assert.match(result.error, /address is not on record/);
+  assert.match(read('src/app/api/marketplace/delivery-quote/route.ts'), /expiresAt, provider, recipient: receiver,/);
+});
+
+test('admin delivery tools are admin-only, listed on the dashboard and counted', () => {
+  for (const file of ['src/app/api/admin/deliveries/route.ts', 'src/app/api/admin/deliveries/[id]/route.ts']) {
+    assert.match(read(file), /requireReportAdmin\(request\)/, file);
+  }
+  assert.match(read('src/lib/admin/admin-sections.ts'), /href: "\/admin\/deliveries"[^}]*countKey: "deliveries"/);
+  assert.match(read('src/app/api/admin/overview/route.ts'), /count\("escrow_transactions"/);
+  assert.match(read('src/app/(app)/admin/deliveries/page.tsx'), /The buyer is not charged again/);
+});

@@ -181,6 +181,8 @@ export type DeliveryQuote = {
   courierName: string;
   expiresAt: number;
   provider: { requestToken: string; serviceCode: string; courierId: string };
+  /** Sealed with the quote so support can requote a cancelled or expired booking. Server-only. */
+  recipient?: Party;
 };
 
 /** One courier quote can fund only one escrow order (enforced by a unique index). */
