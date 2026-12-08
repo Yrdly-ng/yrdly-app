@@ -316,10 +316,10 @@ export function MainLayout({ children }: MainLayoutProps) {
               : isMapPage || isChatPage
               ? "h-[100dvh] p-0 overflow-hidden"
               : isEdgeToEdgePage
-              ? "h-[calc(100dvh-56px)] lg:h-[100dvh] p-0 pb-20 lg:pb-0 overflow-y-auto overflow-x-hidden"
+              ? "h-[calc(100dvh-56px)] lg:h-[100dvh] p-0 pb-[calc(max(env(safe-area-inset-bottom),12px)+80px)] lg:pb-0 overflow-y-auto overflow-x-hidden"
               : isDetailPage
               ? "p-0 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:px-6 lg:py-4"
-              : "px-4 md:px-6 py-4 pb-24 lg:pb-4"
+              : "px-4 md:px-6 py-4 pb-[calc(max(env(safe-area-inset-bottom),12px)+80px)] lg:pb-4"
           )}
         >
           {showUrgentBanner && urgentAlert && (

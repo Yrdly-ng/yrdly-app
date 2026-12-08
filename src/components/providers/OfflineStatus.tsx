@@ -44,7 +44,7 @@ export function OfflineStatus() {
   }
 
   return (
-    <div className="fixed bottom-20 left-4 z-50 pb-[env(safe-area-inset-bottom)]">
+    <div className="fixed bottom-[calc(max(env(safe-area-inset-bottom),12px)+76px)] left-4 z-50 lg:bottom-4">
       <div className="bg-background dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 p-4 max-w-sm">
         {/* Status Header */}
         <div className="flex items-center justify-between mb-3">
@@ -197,7 +197,7 @@ export function OfflineStatusCompact() {
   }
 
   return (
-    <div className="fixed bottom-20 left-4 z-50 pb-[env(safe-area-inset-bottom)]">
+    <div className="fixed bottom-[calc(max(env(safe-area-inset-bottom),12px)+76px)] left-4 z-50 lg:bottom-4">
       <div className="bg-background dark:bg-gray-800 rounded-full shadow-lg border border-gray-200 dark:border-gray-700 p-2">
         <div className="flex items-center space-x-2">
           {isOnline ? (
