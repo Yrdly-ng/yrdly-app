@@ -472,3 +472,8 @@ test('cart checkout charges the sealed cart quote as a Payluk additional fee, an
   // A started checkout cannot switch delivery terms.
   assert.match(route, /different delivery choice/);
 });
+
+test('a low Ship Bubble wallet is logged as an error so it can alert someone', () => {
+  const route = read('src/app/api/webhooks/shipbubble/route.ts');
+  assert.match(route, /type === 'wallet\.threshold\.alert' \? console\.error : console\.warn/);
+});

@@ -29,7 +29,10 @@ export async function POST(request: Request) {
 
   if (type.startsWith('wallet.')) {
     // Low balance or auto top-up: quotes already stop offering couriers the wallet cannot pay.
-    console.warn('[ShipbubbleWebhook] Wallet event', { type, amount: event.amount, reason: event.reason });
+    // A low balance is logged as an error so log alerts can page someone to top up.
+    const log = type === 'wallet.threshold.alert' ? console.error : console.warn;
+    log(type === 'wallet.threshold.alert' ? '[ShipbubbleWebhook] Wallet balance low: top up Ship Bubble' : '[ShipbubbleWebhook] Wallet event',
+      { type, amount: event.amount, reason: event.reason });
     return NextResponse.json({ ok: true });
   }
   if (!type.startsWith('shipment.')) return NextResponse.json({ ok: true });
