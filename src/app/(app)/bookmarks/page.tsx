@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase/supabase";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { PostCard } from "@/components/posts/PostCard";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { Post } from "@/types";
 
 const FONT = "var(--font-work-sans)";
@@ -70,22 +71,13 @@ export default function BookmarksPage() {
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-24 text-center px-6">
-          <Bookmark size={48} weight="light" className="text-[var(--c-text-muted)] mb-4" />
-          <h2 className="text-lg font-semibold text-foreground mb-1" style={{ fontFamily: FONT }}>
-            No saved posts yet
-          </h2>
-          <p className="text-sm text-[var(--c-text-muted)] max-w-xs mb-5" style={{ fontFamily: FONT }}>
-            Tap the bookmark icon on any post to save it here for later.
-          </p>
-          <Link
-            href="/home"
-            className="h-11 px-6 inline-flex items-center rounded-full text-sm font-bold text-primary-foreground transition-all active:scale-95"
-            style={{ background: "hsl(var(--primary))", fontFamily: FONT }}
-          >
-            Back to Feed
-          </Link>
-        </div>
+        <EmptyState
+          icon={<Bookmark size={26} weight="duotone" />}
+          title="No saved posts yet"
+          body="Tap the bookmark on any post to keep it here for later."
+          action={{ label: "Browse the feed", href: "/home" }}
+          className="py-20"
+        />
       )}
     </div>
   );

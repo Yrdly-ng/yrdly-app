@@ -715,7 +715,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <EmptyState title="No photos yet" body="Posts with photos or videos show up here." className="py-10" />
+              <EmptyState icon={<Camera className="h-6 w-6" />} title="No photos yet" body={actualIsOwnProfile ? "Share a photo of your street, a find or a moment nearby." : "Posts with photos or videos show up here."} action={actualIsOwnProfile ? { label: "Share a photo", href: "/posts/create" } : undefined} className="py-10" />
             )
           )}
 
@@ -740,7 +740,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <EmptyState title="No posts yet" body="Posts without photos show up here." className="py-10" />
+              <EmptyState icon={<MessageCircle className="h-6 w-6" />} title="No posts yet" body={actualIsOwnProfile ? "Ask a question or share an update with your neighbours." : "Posts without photos show up here."} action={actualIsOwnProfile ? { label: "Write a post", href: "/posts/create" } : undefined} className="py-10" />
             )
           )}
 
@@ -767,7 +767,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <EmptyState title="Nothing saved yet" body="Save posts, listings and events to find them again here." className="py-10" />
+              <EmptyState icon={<Bookmark className="h-6 w-6" />} title="Nothing saved yet" body="Tap the bookmark on any post, listing or event to keep it here." className="py-10" />
             )
           )}
         </div>

@@ -1314,6 +1314,43 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
     goToPostDestination();
   };
 
+  // Instagram-style: double-tap a photo to like it, with a heart burst over the image.
+  // A single tap still opens the post, just after the double-tap window closes.
+  const mediaTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [heartBurstKey, setHeartBurstKey] = useState(0);
+  useEffect(() => () => {
+    if (mediaTapTimer.current) clearTimeout(mediaTapTimer.current);
+  }, []);
+  const handleMediaTap = (index: number) => {
+    if (!allowSocial || !currentUser) {
+      handleImageClick(index);
+      return;
+    }
+    if (mediaTapTimer.current) {
+      clearTimeout(mediaTapTimer.current);
+      mediaTapTimer.current = null;
+      if (!isLiked) void handleLike();
+      setHeartBurstKey((k) => k + 1);
+      return;
+    }
+    mediaTapTimer.current = setTimeout(() => {
+      mediaTapTimer.current = null;
+      handleImageClick(index);
+    }, 260);
+  };
+  const heartBurst = heartBurstKey > 0 ? (
+    <div
+      key={heartBurstKey}
+      aria-hidden
+      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+    >
+      <Heart
+        className="h-24 w-24 text-white animate-heart-burst"
+        style={{ fill: "#fff", filter: "drop-shadow(0 8px 28px rgba(0,0,0,0.35))" }}
+      />
+    </div>
+  ) : null;
+
   const getEventDate = () => {
     if (!post.event_date) return "";
     try {
@@ -1642,10 +1679,10 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
         )}
         {/* Media Carousel */}
         {mediaItems.length > 0 && (
-          <div className="px-yrdly-sm pb-yrdly-sm">
+          <div className="relative px-yrdly-sm pb-yrdly-sm">
             <MediaCollage
               items={mediaItems}
-              onImageClick={handleImageClick}
+              onImageClick={handleMediaTap}
               videoRef={videoRef}
               isVideoMuted={isVideoMuted}
               setIsVideoMuted={setIsVideoMuted}
@@ -1657,6 +1694,7 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
               handleVideoTap={handleVideoTap}
               poster={post.video_thumbnail_url ?? undefined}
             />
+            {heartBurst}
           </div>
         )}
         {/* Description text */}
@@ -1817,10 +1855,10 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
         )}
         {/* Media Carousel */}
         {mediaItems.length > 0 && (
-          <div className="px-yrdly-sm pb-yrdly-sm">
+          <div className="relative px-yrdly-sm pb-yrdly-sm">
             <MediaCollage
               items={mediaItems}
-              onImageClick={handleImageClick}
+              onImageClick={handleMediaTap}
               videoRef={videoRef}
               isVideoMuted={isVideoMuted}
               setIsVideoMuted={setIsVideoMuted}
@@ -1832,6 +1870,7 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
               handleVideoTap={handleVideoTap}
               poster={post.video_thumbnail_url ?? undefined}
             />
+            {heartBurst}
           </div>
         )}
         {/* Engagement */}

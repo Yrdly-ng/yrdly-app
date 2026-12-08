@@ -28,6 +28,7 @@ import { ConversationScreen } from "@/components/messages/ConversationScreen";
 
 import { getUserActivityStatus } from "@/lib/activity/online-status";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { getConversationType } from "@/lib/messages/conversation-context";
 
@@ -676,26 +677,13 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
               ))}
             </div>
           ) : filteredConversations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full px-6 text-center gap-4">
-              <div className="w-16 h-16 rounded-3xl bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center">
-                <MessageSquare className="w-8 h-8 text-[var(--yrdly-action)]" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold font-yrdly-display text-foreground mb-1">
-                  No messages yet
-                </h3>
-                <p className="text-xs text-muted-foreground max-w-xs">
-                  Say hello to someone in your neighbourhood.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => router.push("/explore")}
-                className="h-11 px-5 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-              >
-                Start a Conversation
-              </button>
-            </div>
+            <EmptyState
+              icon={<MessageSquare className="h-6 w-6" />}
+              title="No messages yet"
+              body="Say hello to a neighbour, or message a seller about something you like."
+              action={{ label: "Find neighbours", onClick: () => router.push("/explore") }}
+              className="h-full justify-center"
+            />
           ) : (
             filteredConversations.map((item) => (
               <ConversationItem
