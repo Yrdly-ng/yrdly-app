@@ -110,7 +110,7 @@ async function redactConversationReferences(admin: any, userId: string) {
 
   for (const row of found.values()) {
     const strip = (value: unknown) => Array.isArray(value) ? value.filter((item) => String(item) !== userId) : value;
-    const clearLastMessage = row.type !== "group" || row.last_message_sender_id === userId;
+    const clearLastMessage = true;
     const { error } = await admin.from("conversations").update({
       participant_ids: strip(row.participant_ids),
       admin_ids: strip(row.admin_ids),
@@ -127,10 +127,7 @@ async function redactConversationReferences(admin: any, userId: string) {
     }).eq("id", row.id);
     failIf(error, "Could not redact shared conversation metadata");
 
-    const messageQuery = row.type === "group"
-      ? admin.from("messages").delete().eq("conversation_id", row.id).eq("sender_id", userId)
-      : admin.from("messages").delete().eq("conversation_id", row.id);
-    const { error: conversationMessagesError } = await messageQuery;
+    const { error: conversationMessagesError } = await admin.from("messages").delete().eq("conversation_id", row.id);
     failIf(conversationMessagesError, "Could not erase private conversation messages");
   }
 
