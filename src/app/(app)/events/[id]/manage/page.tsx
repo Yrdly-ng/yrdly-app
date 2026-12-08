@@ -1,6 +1,5 @@
 "use client";
 
-import { EventPaystackEarnings } from "@/components/events/EventPaystackEarnings";
 import { EventPageIntro } from "@/components/events/EventPageIntro";
 
 import React, {
@@ -97,7 +96,6 @@ export default function ManageEventPage() {
   const [refundingId, setRefundingId] = useState<string | null>(null);
   const refundInFlight = useRef(false);
   const [refundMessage, setRefundMessage] = useState("");
-  const [earningsRevision, setEarningsRevision] = useState(0);
 
   const handleCancelEvent = async () => {
     if (!id || cancellationInFlight.current) return;
@@ -170,7 +168,7 @@ export default function ManageEventPage() {
     if (
       refundInFlight.current ||
       ticket.status !== "PAID" ||
-      !["paystack", "payluk"].includes(ticket.payment_provider || "") ||
+      ticket.payment_provider !== "payluk" ||
       ticket.refund_status
     )
       return;
@@ -223,7 +221,6 @@ export default function ManageEventPage() {
       );
     } finally {
       await fetchData();
-      setEarningsRevision((value) => value + 1);
       refundInFlight.current = false;
       setRefundingId(null);
     }
@@ -294,7 +291,7 @@ export default function ManageEventPage() {
         </p>
         <Button
           onClick={() => router.back()}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
+          className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
         >
           Go Back
         </Button>
@@ -370,7 +367,7 @@ export default function ManageEventPage() {
             {canCheckIn && (
               <Button
                 onClick={() => router.push(`/events/${id}/scan`)}
-                className="rounded-full bg-primary text-foreground font-bold text-xs gap-1.5 hover:bg-primary/90"
+                className="rounded-full bg-primary text-primary-foreground font-bold text-xs gap-1.5 hover:bg-primary/90"
               >
                 <QrCode className="w-4 h-4" />
                 Ticket Scanner
@@ -519,8 +516,6 @@ export default function ManageEventPage() {
           </Card>
         </div>
 
-        <EventPaystackEarnings key={earningsRevision} eventId={id} />
-
         {/* Ticket Buyer Roster */}
         <div className="p-6 rounded-3xl border border-border bg-card space-y-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -610,7 +605,7 @@ export default function ManageEventPage() {
                           {t.status}
                         </span>
                       )}
-                      {["paystack", "payluk"].includes(t.payment_provider || "") &&
+                      {t.payment_provider === "payluk" &&
                         t.status === "PAID" &&
                         !t.refund_status && (
                           <Button

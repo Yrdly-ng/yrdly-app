@@ -135,7 +135,7 @@ export default function EscrowConfirmationPage() {
             <p className="font-raleway text-[0.6875rem] font-mono text-on-surface-variant">Ref: #{ref}</p>
           </div>
           <div className="flex-shrink-0">
-            <span className="px-3 py-1 rounded-full text-[0.625rem] font-bold tracking-wider bg-primary/15 text-[#82DB7E] border border-primary flex items-center gap-1">
+            <span className="px-3 py-1 rounded-full text-[0.625rem] font-bold tracking-wider bg-primary/15 text-[var(--yrdly-action)] border border-primary flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-[#82DB7E] animate-pulse"></span>
               IN ESCROW
             </span>

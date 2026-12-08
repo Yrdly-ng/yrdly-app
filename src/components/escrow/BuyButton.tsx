@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Lock, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { useRouter } from "next/navigation";
+import { googleTagManagerEnabled, googleMeasurementConsent, reportVerifiedMarketplacePurchase } from '@/lib/attribution/google-measurement';
 import { MARKETPLACE_CONSTANTS } from "@/lib/shared/constants";
 import { supabase } from "@/lib/supabase/supabase";
 
@@ -84,6 +86,7 @@ export function BuyButton({
       const result = await response.json();
       if (response.ok && result.success) {
         const confirmed = pendingTransactionId;
+        reportVerifiedMarketplacePurchase(result);
         clearPending();
         toast({ title: 'Payment confirmed', description: 'Your purchase is now linked to your order.' });
         router.push(`/transactions/${confirmed}`);
@@ -112,6 +115,7 @@ export function BuyButton({
     }
 
     setLoading(true);
+    let checkoutWidgetOpened = false;
     try {
       // Get current session token for auth
       const { data: { session } } = await supabase.auth.getSession();
@@ -189,6 +193,7 @@ export function BuyButton({
       }
 
       if (res.ok && data.alreadyPaid && data.transactionId) {
+        recoverMarketplaceMeasurement(data.transactionId, session.access_token);
         clearPending();
         router.push(`/transactions/${data.transactionId}`);
         return;
@@ -216,6 +221,7 @@ export function BuyButton({
         });
         const walletResult = await walletResponse.json();
         if (walletResponse.ok && walletResult.success) {
+          recoverMarketplaceMeasurement(data.transactionId, session.access_token);
           clearPending();
           toast({ title: 'Payment confirmed', description: 'Your Payluk wallet has funded the purchase.' });
           router.push(`/transactions/${data.transactionId}`);
@@ -251,60 +257,43 @@ export function BuyButton({
 
           await pay({
             paymentToken: data.paylukPaymentToken,
-            reference: data.transactionId,
+            // Payluk requires a unique reference for every payment attempt.
+            // The YRDLY transaction ID remains the order/verification key.
+            reference: `yrdly-${data.transactionId}-${crypto.randomUUID()}`,
             redirectUrl: `${window.location.origin}/transactions/${data.transactionId}`,
             brand: 'Yrdly',
             customerId: data.buyerPaylukId,
-            callback: async (result: any) => {
-              console.log('[BuyButton] Payluk callback result:', JSON.stringify(result));
-              const statusLower = String(result?.status || result?.state || '').toLowerCase();
-              const eventLower = String(result?.event || '').toLowerCase();
-              const msgLower = String(result?.message || '').toLowerCase();
-
-              const isSuccess =
-                statusLower === 'success' ||
-                statusLower === 'paid' ||
-                statusLower === 'completed' ||
-                statusLower === 'ongoing' ||
-                statusLower === 'opened' ||
-                eventLower.includes('ongoing') ||
-                eventLower.includes('success') ||
-                msgLower.includes('success') ||
-                msgLower.includes('paid');
-
-              if (isSuccess) {
-                // An SDK callback is a signal to verify, never proof of settlement.
-                try {
-                  const verification = await fetch('/api/payment/verify', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'Authorization': `Bearer ${session.access_token}`,
-                    },
-                    body: JSON.stringify({ txRef: data.transactionId }),
-                  });
-                  const verified = await verification.json();
-                  if (verification.ok && verified.success) {
-                    paymentSucceeded = true;
-                    clearPending();
-                    toast({ title: 'Payment Successful', description: 'Your purchase is confirmed.' });
-                    router.push(`/transactions/${data.transactionId}`);
-                  } else {
-                    toast({ title: 'Payment still processing', description: 'Your checkout is saved. Check it after Payluk reconciliation.' });
-                  }
-                } catch (verifyErr) {
-                  console.error('[BuyButton] Payment verification error:', verifyErr);
-                  toast({ title: 'Verification pending', description: 'Your checkout is saved. Do not transfer again.' });
+            callback: async () => {
+              // The SDK documents paymentId/reference in its callback payload;
+              // status is not guaranteed. Verify every callback server-side.
+              console.info('[BuyButton] Payluk checkout callback received.');
+              try {
+                const verification = await fetch('/api/payment/verify', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`,
+                  },
+                  body: JSON.stringify({ txRef: data.transactionId }),
+                });
+                const verified = await verification.json();
+                if (verification.ok && verified.success) {
+                  reportVerifiedMarketplacePurchase(verified);
+                  paymentSucceeded = true;
+                  clearPending();
+                  toast({ title: 'Payment Successful', description: 'Your purchase is confirmed.' });
+                  router.push(`/transactions/${data.transactionId}`);
+                } else {
+                  toast({ title: 'Payment still processing', description: 'Your checkout is saved. Check it after Payluk reconciliation.' });
                 }
-              } else {
-                console.warn('[BuyButton] Payluk callback with non-success result:', result);
+              } catch (verifyErr) {
+                console.error('[BuyButton] Payment verification error:', verifyErr);
+                toast({ title: 'Verification pending', description: 'Your checkout is saved. Do not transfer again.' });
               }
             },
             onClose: async () => {
-              // Payluk fires onClose when modal closes.
-              // If callback didn't flag success, verify with backend before showing "Cancelled"
-              if (!paymentSucceeded) {
-                try {
+              try {
+                if (!paymentSucceeded) {
                   const verifyRes = await fetch('/api/payment/verify', {
                     method: 'POST',
                     headers: {
@@ -314,22 +303,26 @@ export function BuyButton({
                     body: JSON.stringify({ txRef: data.transactionId }),
                   });
                   const verifyData = await verifyRes.json();
-                  if (verifyData?.success) {
+                  if (verifyRes.ok && verifyData?.success) {
+                    reportVerifiedMarketplacePurchase(verifyData);
                     paymentSucceeded = true;
                     clearPending();
                     toast({ title: "Payment Successful", description: "Your purchase is confirmed." });
                     router.push(`/transactions/${data.transactionId}`);
-                    return;
+                  } else {
+                    toast({ title: 'Checkout saved', description: 'Your transfer may still be reconciling. Return to check or resume; do not transfer again.' });
                   }
-                } catch (err) {
-                  console.warn('[BuyButton] onClose verification check error:', err);
                 }
-
-                // Backgrounding the dialog does not cancel the remote escrow.
+              } catch (err) {
+                console.warn('[BuyButton] onClose verification check error:', err);
                 toast({ title: 'Checkout saved', description: 'Your transfer may still be reconciling. Return to check or resume; do not transfer again.' });
+              } finally {
+                setLoading(false);
               }
             },
           });
+          // The SDK promise resolves when the widget opens, not when payment ends.
+          checkoutWidgetOpened = true;
         } catch (sdkErr: any) {
           console.error("[BuyButton] Payluk SDK error:", sdkErr);
           toast({ title: "Payment Error", description: sdkErr?.message || "An error occurred during payment.", variant: "destructive" });
@@ -340,7 +333,7 @@ export function BuyButton({
     } catch {
       toast({ title: "Error", description: "Something went wrong. Please try again.", variant: "destructive" });
     } finally {
-      setLoading(false);
+      if (!checkoutWidgetOpened) setLoading(false);
     }
   };
 
@@ -367,14 +360,17 @@ export function BuyButton({
       {/* Trigger */}
       <button
         onClick={() => setOpen(true)}
-        className="w-full h-14 bg-primary rounded-full flex items-center justify-center font-editorial font-bold text-[0.875rem] text-primary-foreground shadow-lg active:scale-95 transition-transform hover:opacity-90"
+        className="w-full h-12 bg-primary rounded-full flex items-center justify-center font-semibold text-[15px] text-primary-foreground active:scale-[0.98] transition-transform hover:opacity-90"
       >
-        Buy Now
+        Buy now
       </button>
 
       {/* Overlay */}
-      {open && (
+      {open && typeof document !== "undefined" && createPortal((
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order Summary"
           className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center font-yrdly-body"
           onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
         >
@@ -514,8 +510,21 @@ export function BuyButton({
             <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 bg-[var(--yrdly-label)]/20 rounded-full md:hidden"></div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }
 
+
+
+/** Recover measurement without changing the successful checkout outcome. */
+function recoverMarketplaceMeasurement(transactionId: string, accessToken: string): void {
+  if (!googleTagManagerEnabled || !googleMeasurementConsent()) return;
+  void fetch('/api/payment/verify', {
+    method: 'POST', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ txRef: transactionId }),
+  }).then(async response => {
+    if (response.ok) reportVerifiedMarketplacePurchase(await response.json());
+  }).catch(() => { /* The order is already confirmed. */ });
+}

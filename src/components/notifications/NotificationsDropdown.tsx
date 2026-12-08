@@ -11,6 +11,7 @@ import { useFriendshipContext } from "@/contexts/FriendshipContext";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNowStrict } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { playNotificationSound } from "@/lib/notifications/sound";
 import { prepareNotificationNavigation } from "@/lib/notifications/notification-navigation";
 
 const GREEN = "hsl(var(--primary))";
@@ -230,7 +231,7 @@ function NotificationItem({ notification, onMarkAsRead, onDelete, onClose }: {
       {/* Content */}
       <div className="flex-1 min-w-0 flex flex-col justify-center">
         <div className="flex justify-between items-start gap-2">
-          <p className="text-[0.85rem] text-foreground line-clamp-2 leading-snug" style={{ fontFamily: FONT }}>
+          <p className="text-[0.9rem] text-foreground line-clamp-3 leading-snug" style={{ fontFamily: FONT }}>
             {notification.message}
           </p>
           <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
@@ -271,9 +272,27 @@ function NotificationItem({ notification, onMarkAsRead, onDelete, onClose }: {
           </div>
         </div>
 
-        <span className="text-[0.65rem] mt-1 block" style={{ color: "var(--c-text-muted)", fontFamily: FONT }}>
+        <span className="text-xs mt-1 block" style={{ color: "var(--c-text-muted)", fontFamily: FONT }}>
           {formatDistanceToNowStrict(new Date(notification.created_at), { addSuffix: true })}
         </span>
+        {notification.type === 'friend_request' && !notification.is_read && (
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); void handleAction('accept_friend'); }}
+              className="h-8 rounded-full bg-[var(--yrdly-action)] px-4 text-xs font-semibold text-white dark:text-[#062B12]"
+            >
+              Accept
+            </button>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); void handleAction('decline_friend'); }}
+              className="h-8 rounded-full border border-[var(--c-border)] px-4 text-xs font-semibold text-foreground"
+            >
+              Decline
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -285,12 +304,20 @@ export function NotificationsDropdown({ isOpen, onClose, onNotificationCountChan
   const { toast } = useToast();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!user) return;
     const fetchNotifications = async () => {
       try {
-        const { data } = await supabase.from('notifications').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10);
+        const { data } = await supabase.from('notifications').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30);
         if (data) {
           // Fetch sender profiles
           const senderIds = Array.from(new Set(data.map(notif => notif.sender_id || notif.data?.from_user_id).filter(Boolean)));
@@ -329,13 +356,14 @@ export function NotificationsDropdown({ isOpen, onClose, onNotificationCountChan
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
         if (payload.eventType === 'INSERT') {
           const n = payload.new as any;
+          playNotificationSound();
           setNotifications(prev => [{
             id: n.id, user_id: n.user_id, type: n.type, title: n.title, message: n.message, data: n.data,
             is_read: n.is_read, created_at: n.created_at, from_user_id: n.sender_id || n.data?.from_user_id,
             from_user_name: n.data?.fromUserName || n.data?.from_user_name, from_user_avatar: n.data?.from_user_avatar,
             related_id: n.related_id,
             related_type: n.related_type,
-          }, ...prev.slice(0, 9)]);
+          }, ...prev.slice(0, 29)]);
         } else if (payload.eventType === 'UPDATE') {
           const u = payload.new as any;
           setNotifications(prev => prev.map(notif => notif.id === u.id ? { ...notif, is_read: u.is_read } : notif));
@@ -380,11 +408,18 @@ export function NotificationsDropdown({ isOpen, onClose, onNotificationCountChan
 
   if (!isOpen) return null;
 
+  const shown = filter === 'unread' ? notifications.filter((n) => !n.is_read) : notifications;
+  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+  const groups = [
+    { label: 'Today', items: shown.filter((n) => new Date(n.created_at) >= startOfToday) },
+    { label: 'Earlier', items: shown.filter((n) => new Date(n.created_at) < startOfToday) },
+  ].filter((g) => g.items.length > 0);
+
   return (
     <>
       <div className="fixed inset-0 z-[110]" onClick={onClose} />
       <div 
-        className="fixed top-20 right-4 lg:left-[272px] lg:right-auto lg:top-auto lg:bottom-16 lg:max-h-[70vh] lg:overflow-y-auto w-[320px] shadow-[0_20px_40px_rgba(0,0,0,0.6)] z-[110] overflow-hidden rounded-[11px]"
+        role="dialog" aria-label="Notifications" className="fixed top-20 right-4 left-4 sm:left-auto lg:left-[272px] lg:right-auto lg:top-auto lg:bottom-16 lg:max-h-[70vh] lg:overflow-y-auto sm:w-[380px] lg:w-[380px] shadow-[0_20px_40px_rgba(0,0,0,0.6)] z-[110] overflow-hidden rounded-2xl"
         style={{ background: 'var(--c-card)', border: "1px solid rgba(64,73,61,0.2)" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -401,14 +436,29 @@ export function NotificationsDropdown({ isOpen, onClose, onNotificationCountChan
           {unreadCount > 0 && (
             <button 
               onClick={handleMarkAllRead}
-              className="text-[0.625rem] font-bold uppercase tracking-tight px-3 py-1 rounded-full transition-colors text-primary-light"
+              className="text-xs font-semibold px-3 py-1.5 rounded-full transition-colors text-primary-light"
               style={{ border: `1px solid rgba(130,219,126,0.3)`, fontFamily: FONT }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(130,219,126,0.05)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
-              Mark All Read
+              Mark all read
             </button>
           )}
+        </div>
+
+        <div className="flex gap-1.5 px-4 py-2.5 border-b" style={{ borderColor: "rgba(64,73,61,0.1)" }} role="tablist" aria-label="Filter notifications">
+          {(['all', 'unread'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={filter === value}
+              onClick={() => setFilter(value)}
+              className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors ${filter === value ? 'bg-[var(--yrdly-action)] text-white dark:text-[#062B12]' : 'bg-[var(--c-card2)] text-[var(--c-text-muted)]'}`}
+            >
+              {value === 'all' ? 'All' : unreadCount > 0 ? `Unread (${unreadCount})` : 'Unread'}
+            </button>
+          ))}
         </div>
 
         {/* List */}
@@ -418,23 +468,28 @@ export function NotificationsDropdown({ isOpen, onClose, onNotificationCountChan
               <Skeleton className="h-16 w-full rounded-[11px]" style={{ background: SURFACE }} />
               <Skeleton className="h-16 w-full rounded-[11px]" style={{ background: SURFACE }} />
             </div>
-          ) : notifications.length > 0 ? (
-            notifications.map((notification) => (
-              <NotificationItem
-                key={notification.id}
-                notification={notification}
-                onMarkAsRead={handleMarkAsRead}
-                onDelete={handleDelete}
-                onClose={onClose}
-              />
+          ) : groups.length > 0 ? (
+            groups.map((group) => (
+              <div key={group.label}>
+                <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--c-text-muted)", fontFamily: FONT }}>{group.label}</p>
+                {group.items.map((notification) => (
+                  <NotificationItem
+                    key={notification.id}
+                    notification={notification}
+                    onMarkAsRead={handleMarkAsRead}
+                    onDelete={handleDelete}
+                    onClose={onClose}
+                  />
+                ))}
+              </div>
             ))
           ) : (
             <div className="text-center py-10">
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3" style={{ background: "rgba(56,142,60,0.1)" }}>
                 <Bell className="h-6 w-6 text-primary-light" style={{ opacity: 0.7 }} />
               </div>
-              <h3 className="text-sm font-semibold text-foreground" style={{ fontFamily: RALEWAY }}>No notifications</h3>
-              <p className="text-[0.6875rem] mt-1" style={{ color: "var(--c-text-muted)", fontFamily: FONT }}>You&apos;re all caught up.</p>
+              <h3 className="text-sm font-semibold text-foreground" style={{ fontFamily: RALEWAY }}>{filter === 'unread' ? 'Nothing unread' : 'No notifications'}</h3>
+              <p className="text-xs mt-1" style={{ color: "var(--c-text-muted)", fontFamily: FONT }}>You&apos;re all caught up.</p>
             </div>
           )}
         </div>

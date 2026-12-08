@@ -466,7 +466,7 @@ const CreateBusinessDialogComponent = memo(function CreateBusinessDialog({
       ref={ref}
       {...props}
       type="button"
-      className="flex items-center gap-2 h-11 px-5 rounded-full font-sans font-semibold text-sm text-foreground bg-primary hover:opacity-90 transition-all active:scale-95 shadow-md"
+      className="flex items-center gap-2 h-11 px-5 rounded-full font-sans font-semibold text-sm text-primary-foreground bg-primary hover:opacity-90 transition-all active:scale-95 shadow-md"
     >
       <Briefcase className="w-4 h-4" />
       <span>Add Business</span>

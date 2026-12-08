@@ -26,6 +26,7 @@ function mount(options) {
     '@/components/events/EventPageIntro': { EventPageIntro: 'EventPageIntro' },
     '@/components/ui/badge': { Badge: 'Badge' },
     '@/components/ui/skeleton': { Skeleton: 'Skeleton' },
+    '@/components/ui/empty-state': { EmptyState: 'EmptyState' },
     '@/hooks/use-supabase-auth': { useAuth: () => ({ user: options.user === undefined ? { id: 'buyer' } : options.user }) },
     '@/lib/events/event-service': { getMyTickets: async (userId) => options.getMyTickets ? options.getMyTickets(userId) : options.tickets },
     '@/lib/auth/authenticated-fetch': { authenticatedFetch: async () => ({ success: true }) },

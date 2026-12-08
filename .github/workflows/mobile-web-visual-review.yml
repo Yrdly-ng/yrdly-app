@@ -1,33 +1,82 @@
 name: Mobile-first web visual review (isolated QA)
 
 on:
+  push:
+    branches: [main, feat/actual-account-deletion]
+    paths:
+      - 'src/app/**'
+      - 'src/components/**'
+      - 'src/lib/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'playwright.qa.config.ts'
+      - 'qa-scripts/**'
+      - 'tests/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/mobile-web-visual-review.yml'
   pull_request:
     branches: [main]
     paths:
       - 'src/app/**'
       - 'src/components/**'
+      - 'src/lib/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
       - 'playwright.qa.config.ts'
       - 'qa-scripts/**'
       - 'tests/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/mobile-web-visual-review.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Avoid resetting disposable QA accounts during another isolated QA run.
-concurrency:
-  group: isolated-yrdly-qa
-  cancel-in-progress: false
-
 jobs:
+  detect-ui-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ui_changed: ${{ steps.detect.outputs.ui_changed }}
+    steps:
+      - uses: useblacksmith/checkout@v1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE="$PR_BASE_SHA"
+            HEAD="$PR_HEAD_SHA"
+          else
+            BASE="$BEFORE_SHA"
+            HEAD="$PUSH_HEAD_SHA"
+          fi
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "ui_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE" "$HEAD" | grep -Eq '^(src/app/|src/components/|src/lib/)'; then
+            echo "ui_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ui_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   static-checks:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -36,22 +85,55 @@ jobs:
       - run: npm install --global pnpm@11.2.2
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: Validate ban visibility enforcement
+        run: node --test tests/account-ban-visibility-enforcement.test.cjs
+      - name: Validate account deletion request and erasure security
+        run: node --test tests/account-deletion-security.test.cjs
       - run: pnpm lint
+      - name: Validate Daily Challenges reward operations and PostgreSQL migrations
+        run: node --test tests/daily-challenges.test.cjs tests/daily-challenges-database.test.cjs
       - run: pnpm test:parity
       - run: pnpm test:payments
       - run: pnpm test:business
+      - name: Validate Google measurement regressions
+        run: node --test tests/google-measurement.test.cjs
+      - name: Validate catalog public projections
+        run: node --test tests/catalog-public-read-projection.test.cjs tests/catalog-items-security-migration.test.cjs
+      - name: Validate discovery avatar image sizing
+        run: node --test tests/discover-avatar-image-sizing.test.cjs
+      - name: Validate legacy alerts admin-only migration contract
+        run: node --test tests/legacy-alerts-security-migration.test.cjs
       - name: Check daily-question context and visibility
         run: node --test tests/daily-prompts.test.cjs tests/daily-prompt-question.test.cjs
       - name: Validate browser test discovery without QA credentials
         run: pnpm exec playwright test --config=playwright.qa.config.ts tests/browser/mobile-web-visual.spec.ts --list
+      - name: Scan legacy web patterns with Google Modern Web Guidance
+        if: always()
+        run: |
+          mkdir -p modern-web-guidance-scan
+          set +e
+          npx --yes modern-web-guidance@latest legacy-scan . --json > modern-web-guidance-scan/scan.json 2> modern-web-guidance-scan/scan.stderr
+          scan_status=$?
+          echo "$scan_status" > modern-web-guidance-scan/exit-code
+          node -e 'const fs=require("node:fs"); try { const data=JSON.parse(fs.readFileSync("modern-web-guidance-scan/scan.json", "utf8")); console.log(JSON.stringify(data, null, 2).slice(0, 12000)); } catch { console.log(fs.readFileSync("modern-web-guidance-scan/scan.stderr", "utf8").slice(0, 4000)); }'
+          exit 0
+      - name: Upload Modern Web Guidance scan
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: modern-web-guidance-legacy-scan
+          path: modern-web-guidance-scan/
+          retention-days: 7
 
   visual-review:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: detect-ui-changes
+    if: needs.detect-ui-changes.outputs.ui_changed == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'feature/daily-challenges-v1'))
+    concurrency:
+      group: isolated-yrdly-qa
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
-    # Preinstalled system libraries avoid slow Ubuntu mirror downloads for WebKit.
-    # Install browsers below with the project's pinned Playwright package.
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+    # Install the lockfile-pinned browsers directly on the runner so setup
+    # failures are reported as named steps instead of container initialization.
     environment: yrdly-qa
     timeout-minutes: 40
     env:
@@ -59,6 +141,7 @@ jobs:
       QA_SUPABASE_URL: ${{ secrets.QA_SUPABASE_URL }}
       QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.QA_SUPABASE_PUBLISHABLE_KEY }}
       QA_SUPABASE_SECRET_KEY: ${{ secrets.QA_SUPABASE_SECRET_KEY }}
+      QA_GOOGLE_MAPS_API_KEY: ${{ secrets.QA_GOOGLE_MAPS_API_KEY }}
       QA_PAYLUK_SECRET_KEY: ${{ secrets.QA_PAYLUK_SECRET_KEY }}
       QA_PAYLUK_PUBLIC_KEY: ${{ secrets.QA_PAYLUK_PUBLIC_KEY }}
       QA_BUYER_EMAIL: ${{ secrets.QA_BUYER_EMAIL }}
@@ -72,7 +155,7 @@ jobs:
       QA_NON_ADMIN_EMAIL: ${{ secrets.QA_NON_ADMIN_EMAIL }}
       QA_NON_ADMIN_PASSWORD: ${{ secrets.QA_NON_ADMIN_PASSWORD }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -80,8 +163,17 @@ jobs:
           node-version: '24'
       - run: npm install --global pnpm@11.2.2
       - run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium and WebKit with OS dependencies
+        run: pnpm exec playwright install --with-deps chromium webkit
       - name: Validate isolated QA credentials
         run: node qa-scripts/write-ci-env.mjs
+      - name: Report optional Google Maps QA coverage
+        run: |
+          if [ -n "$QA_GOOGLE_MAPS_API_KEY" ]; then
+            echo 'Google Maps browser smoke test enabled'
+          else
+            echo 'Google Maps browser smoke test will be explicitly skipped (QA key not configured)'
+          fi
       - name: Seed disposable QA accounts
         run: node qa-scripts/seed.mjs
       - name: Build app against isolated QA
@@ -100,8 +192,9 @@ jobs:
         run: node qa-scripts/daily-prompt-release-regression.mjs
       - name: Serve WebKit QA over trusted loopback HTTPS
         run: |
-          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout /tmp/yrdly-qa-local.key -out /usr/local/share/ca-certificates/yrdly-qa-local.crt > /tmp/yrdly-qa-local-cert.log 2>&1
-          update-ca-certificates
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout /tmp/yrdly-qa-local.key -out /tmp/yrdly-qa-local.crt > /tmp/yrdly-qa-local-cert.log 2>&1
+          sudo install -m 0644 /tmp/yrdly-qa-local.crt /usr/local/share/ca-certificates/yrdly-qa-local.crt
+          sudo update-ca-certificates
           node qa-scripts/serve-qa-https.mjs /usr/local/share/ca-certificates/yrdly-qa-local.crt /tmp/yrdly-qa-local.key > /tmp/yrdly-qa-https.log 2>&1 &
           for attempt in $(seq 1 20); do
             if curl --fail --silent https://localhost:9443/login > /dev/null; then exit 0; fi
@@ -109,8 +202,6 @@ jobs:
           done
           echo 'Local QA HTTPS server did not start' >&2
           exit 1
-      - name: Install Playwright Chromium and WebKit
-        run: pnpm exec playwright install chromium webkit
       - name: Inspect responsive authenticated pages and Create menu
         run: pnpm exec playwright test --config=playwright.qa.config.ts tests/browser/mobile-web-visual.spec.ts
       - name: Upload visual evidence
@@ -122,3 +213,5 @@ jobs:
             .qa-artifacts/mobile-web-visual/*.png
             .qa-artifacts/browser-failures/**/*.png
           retention-days: 7
+
+# Revalidation trigger: rerun the isolated visual suite after the WebKit HTTPS-origin correction; no workflow behaviour change.

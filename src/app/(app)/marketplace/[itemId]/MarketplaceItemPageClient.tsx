@@ -10,13 +10,15 @@ import {
   MapPin,
   Share2,
   X,
-  ZoomIn,
+  MessageCircle,
+  ChevronRight,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase/supabase";
 import type { Post as PostType } from "@/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import Image from "next/image";
 import { BuyButton } from "@/components/escrow/BuyButton";
 import { ClaimButton } from "@/components/escrow/ClaimButton";
@@ -25,10 +27,8 @@ import { GetDirectionsLink } from "@/components/location/GetDirectionsLink";
 /* ─── colour tokens matching the yrdly design system ─────────────────────────── */
 const BG = "var(--yrdly-dark)";
 const CARD_BG = "var(--yrdly-glass-bg)";
-const GREEN = "#82DB7E";
 const FADED = "var(--yrdly-label)";
 const FONT_RALEWAY = "var(--yrdly-font-body)";
-const FONT_PACIFICO = "var(--yrdly-font-display)";
 
 export default function MarketplaceItemPage() {
   const params = useParams();
@@ -40,7 +40,8 @@ export default function MarketplaceItemPage() {
   const [relatedItems, setRelatedItems] = useState<PostType[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [message, setMessage] = useState("Hi, Is this available?");
+  const [message, setMessage] = useState("Hi, is this still available?");
+  const [composerOpen, setComposerOpen] = useState(false);
   const [sendingMessage, setSendingMessage] = useState(false);
   const [justShared, setJustShared] = useState(false);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
@@ -101,7 +102,7 @@ export default function MarketplaceItemPage() {
             `*, user:public_profiles!posts_user_id_fkey(id, name, avatar_url, created_at)`,
           )
           .eq("id", itemId)
-          .eq("category", "For Sale")
+          .in("category", ["For Sale", "Giveaway"])
           .single();
 
         if (error) throw error;
@@ -305,7 +306,7 @@ export default function MarketplaceItemPage() {
   /* ─────────────────────────────────────────── LOADING ── */
   if (loading) {
     return (
-      <div className="min-h-[100dvh] p-4" style={{ background: BG }}>
+      <div className="min-h-[100dvh] p-4">
         <div className="flex flex-col lg:flex-row gap-4 mt-4">
           <Skeleton
             className="flex-1 h-[400px] lg:h-[670px] rounded-xl"
@@ -323,55 +324,45 @@ export default function MarketplaceItemPage() {
   if (!item) return null;
 
   /* ─────────────────────────────────────────── RENDER ── */
+  const priceLabel = Number(item.price) > 0 ? formatPrice(item.price) : "Free";
+  const area = [item.lga, item.state].filter(Boolean).join(", ");
+  const postedAgo = (() => {
+    const created = new Date(item.timestamp || (item as PostType & { created_at?: string }).created_at || Date.now());
+    const days = Math.floor((Date.now() - created.getTime()) / 86_400_000);
+    if (days <= 0) return "Listed today";
+    if (days === 1) return "Listed yesterday";
+    if (days < 30) return `Listed ${days} days ago`;
+    return `Listed ${created.toLocaleDateString("en-NG", { day: "numeric", month: "short" })}`;
+  })();
+  const sellerName = item.author_name || "Seller";
+  const canTransact = !isOwn && !item.is_sold;
+
+  const buyAction = Number(item.price) > 0 ? (
+    <BuyButton
+      itemId={item.id}
+      itemTitle={item.title || item.text || "Item"}
+      itemImageUrl={images[0]}
+      price={item.price || 0}
+      condition={item.condition || "Used"}
+      sellerId={item.user_id}
+      sellerName={sellerName}
+    />
+  ) : (
+    <ClaimButton
+      itemId={item.id}
+      itemTitle={item.title || item.text || "Item"}
+      sellerId={item.user_id}
+    />
+  );
+
   return (
-    <div className="min-h-[100dvh]" style={{ background: BG }}>
-      {/* ── Back button row ── */}
-      <div
-        className="px-4 py-4 bg-background/95 border-b"
-        style={{ borderColor: "var(--c-border)" }}
-      >
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-2 text-sm transition-opacity hover:opacity-70"
-          style={{ color: FADED, fontFamily: FONT_RALEWAY }}
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Marketplace
-        </button>
-      </div>
-
-      {/* ── Main two-column layout ── */}
-      <div className="px-4 pt-5 pb-8 flex flex-col lg:flex-row gap-5 items-start">
-        {/* ════ LEFT — main item card ════ */}
-        <div
-          className="flex-1 w-full rounded-xl overflow-hidden"
-          style={{ background: CARD_BG }}
-        >
-          {/* Card header strip */}
-          <div
-            className="px-6 py-4"
-            style={{
-              background: "rgba(185,185,185,0.05)",
-              borderBottom: "0.2px solid var(--c-border)",
-            }}
-          >
-            <h1
-              className="text-2xl font-extrabold text-foreground leading-tight"
-              style={{ fontFamily: FONT_RALEWAY }}
-            >
-              {item.title || item.text || "Item"}
-            </h1>
-          </div>
-
-          {/* Image + carousel */}
-          <div className="px-3 sm:px-6 pt-5">
+    <div className="min-h-[100dvh] bg-background pb-28 lg:pb-10">
+      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+        {/* ════ Photos first ════ */}
+        <div className="relative min-w-0">
             <div
               ref={galleryRef}
-              className="relative w-full rounded-xl overflow-hidden select-none cursor-zoom-in"
-              style={{
-                aspectRatio: "4/3",
-                maxHeight: "360px",
-              }}
+              className="relative aspect-square w-full overflow-hidden bg-[var(--surface-container)] select-none cursor-zoom-in sm:aspect-[4/3] lg:rounded-2xl"
               onClick={() => {
                 if (images.length > 0 && !isDraggingImage)
                   setIsImageViewerOpen(true);
@@ -449,18 +440,15 @@ export default function MarketplaceItemPage() {
               )}
 
               {images.length > 0 && (
-                <div
-                  className="absolute bottom-2.5 right-2.5 flex items-center justify-center w-8 h-8 rounded-full pointer-events-none"
-                  style={{ background: "rgba(0,0,0,0.55)" }}
-                >
-                  <ZoomIn className="w-4 h-4 text-white" />
+                <div className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">
+                  {currentImageIndex + 1} / {images.length}
                 </div>
               )}
             </div>
 
             {/* Dot indicators */}
             {images.length > 1 && (
-              <div className="flex items-center justify-center gap-2.5 mt-3 mb-1">
+              <div className="mt-3 flex items-center justify-center gap-2">
                 {images.map((_, i) => (
                   <button
                     key={i}
@@ -469,7 +457,8 @@ export default function MarketplaceItemPage() {
                       setCurrentImageIndex(i);
                       setDragOffset(0);
                     }}
-                    className="w-[6px] h-[6px] rounded-full transition-colors"
+                    aria-label={`Photo ${i + 1}`}
+                    className="h-2 w-2 rounded-full transition-colors"
                     style={{
                       background:
                         i === currentImageIndex ? "var(--c-text)" : FADED,
@@ -478,262 +467,213 @@ export default function MarketplaceItemPage() {
                 ))}
               </div>
             )}
-          </div>
 
-          {/* Divider */}
-          <div
-            className="mx-6 my-4"
-            style={{ borderTop: "0.2px solid var(--c-border)" }}
-          />
-
-          {/* Details section */}
-          <div className="px-6 pb-4">
-            <p
-              className="font-bold text-[0.8125rem] text-foreground mb-2"
-              style={{ fontFamily: FONT_RALEWAY }}
+          {/* Floating controls over the photo on phones */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:hidden">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              aria-label="Back"
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#111511] shadow-sm"
             >
-              Details
-            </p>
-            <p
-              className="text-[0.8125rem] text-foreground leading-[18px]"
-              style={{ fontFamily: FONT_RALEWAY, fontWeight: 400 }}
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Share this listing"
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#111511] shadow-sm"
             >
-              {item.description || item.text || "No description provided."}
-            </p>
-          </div>
-
-          {/* Divider */}
-          <div
-            className="mx-6 my-4"
-            style={{ borderTop: "0.2px solid var(--c-border)" }}
-          />
-
-          {/* Directions / location */}
-          <div className="px-6 pb-6">
-            <GetDirectionsLink target={{ type: "marketplace", id: item.id }} className="mb-3 w-full" />
-            <p className="mb-3 text-xs text-muted-foreground">Directions lead to the approximate pickup area. Ask the seller for the agreed pickup point.</p>
-            <p
-              className="font-bold text-[0.8125rem] text-foreground mb-3"
-              style={{ fontFamily: FONT_RALEWAY }}
-            >
-              Directions
-            </p>
-            {item.lga || item.state ? (
-              <div
-                className="flex items-center gap-2 px-3 py-3 rounded-xl text-sm"
-                style={{
-                  background: "var(--c-card2)",
-                  color: FADED,
-                  fontFamily: FONT_RALEWAY,
-                }}
-              >
-                <MapPin className="w-4 h-4 text-primary" />
-                <span>{[item.lga, item.state].filter(Boolean).join(", ")}</span>
-              </div>
-            ) : (
-              <div
-                className="flex items-center gap-2 px-3 py-3 rounded-xl text-sm"
-                style={{
-                  background: "var(--c-card2)",
-                  color: FADED,
-                  fontFamily: FONT_RALEWAY,
-                }}
-              >
-                <MapPin className="w-4 h-4 text-primary" />
-                <span>Location not specified</span>
-              </div>
-            )}
+              <Share2 className="h-[18px] w-[18px]" />
+            </button>
           </div>
         </div>
 
-        {/* ════ RIGHT — price + seller + message ════ */}
-        <div className="w-full lg:w-[340px] flex-shrink-0 flex flex-col gap-4">
-          {/* Price + Share */}
-          <div className="flex items-center justify-between">
-            <p
-              className="text-[1.5rem] font-bold leading-[28px] text-primary"
-              style={{ fontFamily: FONT_RALEWAY }}
-            >
-              {formatPrice(item.price)}
+        {/* ════ Facts, seller, actions ════ */}
+        <div className="min-w-0 px-4 lg:sticky lg:top-6 lg:self-start lg:px-0">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="mb-4 hidden min-h-10 items-center gap-2 text-sm font-medium text-[var(--yrdly-label)] hover:text-foreground lg:inline-flex"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back
+          </button>
+
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-yrdly-display text-[28px] font-bold leading-tight tracking-tight text-foreground">
+              {priceLabel}
             </p>
             <button
+              type="button"
               onClick={handleShare}
               aria-label="Share this listing"
-              className="flex items-center justify-center w-9 h-9 rounded-full hover:bg-accent transition-colors flex-shrink-0"
-              style={{ border: "1px solid var(--c-border)" }}
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--c-border)] hover:bg-[var(--surface-container)] lg:flex"
             >
-              <Share2 className="w-4 h-4 text-foreground" />
+              <Share2 className="h-4 w-4" />
             </button>
           </div>
-          {justShared && (
-            <p className="text-xs text-primary -mt-2">
-              Link copied to clipboard
-            </p>
-          )}
+          {justShared && <p className="mt-1 text-xs text-[var(--yrdly-action)]">Link copied</p>}
+          <h1 className="mt-1 text-xl font-semibold leading-snug text-foreground">
+            {item.title || item.text || "Item"}
+          </h1>
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--yrdly-label)]">
+            {item.is_sold && (
+              <span className="rounded-md bg-[#111511] px-2 py-0.5 text-xs font-semibold text-white">Sold</span>
+            )}
+            {item.condition && <span>{item.condition}</span>}
+            {item.condition && area && <span aria-hidden="true">·</span>}
+            {area && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5" /> {area}
+              </span>
+            )}
+            <span aria-hidden="true">·</span>
+            <span>{postedAgo}</span>
+          </p>
 
-          {/* Action Buttons — shown only to non-owners */}
-          {!isOwn && !item.is_sold && (
-            <>
-              {Number(item.price) > 0 ? (
-                <BuyButton
-                  itemId={item.id}
-                  itemTitle={item.title || item.text || "Item"}
-                  itemImageUrl={images[0]}
-                  price={item.price || 0}
-                  condition="Used"
-                  sellerId={item.user_id}
-                  sellerName={item.author_name || "Seller"}
-                />
-              ) : (
-                <ClaimButton
-                  itemId={item.id}
-                  itemTitle={item.title || item.text || "Item"}
-                  sellerId={item.user_id}
-                />
-              )}
-            </>
-          )}
-
-          {/* Horizontal divider */}
-          <div style={{ borderTop: "0.2px solid var(--c-border)" }} />
-
-          {/* Seller Information */}
-          <div>
-            <p
-              className="font-bold text-[0.8125rem] text-foreground mb-3"
-              style={{ fontFamily: FONT_RALEWAY }}
-            >
-              Seller Information
-            </p>
-            <button
-              className="flex items-center gap-3 hover:opacity-80 transition-opacity w-full text-left"
-              onClick={() => router.push(`/profile/${item.user_id}`)}
-            >
-              <div
-                className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xs font-bold text-foreground"
-                style={{ background: GREEN }}
+          {/* Desktop actions (phones use the fixed bar) */}
+          {canTransact && (
+            <div className="mt-5 hidden gap-3 lg:grid">
+              {buyAction}
+              <button
+                type="button"
+                onClick={() => setComposerOpen(true)}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--c-border)] text-[15px] font-semibold text-foreground hover:bg-[var(--surface-container)]"
               >
-                {item.author_image ? (
-                  <Image
-                    src={item.author_image}
-                    alt={item.author_name || ""}
-                    width={36}
-                    height={36}
-                    className="object-cover w-full h-full"
-                  />
-                ) : (
-                  (item.author_name?.slice(0, 2) || "U").toUpperCase()
-                )}
-              </div>
-              <div>
-                <p
-                  className="text-[0.8125rem] font-normal text-muted-foreground"
-                  style={{ fontFamily: FONT_RALEWAY }}
-                >
-                  {item.author_name || "Unknown Seller"}
-                </p>
-                <p
-                  className="text-[0.625rem] italic font-extralight text-muted-foreground"
-                  style={{ fontFamily: FONT_RALEWAY }}
-                >
-                  Joined Yrdly in{" "}
-                  {new Date(
-                    item.user?.created_at || item.timestamp,
-                  ).getFullYear()}
-                </p>
-              </div>
-            </button>
-          </div>
-
-          {/* Horizontal divider */}
-          <div style={{ borderTop: "0.2px solid var(--c-border)" }} />
-
-          {/* Message box (only for non-owners) */}
-          {!isOwn && (
-            <div className="flex items-start gap-3">
-              {/* Current user avatar */}
-              <div
-                className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xs font-bold text-foreground mt-1"
-                style={{ background: GREEN }}
-              >
-                {profile?.avatar_url ? (
-                  <Image
-                    src={profile.avatar_url}
-                    alt={profile.name || ""}
-                    width={36}
-                    height={36}
-                    className="object-cover w-full h-full"
-                  />
-                ) : (
-                  (profile?.name?.slice(0, 2) || "U").toUpperCase()
-                )}
-              </div>
-
-              {/* Input + send */}
-              <div className="flex-1 flex flex-col gap-1">
-                <div
-                  className="relative w-full rounded-xl"
-                  style={{
-                    background: BG,
-                    border: `0.5px solid ${GREEN}`,
-                    minHeight: "115px",
-                  }}
-                >
-                  <textarea
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Hi, Is this available?"
-                    rows={3}
-                    className="w-full bg-transparent text-foreground text-[0.8125rem] font-light p-3 pr-10 resize-none outline-none placeholder:text-[#BBBBBB]"
-                    style={{ fontFamily: FONT_RALEWAY }}
-                  />
-                  <button
-                    onClick={handleSendMessage}
-                    disabled={sendingMessage || !message.trim()}
-                    className="absolute top-3 right-3 transition-opacity hover:opacity-70 disabled:opacity-40"
-                  >
-                    <Send className="w-5 h-5 text-primary" />
-                  </button>
-                </div>
-                <p
-                  className="text-[0.625rem] italic font-extralight text-foreground pl-1"
-                  style={{ fontFamily: FONT_RALEWAY }}
-                >
-                  Send seller a message
-                </p>
-              </div>
+                <MessageCircle className="h-[18px] w-[18px]" /> Message seller
+              </button>
             </div>
           )}
-
-          {/* Own item note */}
           {isOwn && (
-            <div
-              className="text-center text-sm py-3 rounded-xl"
-              style={{
-                background: "var(--c-card2)",
-                color: FADED,
-                fontFamily: FONT_RALEWAY,
-              }}
-            >
-              This is your listing
+            <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-container)] p-3 text-sm">
+              <span className="text-[var(--yrdly-label)]">This is your listing</span>
+              <button
+                type="button"
+                onClick={() => router.push(`/marketplace/edit/${item.id}`)}
+                className="min-h-9 rounded-full px-3 font-semibold text-[var(--yrdly-action)] hover:bg-[var(--yrdly-lime-tint)]"
+              >
+                Edit
+              </button>
             </div>
           )}
+
+          {/* Seller */}
+          <button
+            type="button"
+            className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-[var(--c-border)] bg-card p-3 text-left transition-colors hover:bg-[var(--surface-container)]"
+            onClick={() => router.push(`/profile/${item.user_id}`)}
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--yrdly-lime-tint)] text-sm font-bold text-[var(--yrdly-action)]">
+              {item.author_image ? (
+                <Image src={item.author_image} alt="" width={44} height={44} className="h-full w-full object-cover" />
+              ) : (
+                sellerName.slice(0, 1).toUpperCase()
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold text-foreground">{sellerName}</span>
+              <span className="block text-[13px] text-[var(--yrdly-label)]">
+                {item.user?.phone_verified ? "Phone verified · " : ""}On Yrdly since{" "}
+                {new Date(item.user?.created_at || item.timestamp).getFullYear()}
+              </span>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-[var(--yrdly-label)]" />
+          </button>
+
+          {/* About */}
+          <section className="mt-6">
+            <h2 className="text-base font-semibold text-foreground">About this item</h2>
+            <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">
+              {item.description || item.text || "The seller hasn't added a description."}
+            </p>
+          </section>
+
+          {/* Pickup */}
+          <section className="mt-6">
+            <h2 className="text-base font-semibold text-foreground">Pickup area</h2>
+            <p className="mt-2 flex items-center gap-2 text-[15px] text-foreground/90">
+              <MapPin className="h-4 w-4 text-[var(--yrdly-action)]" />
+              {area || "Ask the seller where to collect"}
+            </p>
+            <p className="mt-1 text-[13px] text-[var(--yrdly-label)]">
+              Approximate area only. Agree the exact pickup point with the seller.
+            </p>
+            {area && <GetDirectionsLink target={{ type: "marketplace", id: item.id }} className="mt-3 w-full" />}
+          </section>
         </div>
       </div>
 
+      {/* Fixed action bar on phones */}
+      {canTransact && (
+        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--c-border)] bg-[var(--c-card)] px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 lg:hidden">
+          <div className="flex items-end gap-3">
+            <button
+              type="button"
+              onClick={() => setComposerOpen(true)}
+              className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--c-border)] px-5 text-[15px] font-semibold text-foreground"
+            >
+              <MessageCircle className="h-[18px] w-[18px]" /> Message
+            </button>
+            <div className="min-w-0 flex-1">{buyAction}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Message composer */}
+      <Sheet open={composerOpen} onOpenChange={setComposerOpen}>
+        <SheetContent side="bottom" className="rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)+1rem)] md:mx-auto md:max-w-lg">
+          <SheetHeader className="text-left">
+            <SheetTitle className="font-yrdly-display text-lg">Message {sellerName}</SheetTitle>
+          </SheetHeader>
+          <div className="mt-3 flex items-center gap-3 rounded-xl bg-[var(--surface-container)] p-2.5">
+            {images[0] && (
+              <Image src={images[0]} alt="" width={44} height={44} className="h-11 w-11 rounded-lg object-cover" />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{item.title || item.text || "Item"}</span>
+              <span className="block text-sm text-[var(--yrdly-label)]">{priceLabel}</span>
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {["Is this still available?", "Can you do a lower price?", "Where can I pick it up?"].map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => setMessage(q)}
+                className="min-h-9 rounded-full border border-[var(--c-border)] px-3 text-sm hover:bg-[var(--surface-container)]"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+          <label htmlFor="listing-message" className="sr-only">Your message</label>
+          <textarea
+            id="listing-message"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Hi, is this still available?"
+            rows={3}
+            className="mt-3 w-full resize-none rounded-xl border border-[var(--c-border)] bg-background p-3 text-base outline-none focus:ring-2 focus:ring-primary"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              await handleSendMessage();
+              setComposerOpen(false);
+            }}
+            disabled={sendingMessage || !message.trim()}
+            className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" /> {sendingMessage ? "Sending…" : "Send message"}
+          </button>
+        </SheetContent>
+      </Sheet>
+
       {/* ════ BOTTOM — Other Items You May Like ════ */}
       {relatedItems.length > 0 && (
-        <div className="px-4 pb-10">
-          {/* Section title */}
-          <h2
-            className="text-lg mb-4"
-            style={{
-              fontFamily: FONT_PACIFICO,
-              color: "var(--c-text)",
-              fontWeight: 400,
-            }}
-          >
-            Other Items You May Like
+        <div className="mx-auto mt-10 max-w-6xl px-4 lg:px-0">
+          <h2 className="mb-3 font-yrdly-display text-lg font-semibold text-foreground">
+            More nearby
           </h2>
 
           {/* 4-col grid — same card style as the marketplace listing */}
@@ -893,7 +833,7 @@ function RelatedCard({
           {item.title || item.text || "Untitled"}
         </p>
         <p
-          className="text-[1.375rem] font-bold text-primary"
+          className="font-yrdly-display text-[17px] font-bold text-foreground"
           style={{ fontFamily: FONT_RALEWAY }}
         >
           {formatPrice(item.price)}

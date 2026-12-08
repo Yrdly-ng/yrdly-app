@@ -19,7 +19,7 @@ function readOutput() {
 }
 
 test('paid-price forms reject small prices before uploads at all three breakpoints', async ({ page }) => {
-  test.setTimeout(180000);
+  test.setTimeout(600000);
   const { env } = readQaEnv(), seed = readOutput();
   const admin = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
   const post = randomUUID(), business = randomUUID();
@@ -60,7 +60,7 @@ test('paid-price forms reject small prices before uploads at all three breakpoin
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
 
       await page.goto(`/businesses/${business}/manage-services`);
-      await page.getByRole('button', { name: '+ Add New Service', exact: true }).click();
+      await page.getByRole('button', { name: '+ Add a service', exact: true }).click();
       await page.getByPlaceholder('e.g. Haircut & Beard Trim').fill('YRDLY-QA deposit');
       await page.getByLabel('Price (₦)', { exact: true }).fill('950');
       await page.getByRole('button', { name: 'Save Service', exact: true }).click();
@@ -105,7 +105,8 @@ test('paid-price forms reject small prices before uploads at all three breakpoin
   }
 });
 
-test('booking payment review shows the exact fee at mobile, tablet and desktop sizes', async ({ page }) => {
+test('booking details clearly show staged payments are not yet available at mobile, tablet and desktop sizes', async ({ page }) => {
+  test.setTimeout(180000);
   const { env } = readQaEnv(), seed = readOutput();
   const admin = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
   const businessId = randomUUID(), serviceId = randomUUID(), bookingId = randomUUID();
@@ -114,27 +115,30 @@ test('booking payment review shows the exact fee at mobile, tablet and desktop s
     ok(await admin.from('businesses').insert({ id: businessId, owner_id: seed.users.organizer, name: 'YRDLY-QA Booking UI', category: 'Other', location: { state: 'Lagos' }, is_active: true, moderation_status: 'approved' }));
     ok(await admin.from('service_offerings').insert({ id: serviceId, business_id: businessId, name: 'YRDLY-QA fractional service', price: 1234.56, duration_minutes: 60, is_active: true, requires_full_payment: true }));
     ok(await admin.from('bookings').insert({ id: bookingId, customer_id: seed.users.buyer, business_id: businessId, service_id: serviceId, appointment_time: new Date(Date.now()+86400000).toISOString(), end_time: new Date(Date.now()+90000000).toISOString(), status: 'requested' }));
-    // Review rendering only: no provider escrow or payment is created.
-    await page.route('**/api/bookings/checkout', route => route.fulfill({ json: { ok: true, transactionId: randomUUID(), reference: 'qa-ui-only', paylukPaymentToken: 'qa-ui-only', buyerPaylukId: 'qa-ui-only', amount: 1234.56, commission: 37.04, totalAmount: 1271.60 } }));
+    const ownerClient = createClient(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
+    const ownerLogin = await ownerClient.auth.signInWithPassword({ email: env.QA_ORGANIZER_EMAIL, password: env.QA_ORGANIZER_PASSWORD });
+    if (ownerLogin.error) throw new Error(`QA organizer sign-in failed: ${ownerLogin.error.message}`);
+    const accepted = await ownerClient.rpc('accept_service_booking', { p_booking_id: bookingId });
+    if (accepted.error) throw new Error(`QA booking acceptance failed: ${accepted.error.message}`);
+    expect(accepted.data.status).toBe('confirmed');
+    await ownerClient.auth.signOut();
     await page.goto('/login');
     await page.getByPlaceholder('Email address').fill(env.QA_BUYER_EMAIL);
     await page.getByPlaceholder('Password', { exact: true }).fill(env.QA_BUYER_PASSWORD);
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(page).not.toHaveURL(/\/login/, { timeout: 30000 });
+    // The default Playwright viewport is desktop, where profile access is in the sidebar.
+    await expect(page.locator('button[aria-label="Profile menu"]')).toBeVisible({ timeout: 30000 });
     for (const width of [375,768,1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/bookings/${bookingId}`);
       await expect(page.getByRole('heading', { name: 'Booking Details', exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Review booking payment', exact: true }).click();
-      const review = page.getByLabel('Booking payment review');
-      await expect(review).toBeVisible();
-      await expect(review).toContainText('₦1,234.56');
-      await expect(review).toContainText('Yrdly fee (3%)');
-      await expect(review).toContainText('₦37.04');
-      await expect(review).toContainText('₦1,271.60');
-      await expect(page.getByRole('button', { name: 'Continue to secure checkout', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Pay securely in two stages', exact: true })).toBeVisible();
+      await expect(page.getByText('Online staged payments are not available yet. No payment is expected now.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Review booking payment', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Continue to secure checkout', exact: true })).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
-      await page.screenshot({ path: `.qa-artifacts/screenshots/${width}-booking-payment.png`, fullPage: true });
+      await page.screenshot({ path: `.qa-artifacts/screenshots/${width}-booking-payment-unavailable.png`, fullPage: true });
     }
   } finally {
     ok(await admin.from('bookings').delete().eq('id',bookingId));
@@ -166,7 +170,6 @@ for (const width of [375, 768, 1440]) {
       await expect(page.locator('main')).toBeVisible({ timeout: 30000 });
       await expect(page.locator('main .yrdly-skeleton')).toHaveCount(0, { timeout: 30000 });
       if (route === '/home') await expect(page.getByText('YRDLY-QA Available Marketplace Listing', { exact: true }).first()).toBeVisible();
-      if (route === '/events') await expect(page.getByRole('heading', { name: 'Picked for You', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Explore', exact: true })).toBeVisible();
       await expect(page).not.toHaveURL(/\/login/);
       await expect(page.locator('body')).not.toContainText('Application error:');

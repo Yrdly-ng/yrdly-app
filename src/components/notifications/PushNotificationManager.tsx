@@ -127,7 +127,7 @@ export function PushNotificationManager() {
         return (
             <div className="fixed top-20 left-4 right-4 md:left-auto md:right-6 md:w-96 z-[100] animate-in fade-in slide-in-from-top-4 duration-300">
                 <div className="bg-[var(--c-card)] border border-[#82DB7E]/40 rounded-2xl p-4 shadow-2xl backdrop-blur-xl flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#82DB7E]/15 flex items-center justify-center flex-shrink-0 text-[#82DB7E]">
+                    <div className="w-10 h-10 rounded-full bg-[#82DB7E]/15 flex items-center justify-center flex-shrink-0 text-[var(--yrdly-action)]">
                         <Bell className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">

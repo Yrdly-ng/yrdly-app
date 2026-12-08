@@ -8,8 +8,9 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   // Reuse the existing scheduler credential; this endpoint cannot withdraw funds.
-  const secret = process.env.PAYOUT_RECOVERY_CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  const authorization = request.headers.get('authorization');
+  const secrets = [process.env.CRON_SECRET, process.env.PAYOUT_RECOVERY_CRON_SECRET].filter(Boolean);
+  if (!authorization || !secrets.some(secret => authorization === `Bearer ${secret}`)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
     const { data: localExpired, error: cleanupError } = await supabaseAdmin.rpc('expire_stale_checkout_reservations', { p_ttl_minutes: 10 });
     if (cleanupError) throw cleanupError;
     const { data, error } = await supabaseAdmin.from('escrow_transactions')
-      .select(RESERVATION_SELECT).in('item_type', ['post', 'catalog_item'])
+      .select(RESERVATION_SELECT).in('item_type', ['post', 'catalog_item', 'business_order'])
       .in('status', ['pending', 'creating_escrow', 'reconciling'])
       .not('payluk_tx_ref', 'is', null).not('payluk_escrow_id', 'is', null)
       .lte('created_at', new Date(Date.now() - CHECKOUT_RESERVATION_TTL_MS).toISOString())

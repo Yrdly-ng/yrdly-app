@@ -4,13 +4,13 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/supabase";
 import { useAuth } from "@/hooks/use-supabase-auth";
-import { X, Store, Wrench, ImagePlus, MapPinned, CheckCircle2, ArrowRight, Loader2, ShieldAlert } from "lucide-react";
+import { X, Store, Wrench, ArrowRight, Loader2, ShieldAlert } from "lucide-react";
 
 const GREEN = "hsl(var(--primary))";
 const BORDER = "rgba(56,142,60,0.3)";
 
 type BusinessType = "product" | "service" | null;
-type Step = "checking" | "not_verified" | "choose_type" | "what_you_need" | "all_set";
+type Step = "checking" | "not_verified" | "choose_type";
 
 interface BusinessCreatorOnboardingProps {
   isOpen: boolean;
@@ -62,10 +62,6 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
 
   const handleTypeSelect = (type: BusinessType) => {
     setBusinessType(type);
-    setStep("what_you_need");
-  };
-
-  const handleBuildListing = () => {
     onClose();
     onContinue();
   };
@@ -77,9 +73,7 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
 
   // Progress logic
   let progressWidth = "0%";
-  if (step === "choose_type") progressWidth = "33%";
-  if (step === "what_you_need") progressWidth = "66%";
-  if (step === "all_set") progressWidth = "100%";
+  if (step === "choose_type") progressWidth = "50%";
 
   return (
     <>
@@ -149,7 +143,7 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
                 <div className="space-y-2">
                   <button
                     onClick={handleGoToVerification}
-                    className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
+                    className="w-full h-12 rounded-full font-sans font-bold text-primary-foreground text-sm transition-opacity hover:opacity-90"
                     style={{ background: GREEN }}
                   >
                     Verify Account →
@@ -168,12 +162,11 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
             {step === "choose_type" && (
               <div className="space-y-6">
                 <div>
-                  <p className="text-xs font-sans text-muted-foreground uppercase tracking-widest mb-1">Step 1 of 3</p>
                   <h2 className="text-2xl font-black text-foreground font-sans leading-tight">
                     What kind of<br />business are you listing?
                   </h2>
                   <p className="text-sm text-muted-foreground font-sans mt-2">
-                    Choose your business type to get started.
+                    Pick one to open the form. Have a photo, your address and contact details ready — it takes about 2 minutes.
                   </p>
                 </div>
 
@@ -224,102 +217,6 @@ export function BusinessCreatorOnboarding({ isOpen, onClose, onContinue }: Busin
                     </div>
                   </button>
                 </div>
-              </div>
-            )}
-
-            {/* ── Step 2: What you'll need ── */}
-            {step === "what_you_need" && (
-              <div className="space-y-6">
-                <div>
-                  <p className="text-xs font-sans text-muted-foreground uppercase tracking-widest mb-1">Step 2 of 3</p>
-                  <h2 className="text-2xl font-black text-foreground font-sans leading-tight">
-                    What you&apos;ll<br />need
-                  </h2>
-                  <p className="text-sm text-muted-foreground font-sans mt-2">
-                    Have these ready and listing takes about 2 minutes.
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  {[
-                    { icon: ImagePlus, label: "Photos", desc: "At least one clear photo of your storefront or work" },
-                    { icon: MapPinned, label: "Location", desc: "Your business address so neighbors can find you" },
-                    { icon: CheckCircle2, label: "Contact details", desc: "Phone and hours so people know when to reach you" },
-                  ].map(({ icon: Icon, label, desc }) => (
-                    <div key={label} className="flex items-center gap-3 p-3 rounded-xl" style={{ border: "1px solid var(--c-border)" }}>
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: "rgba(56,142,60,0.15)" }}>
-                        <Icon className="w-4 h-4 text-primary" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-foreground font-sans">{label}</p>
-                        <p className="text-xs text-muted-foreground font-sans">{desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="space-y-2">
-                  <button
-                    onClick={() => setStep("all_set")}
-                    className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
-                    style={{ background: GREEN }}
-                  >
-                    Continue →
-                  </button>
-                  <button
-                    onClick={() => setStep("choose_type")}
-                    className="w-full h-10 rounded-full font-sans text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    ← Go back
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* ── Step 3: All set ── */}
-            {step === "all_set" && (
-              <div className="space-y-6 text-center">
-                <div>
-                  <p className="text-xs font-sans text-muted-foreground uppercase tracking-widest mb-4">Step 3 of 3</p>
-                  <div
-                    className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4"
-                    style={{ background: "rgba(56,142,60,0.15)" }}
-                  >
-                    <CheckCircle2 className="w-10 h-10 text-primary" />
-                  </div>
-                  <h2 className="text-2xl font-black text-foreground font-sans">
-                    You&apos;re all set!
-                  </h2>
-                  <p className="text-sm text-muted-foreground font-sans mt-2">
-                    {businessType === "product"
-                      ? "Set up your shop and start adding items to your catalog."
-                      : "List your service and let your neighbors reach out directly."}
-                  </p>
-                </div>
-
-                {/* Checklist */}
-                <div className="text-left space-y-2">
-                  {[
-                    "Set your business name, category & description",
-                    "Add your location, hours & contact info",
-                    "Publish to your neighborhood",
-                  ].map((item, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <div className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "rgba(56,142,60,0.2)" }}>
-                        <span className="text-[0.625rem] font-bold text-primary">{i + 1}</span>
-                      </div>
-                      <span className="text-sm text-muted-foreground font-sans">{item}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <button
-                  onClick={handleBuildListing}
-                  className="w-full h-12 rounded-full font-sans font-bold text-foreground text-sm transition-opacity hover:opacity-90"
-                  style={{ background: GREEN }}
-                >
-                  Build My Business Listing →
-                </button>
               </div>
             )}
           </div>

@@ -17,7 +17,7 @@ jobs:
   qa:
     runs-on: ubuntu-24.04
     environment: yrdly-qa
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       E2E_APP_URL: http://localhost:9002
@@ -37,7 +37,7 @@ jobs:
       QA_NON_ADMIN_EMAIL: ${{ secrets.QA_NON_ADMIN_EMAIL }}
       QA_NON_ADMIN_PASSWORD: ${{ secrets.QA_NON_ADMIN_PASSWORD }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: useblacksmith/checkout@v1 # v4.3.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
@@ -70,8 +70,20 @@ jobs:
             sleep 1
           done
           node qa-scripts/live-regression.mjs
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: Check responsive UI and community submissions
+      - name: Serve WebKit QA over trusted loopback HTTPS
+        run: |
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout /tmp/yrdly-qa-local.key -out /tmp/yrdly-qa-local.crt > /tmp/yrdly-qa-local-cert.log 2>&1
+          sudo install -m 0644 /tmp/yrdly-qa-local.crt /usr/local/share/ca-certificates/yrdly-qa-local.crt
+          sudo update-ca-certificates
+          node qa-scripts/serve-qa-https.mjs /usr/local/share/ca-certificates/yrdly-qa-local.crt /tmp/yrdly-qa-local.key > /tmp/yrdly-qa-https.log 2>&1 &
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent https://localhost:9443/login > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo 'Local QA HTTPS server did not start' >&2
+          exit 1
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Check responsive UI and profile dialog
         run: node qa-scripts/ui-bug-regression.cjs
         env:
           QA_UI_OUTPUT: .qa-artifacts/ui-screenshots
@@ -85,6 +97,7 @@ jobs:
           path: |
             .qa-artifacts/screenshots/
             .qa-artifacts/ui-screenshots/
+            .qa-artifacts/browser-failures/**/error-context.md
             .qa-artifacts/live-regression.json
             .qa-artifacts/community-privileges-regression.json
             .qa-artifacts/password-security-regression.json

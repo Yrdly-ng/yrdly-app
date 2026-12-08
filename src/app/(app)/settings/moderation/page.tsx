@@ -1,6 +1,6 @@
-import ModerationQueuePage from "@/app/(app)/admin/moderation/page";
-import { AdminRouteGuard } from "@/components/auth/AdminRouteGuard";
+import { redirect } from "next/navigation";
 
-export default function SettingsModerationPage() {
-  return <AdminRouteGuard><ModerationQueuePage /></AdminRouteGuard>;
+// The moderation queue now lives in the admin dashboard.
+export default function SettingsModerationRedirect() {
+  redirect("/admin/moderation");
 }

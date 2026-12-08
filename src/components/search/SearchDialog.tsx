@@ -75,7 +75,11 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         (users || []).forEach(u => found.push({ type: 'user', data: u as unknown as User }));
 
         // Posts — scoped to user's state
-        let postsQuery = supabase.from('posts').select('*').or(`text.ilike.%${q}%,title.ilike.%${q}%,description.ilike.%${q}%`);
+        let postsQuery = supabase
+          .from('posts')
+          // Only what the result rows show; never pull every post column into the browser.
+          .select('id, user_id, author_name, author_image, text, title, description, category, image_urls, price, is_sold, event_date, attendees, timestamp')
+          .or(`text.ilike.%${q}%,title.ilike.%${q}%,description.ilike.%${q}%`);
         if (userState) postsQuery = postsQuery.eq('state', userState);
         const { data: posts } = await postsQuery.limit(10); // Increase limit slightly to account for filtered out sold items
         (posts || []).forEach(p => {
@@ -86,10 +90,12 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         // Businesses — scoped to user's state, deprioritizing flagged businesses
         let bizQuery = supabase
           .from('businesses')
-          .select('*')
+          // Keep browser search on the public listing projection; never fetch owner or moderation metadata.
+          .select('id, name, image_urls, rating, review_count')
           .eq('is_active', true)
-          .or(`name.ilike.%${q}%,description.ilike.%${q}%,category.ilike.%${q}%`)
-          .order('is_flagged', { ascending: true });
+          .eq('moderation_status', 'approved')
+          .eq('is_flagged', false)
+          .or(`name.ilike.%${q}%,description.ilike.%${q}%,category.ilike.%${q}%`);
         if (userState) bizQuery = bizQuery.eq('state', userState);
         const { data: businesses } = await bizQuery.limit(5);
         (businesses || []).forEach(b => found.push({ type: 'business', data: b as Business }));
@@ -180,7 +186,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                     background: 'var(--c-card2)',
                     border: `0.5px solid ${GREEN}`,
                     color: 'var(--c-text)',
-                    fontFamily: 'Figtree, sans-serif',
+                    fontFamily: 'var(--font-sans)',
                   }}
                 />
               </div>
@@ -226,7 +232,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                       key={r}
                       onClick={() => setSearchTerm(r)}
                       className="flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:bg-accent"
-                      style={{ background: 'var(--c-card)', color: 'var(--c-text)', fontFamily: 'Figtree, sans-serif' }}
+                      style={{ background: 'var(--c-card)', color: 'var(--c-text)', fontFamily: 'var(--font-sans)' }}
                     >
                       <Clock className="w-4 h-4" style={{ color: 'var(--c-text-muted)' }} />
                       {r}
@@ -248,14 +254,14 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               <div className="flex flex-col items-center justify-center py-20">
                 <Search className="w-14 h-14 mb-4 text-primary" style={{ opacity: 0.3 }} />
                 <p style={{ fontFamily: "var(--font-work-sans)", color: 'var(--c-text)', fontSize: 20 }}>Nothing found</p>
-                <p className="mt-2 text-sm" style={{ color: 'var(--c-text-muted)', fontFamily: 'Figtree, sans-serif' }}>Try a different search</p>
+                <p className="mt-2 text-sm" style={{ color: 'var(--c-text-muted)', fontFamily: 'var(--font-sans)' }}>Try a different search</p>
               </div>
             )}
 
             {/* People */}
             {!loading && users.length > 0 && (
               <section>
-                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'Figtree, sans-serif' }}>
+                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'var(--font-sans)' }}>
                   Suggested People
                 </h3>
                 <div className="space-y-2">
@@ -268,7 +274,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                     >
                       <Avatar className="w-12 h-12 flex-shrink-0" style={{ border: `1px solid rgba(130,219,126,0.2)` }}>
                         <AvatarImage src={u.avatar_url} />
-                        <AvatarFallback style={{ background: GREEN, color: '#fff', fontFamily: 'Figtree, sans-serif', fontWeight: 700 }}>
+                        <AvatarFallback style={{ background: GREEN, color: '#fff', fontFamily: 'var(--font-sans)', fontWeight: 700 }}>
                           {u.name?.charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -280,7 +286,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                       </div>
                       <button
                         className="flex-shrink-0 flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-bold transition-opacity hover:opacity-90"
-                        style={{ background: GREEN, color: '#fff', fontFamily: 'Plus Jakarta Sans, sans-serif' }}
+                        style={{ background: GREEN, color: '#fff', fontFamily: 'var(--font-sans)' }}
                         onClick={e => { e.stopPropagation(); handleGo({ type: 'user', data: u }); }}
                       >
                         <UserPlus className="w-3 h-3" /> Follow
@@ -294,7 +300,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             {/* Posts */}
             {!loading && posts.length > 0 && (
               <section>
-                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'Figtree, sans-serif' }}>
+                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'var(--font-sans)' }}>
                   Top Posts
                 </h3>
                 <div className="space-y-2">
@@ -331,7 +337,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             {/* Events */}
             {!loading && events.length > 0 && (
               <section>
-                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'Figtree, sans-serif' }}>
+                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'var(--font-sans)' }}>
                   Upcoming Events
                 </h3>
                 <div className="space-y-2">
@@ -364,7 +370,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             {/* Businesses */}
             {!loading && businesses.length > 0 && (
               <section>
-                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'Figtree, sans-serif' }}>
+                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'var(--font-sans)' }}>
                   Local Businesses
                 </h3>
                 <div className="space-y-2">
@@ -404,7 +410,7 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
             {/* Marketplace items */}
             {!loading && items.length > 0 && (
               <section>
-                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'Figtree, sans-serif' }}>
+                <h3 className="mb-4 px-1 text-[0.6875rem] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--c-text-muted)', fontFamily: 'var(--font-sans)' }}>
                   Marketplace
                 </h3>
                 <div className="grid grid-cols-2 gap-3">

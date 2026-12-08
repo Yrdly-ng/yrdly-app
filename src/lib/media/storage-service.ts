@@ -6,6 +6,8 @@ import {
   type PrivateMediaBucket,
 } from "./private-media";
 
+const PNG_PHOTO_BYTES = 2 * 1024 * 1024;
+
 export class StorageService {
   // Get proper MIME type for file
   private static getMimeType(file: File): string {
@@ -120,32 +122,54 @@ export class StorageService {
     }
   }
 
-  private static async resizeLargeImage(file: File): Promise<File> {
+  private static async resizeLargeImage(file: File, bucket = ""): Promise<File> {
+    // Keep vector/animated formats untouched. Resize very large photos and
+    // re-encode oversized JPEG/PNG/WebP uploads before they enter public buckets.
     if (
-      !["image/jpeg", "image/png"].includes(file.type) ||
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
       typeof createImageBitmap === "undefined"
-    )
-      return file;
-    const image = await createImageBitmap(file);
+    ) return file;
+
+    let image: ImageBitmap;
     try {
-      const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
-      if (scale === 1) return file; // Edited files are already bounded; do not encode twice.
+      image = await createImageBitmap(file);
+    } catch {
+      // Decoding support varies across browsers; upload the original instead
+      // of making an otherwise valid upload fail.
+      return file;
+    }
+
+    try {
+      // Avatars appear on every list, so they are kept small.
+      const maxEdge = bucket === "user-avatars" ? 640 : 2048;
+      const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
+      const shouldReencode = scale < 1 || file.size > 1.5 * 1024 * 1024;
+      if (!shouldReencode) return file;
+
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
       const context = canvas.getContext("2d");
-      if (!context) throw new Error("Could not prepare this image");
+      if (!context) return file;
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (value) =>
-            value
-              ? resolve(value)
-              : reject(new Error("Could not prepare this image")),
-          file.type,
-          0.9,
-        ),
-      );
+
+      const encode = (type: string) =>
+        new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, type, type === "image/png" ? undefined : 0.85),
+        );
+      let blob = await encode(file.type);
+      // A photo saved as PNG stays huge even at 2048px (some catalog photos were
+      // 10MB). JPEG is about a tenth of that; small PNGs such as logos keep PNG.
+      if (blob && file.type === "image/png" && blob.size > PNG_PHOTO_BYTES) {
+        const jpeg = await encode("image/jpeg");
+        if (jpeg && jpeg.size < blob.size) {
+          return new File([jpeg], file.name, {
+            type: "image/jpeg",
+            lastModified: file.lastModified,
+          });
+        }
+      }
+      if (!blob || blob.size >= file.size) return file;
       return new File([blob], file.name, {
         type: file.type,
         lastModified: file.lastModified,
@@ -177,7 +201,14 @@ export class StorageService {
       // Convert HEIC files to JPEG
       const processedFile = await this.resizeLargeImage(
         await this.convertHeicToJpeg(file),
+        bucket,
       );
+      // HEIC/HEIF conversion changes the extension and MIME type. A PNG photo
+      // re-encoded as JPEG keeps its path, because callers build its URL from it.
+      const uploadPath = /\.(heic|heif)$/i.test(path)
+        && processedFile.name !== file.name
+        ? path.replace(/\.(heic|heif)$/i, ".jpg")
+        : path;
 
       // Get proper MIME type
       const mimeType = this.getMimeType(processedFile);
@@ -193,7 +224,7 @@ export class StorageService {
         if (!session?.access_token) throw new Error("Sign in to upload media");
         const url =
           brandedSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL!) +
-          `/storage/v1/object/${encodeURIComponent(bucket)}/${path.split("/").map(encodeURIComponent).join("/")}`;
+          `/storage/v1/object/${encodeURIComponent(bucket)}/${uploadPath.split("/").map(encodeURIComponent).join("/")}`;
         return await new Promise<{ data: unknown; error: Error | null }>(
           (resolve) => {
             const xhr = new XMLHttpRequest();
@@ -235,7 +266,7 @@ export class StorageService {
                 complete(null, new Error(`Upload rejected (${xhr.status})`));
                 return;
               }
-              complete({ path }, null);
+              complete({ path: uploadPath }, null);
             };
             options.signal?.addEventListener("abort", cancel, { once: true });
             if (options.signal?.aborted) {
@@ -248,7 +279,7 @@ export class StorageService {
       }
       const { data, error } = await supabase.storage
         .from(bucket)
-        .upload(path, processedFile, {
+        .upload(uploadPath, processedFile, {
           cacheControl: options?.cacheControl || "3600",
           upsert: false,
           contentType,

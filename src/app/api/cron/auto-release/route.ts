@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { EscrowStatus } from '@/types/escrow';
 import { MARKETPLACE_CONSTANTS } from '@/lib/shared/constants';
-import { PaylukService } from '@/lib/payments/payluk-service';
-import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
+import { requestMarketplacePaylukClaim } from '@/lib/payments/marketplace-payluk-claim';
 import { sendPushNotification } from '@/lib/notifications/server-push-notification';
 
 /**
@@ -37,7 +36,7 @@ async function handler(request: NextRequest) {
     // ── Find SHIPPED transactions older than 48h ──────────
     const { data: staleTransactions, error: fetchError } = await supabaseAdmin
       .from('escrow_transactions')
-      .select('metadata, id, buyer_id, seller_id, item_id, amount, seller_amount, shipped_at, payment_provider, payluk_tx_ref')
+      .select('metadata, id, buyer_id, seller_id, item_id, amount, seller_amount, commission, status, shipped_at, payment_provider, payluk_tx_ref, payluk_escrow_id, payluk_claim_started_at, payluk_claim_available_at')
       .or('item_type.is.null,item_type.neq.ticket')
     .eq('status', EscrowStatus.SHIPPED)
       .lt('shipped_at', cutoffDate.toISOString());
@@ -57,16 +56,13 @@ async function handler(request: NextRequest) {
     for (const tx of staleTransactions) {
       if (tx.metadata?.booking_payment_flow === 'staged_50_50') continue;
       try {
-        // Release a Payluk escrow at the provider before changing our local ledger.
+        // Payluk's claim opens a 24-hour dispute window. Do not complete locally
+        // until the provider confirms the escrow is CLOSED and funds are released.
         if (tx.payment_provider === 'payluk') {
-          if (!tx.payluk_tx_ref) throw new Error('Payluk payment token is missing');
-          const sellerPaylukId = await getPaylukCustomerId(tx.seller_id);
-          try {
-            await PaylukService.claimFunds(sellerPaylukId, tx.payluk_tx_ref);
-          } catch (claimError) {
-            const escrow = await PaylukService.verifyEscrow(tx.payluk_tx_ref);
-            const providerStatuses = [escrow.status, escrow.state].map(value => String(value || '').toLowerCase());
-            if (!providerStatuses.some(value => ['completed', 'claimed'].includes(value))) throw claimError;
+          const claim = await requestMarketplacePaylukClaim(tx);
+          if (claim.outcome !== 'released') {
+            if (claim.outcome === 'review') errors.push(`${tx.id}: ${claim.reason}`);
+            continue;
           }
         }
 

@@ -15,8 +15,27 @@ async function requireOk(result, label) {
 
 async function findAuthUserByEmail(client, email) {
   for (let page = 1; page <= 20; page++) {
-    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) throw new Error(`List auth users: ${error.message}`);
+    let data;
+    let lastError;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const result = await client.auth.admin.listUsers({ page, perPage: 1000 });
+        if (!result.error) {
+          data = result.data;
+          lastError = null;
+          break;
+        }
+        lastError = result.error;
+      } catch (error) {
+        lastError = error;
+      }
+      const message = lastError?.message || String(lastError || '');
+      if (!/fetch failed|network|timeout|temporar|502|503|504/i.test(message) || attempt === 3) {
+        throw new Error(`List auth users: ${message}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 750 * (2 ** attempt)));
+    }
+    if (lastError || !data) throw new Error(`List auth users: ${lastError?.message || 'empty response'}`);
     const match = data.users.find((user) => user.email?.toLowerCase() === email.toLowerCase());
     if (match) return match;
     if (data.users.length < 1000) return null;
@@ -34,6 +53,7 @@ async function ensureUser(client, role, email, password, onAuthUser) {
     const { data, error } = await client.auth.admin.updateUserById(existing.id, {
       password,
       email_confirm: true,
+      ban_duration: 'none',
       user_metadata: { ...existing.user_metadata, qa_prefix: QA_PREFIX, qa_role: role.key, name: `${QA_PREFIX} ${role.label}` },
     });
     if (error) throw new Error(`Update ${role.key}: ${error.message}`);
@@ -61,6 +81,14 @@ async function ensureUser(client, role, email, password, onAuthUser) {
     tour_completed: true,
     is_admin: role.admin,
     role: role.admin ? 'admin' : 'user',
+    is_suspended: false,
+    is_banned: false,
+    delete_requested: false,
+    delete_requested_at: null,
+    account_erased_at: null,
+    suspension_reason: null,
+    suspended_at: null,
+    status: 'active',
     updated_at: new Date().toISOString(),
   }), `Upsert ${role.key} profile`);
   return user.id;

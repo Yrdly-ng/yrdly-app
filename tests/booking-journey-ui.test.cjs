@@ -46,6 +46,7 @@ async function mountDetail({ payment = 'unpaid', role = 'customer', ended = fals
     '@/lib/bookings/booking-service': { BookingService: {}, CANCELLATION_WINDOW_HOURS: 5 },
     '@/lib/notifications/notification-triggers': { NotificationTriggers: {} },
     '@/lib/supabase/supabase': { supabase },
+    '@/lib/payments/transaction-status-service': { TransactionStatusService: { completeTransaction: async () => ({}) } },
     '@/components/bookings/BookingMilestones': milestones,
     '@/lib/auth/authenticated-fetch': { authenticatedFetch: async () => ({}) },
     '@/components/bookings/BookingReschedulePanel': { BookingReschedulePanel: () => React.createElement('div', {}, 'Reschedule controls') },

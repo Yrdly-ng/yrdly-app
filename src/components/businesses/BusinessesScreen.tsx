@@ -27,8 +27,9 @@ import {
   getBusinessRating,
 } from "@/lib/businesses/presentation";
 import type { Business } from "@/types";
-import { CampaignBanner } from "@/components/campaigns/CampaignBanner";
 import { CategoryIcon } from "@/components/discovery/CategoryIcon";
+
+type PublicBusiness = Omit<Business, "owner_id">;
 
 export function BusinessesScreen({
   backTarget = "/businesses",
@@ -40,7 +41,7 @@ export function BusinessesScreen({
   const { profile } = useAuth();
   const { activeFilter } = useLocation();
   const category = searchParams.get("category") || null;
-  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [businesses, setBusinesses] = useState<PublicBusiness[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -57,7 +58,7 @@ export function BusinessesScreen({
     try {
       let requestQuery = supabase
         .from("businesses")
-        .select("*")
+        .select("id, name, category, description, location, image_urls, rating, review_count, created_at, state, lga, ward, cover_image, logo, mode")
         .eq("is_active", true)
         .eq("moderation_status", "approved")
         .order("created_at", { ascending: false });
@@ -146,7 +147,6 @@ export function BusinessesScreen({
 
   return (
     <section className="mx-auto max-w-6xl space-y-4 px-1 pb-24 sm:space-y-7 font-yrdly-body text-foreground sm:px-6 sm:py-8">
-      <CampaignBanner />
       <header className="space-y-3 sm:space-y-6">
         {backTarget === "/businesses" && (
           <button
@@ -260,7 +260,7 @@ export function BusinessesScreen({
           ))}
         </div>
       ) : visible.length ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {visible.map((business) => (
             <BusinessDirectoryCard
               key={business.id}
@@ -311,7 +311,11 @@ export function BusinessesScreen({
       <CreateBusinessDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={() => void fetchBusinesses()}
+        onCreated={(businessId) => {
+          // Open the new business page straight away.
+          if (businessId) router.push(`/businesses/${businessId}`);
+          else void fetchBusinesses();
+        }}
       />
     </section>
   );
@@ -321,7 +325,7 @@ export function BusinessDirectoryCard({
   business,
   onOpen,
 }: {
-  business: Business;
+  business: PublicBusiness;
   onOpen: () => void;
 }) {
   const photo =
@@ -335,30 +339,30 @@ export function BusinessDirectoryCard({
   return (
     <button
       onClick={onOpen}
-      className="group flex h-full w-full flex-col overflow-hidden rounded-3xl border border-border bg-card text-left transition-all duration-200 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="group flex h-full w-full flex-row overflow-hidden rounded-2xl sm:flex-col sm:rounded-3xl border border-border bg-card text-left transition-all duration-200 hover:border-primary/60 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <div className="relative flex h-48 w-full items-center justify-center overflow-hidden bg-muted">
+      <div className="relative flex w-24 shrink-0 items-center justify-center self-stretch overflow-hidden bg-muted sm:h-44 sm:w-full sm:self-auto">
         {photo ? (
           <Image
             src={photo}
             alt={business.name}
             fill
-            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 96px"
             className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-105"
           />
         ) : (
-          <Store size={48} className="text-muted-foreground/40" />
+          <Store size={32} className="text-muted-foreground/40" />
         )}
-        <span className="absolute bottom-3 left-3 rounded-full border border-border bg-background/95 px-3 py-1.5 text-xs font-semibold">
+        <span className="absolute bottom-3 left-3 hidden rounded-full border sm:inline border-border bg-background/95 px-3 py-1.5 text-xs font-semibold">
           {getBusinessModeLabel(business.mode)}
         </span>
       </div>
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-5">
         <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           <CategoryIcon category={business.category} size={15} className="shrink-0" />
           {business.category || "Local business"}
         </p>
-        <h3 className="mt-1 flex items-center gap-2 font-yrdly-display text-xl font-bold">
+        <h3 className="mt-0.5 flex items-center gap-2 font-yrdly-display text-base font-bold sm:mt-1 sm:text-xl">
           {business.name}
           {(business as Business & { phone_verified?: boolean }).phone_verified === true && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-primary" aria-label="Phone number verified">
@@ -368,18 +372,18 @@ export function BusinessDirectoryCard({
           )}
         </h3>
         {business.description && (
-          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-1 hidden line-clamp-2 text-sm leading-relaxed sm:mt-2 sm:block text-muted-foreground">
             {business.description}
           </p>
         )}
-        <div className="mt-auto space-y-3 pt-5">
+        <div className="mt-auto space-y-2 pt-2 sm:space-y-3 sm:pt-5">
           {location && (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <MapPin size={14} className="shrink-0" />
               <span className="truncate">{location}</span>
             </p>
           )}
-          <div className="flex items-center justify-between border-t border-border pt-3 text-xs font-medium">
+          <div className="flex items-center justify-between text-xs font-medium sm:border-t sm:border-border sm:pt-3">
             {rating ? (
               <span className="flex items-center gap-1.5">
                 <Star size={14} className="fill-amber-400 text-amber-500" />
@@ -388,7 +392,7 @@ export function BusinessDirectoryCard({
             ) : (
               <span className="text-muted-foreground">Meet this business</span>
             )}
-            <span className="flex items-center gap-1 text-primary">
+            <span className="hidden items-center gap-1 text-primary sm:flex">
               View business <ArrowUpRight size={16} />
             </span>
           </div>

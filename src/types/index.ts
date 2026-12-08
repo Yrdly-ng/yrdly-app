@@ -93,6 +93,7 @@ export interface Post {
   text: string;
   description?: string;
   daily_prompt_id?: string | null;
+  daily_challenge_id?: string | null;
   image_url?: string;
   image_urls?: string[];
   video_url?: string | null;
@@ -409,7 +410,7 @@ export interface Message {
 }
 
 export interface NotificationSettings {
-  /** Explicit opt-in; absent means OFF for editorial reminders. */
+  /** Enabled by default; an explicit false disables daily reminders. */
   dailyPrompts?: boolean;
   friendRequests: boolean;
   messages: boolean;

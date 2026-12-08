@@ -106,6 +106,8 @@ export function CommunityWorkspace({
         ? membership!.role
         : "";
   const leader = ["staff", "owner", "admin", "moderator"].includes(role);
+  const communityLabel = community?.type === "interest" ? "club" : "community";
+  const communityTitle = community?.type === "interest" ? "Club" : "Community";
   const load = useCallback(async () => {
     if (!user?.id) return;
     const started = ++revision.current;
@@ -441,13 +443,13 @@ export function CommunityWorkspace({
           href={postId ? `/communities/${id}` : "/communities"}
           className={`${communityButton} order-1 w-fit`}
         >
-          ← {postId ? "Community" : "Communities"}
+          ← {postId ? communityTitle : community?.type === "interest" ? "Clubs" : "Communities"}
         </Link>
         <div className="order-3 col-span-2 flex min-w-0 items-center gap-3 sm:order-none sm:flex-1">
           <CommunityAvatar name={community?.name} src={community?.avatar_url} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-yrdly-display text-xl font-semibold sm:text-2xl">
-              {community?.name || "Community"}
+              {community?.name || communityTitle}
             </h1>
             {community && (
               <p className="text-sm text-muted-foreground">
@@ -472,12 +474,12 @@ export function CommunityWorkspace({
         </p>
       )}
       {loading || loadedFor !== accessKey ? (
-        <p role="status">Loading community…</p>
+        <p role="status">Loading {communityLabel}…</p>
       ) : (
         <>
           {!community && !error && (
             <p>
-              This community is unavailable, or your invitation has expired.
+              This {communityLabel} is unavailable, or your invitation has expired.
             </p>
           )}
           {community && !postId && (
@@ -485,14 +487,14 @@ export function CommunityWorkspace({
               {community.banner_url && (
                 <img
                   src={community.banner_url}
-                  alt="Community banner"
+                  alt={`${communityTitle} banner`}
                   className="h-44 w-full rounded-3xl object-cover sm:h-56"
                 />
               )}
               <section className="space-y-3 rounded-3xl border border-border bg-card p-5 sm:p-6">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  {community.type === "interest"
-                    ? "Shared interest"
+                  {community?.type === "interest"
+                    ? "Club"
                     : "Your neighbourhood"}{" "}
                   ·{" "}
                   {community.privacy === "invite"
@@ -510,7 +512,7 @@ export function CommunityWorkspace({
               {!!community.rules?.length && (
                 <details className="rounded-xl border border-border p-4">
                   <summary className="cursor-pointer font-semibold">
-                    Community rules
+                    {communityTitle} rules
                   </summary>
                   <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
                     {community.rules.map((rule, index) => (
@@ -525,7 +527,7 @@ export function CommunityWorkspace({
             <section className="space-y-3 rounded-xl border border-primary/30 p-4">
               <p>
                 {offer.recipient_id === user?.id
-                  ? "You have been offered community ownership. Accepting makes you responsible for this community."
+                  ? `You have been offered ownership. Accepting makes you responsible for this ${communityLabel}.`
                   : "Ownership offer awaiting acceptance."}
               </p>
               <div className="flex gap-2">
@@ -547,12 +549,12 @@ export function CommunityWorkspace({
             <section className="space-y-3 rounded-xl border border-border p-4">
               <h2 className="font-semibold">
                 {membership?.status === "banned"
-                  ? "You are banned from this community"
-                  : "Join to see community posts"}
+                  ? `You are banned from this ${communityLabel}`
+                  : `Join to see ${communityLabel} posts`}
               </h2>
               {membership?.status === "banned" ? (
                 <p className="text-sm text-muted-foreground">
-                  A community leader must lift the ban before you can join.
+                  A {communityLabel} leader must lift the ban before you can join.
                 </p>
               ) : invite ? (
                 <div className="flex gap-2">
@@ -563,7 +565,7 @@ export function CommunityWorkspace({
                   )}
                 </div>
               ) : community.privacy === "open" ? (
-                button("Join community", () => void run("join"))
+                button(`Join ${communityLabel}`, () => void run("join"))
               ) : community.privacy === "request" ? (
                 request?.status === "pending" ? (
                   <>
@@ -593,10 +595,10 @@ export function CommunityWorkspace({
           )}
           {community && (active || role === "staff") && (
             <nav
-              aria-label="Community actions"
+              aria-label={`${communityTitle} actions`}
               className="flex flex-wrap gap-2"
             >
-              {button(leader ? "Manage community" : "Members", () =>
+              {button(leader ? `Manage ${communityLabel}` : "Members", () =>
                 setManaging(true),
               )}
               {active &&
@@ -608,21 +610,21 @@ export function CommunityWorkspace({
                 button("Leave", () => {
                   if (role === "owner") {
                     setNotice(
-                      "Offer ownership to another active member in Manage community, then wait for acceptance before leaving.",
+                      `Offer ownership to another active member in Manage ${communityLabel}, then wait for acceptance before leaving.`,
                     );
                     setManaging(true);
                   } else if (
                     confirm(
-                      "Leave this community? Your existing contributions remain.",
+                      `Leave this ${communityLabel}? Your existing contributions remain.`,
                     )
                   )
                     void run("leave");
                 })}
               {community.privacy !== "invite" &&
-                button("Copy community link", () => {
+                button(`Copy ${communityLabel} link`, () => {
                   void navigator.clipboard
                     .writeText(`${window.location.origin}/communities/${id}`)
-                    .then(() => setNotice("Community link copied."))
+                    .then(() => setNotice(`${communityTitle} link copied.`))
                     .catch(() => setError("Could not copy link."));
                 })}
             </nav>
@@ -634,14 +636,14 @@ export function CommunityWorkspace({
             >
               <CommunityAvatar name={profile?.name} src={profile?.avatar_url} />
               <span className="flex-1 text-sm text-muted-foreground">
-                Share something with your community…
+                Share something with your {communityLabel}…
               </span>
               <span className={communityPrimaryButton}>Write a post</span>
             </button>
           )}
           {active && (
             <h2 className="pt-2 font-yrdly-display text-xl font-semibold">
-              {postId ? "The conversation" : "Community conversation"}
+              {postId ? "The conversation" : `${communityTitle} conversation`}
             </h2>
           )}
           {postId ? (
@@ -653,7 +655,7 @@ export function CommunityWorkspace({
                     : "Membership is required to view this post."}
                 </p>
                 <Link className={communityButton} href={`/communities/${id}`}>
-                  Go to community
+                  Go to {communityLabel}
                 </Link>
               </section>
             ) : (
@@ -770,7 +772,9 @@ export function CommunityWorkspace({
                 ))}
                 {!posts.length && (
                   <p className="py-8 text-center text-muted-foreground">
-                    No posts yet. Share something with your community.
+                    {community?.type === "interest"
+                      ? "This club is just getting started. Introduce yourself, share an idea or ask a question to get the conversation going."
+                      : "No posts yet. Share a useful local update, ask a question or recommend something nearby."}
                   </p>
                 )}
                 {hasMore &&
@@ -809,6 +813,7 @@ export function CommunityWorkspace({
       {composer && (
         <CommunityComposer
           communityId={id}
+          communityType={community?.type}
           {...composer}
           canAnnounce={["staff", "owner", "admin"].includes(role)}
           onClose={() => setComposer(null)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { NotificationTriggers } from "@/lib/notifications/notification-triggers";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -120,10 +121,12 @@ export function RightRail({
           .eq("following_id", neighborId);
         setFollowedNeighbors((prev) => ({ ...prev, [neighborId]: false }));
       } else {
-        await supabase
+        const { error } = await supabase
           .from("followers")
           .insert({ follower_id: viewerId, following_id: neighborId });
+        if (error) throw error;
         setFollowedNeighbors((prev) => ({ ...prev, [neighborId]: true }));
+        void NotificationTriggers.onNewFollower(viewerId, neighborId);
       }
     } catch (err) {
       console.error("Error toggling follow neighbor:", err);
@@ -188,7 +191,7 @@ export function RightRail({
                           src={neighbor.avatar_url || "/placeholder.svg"}
                           className="object-cover"
                         />
-                        <AvatarFallback className="bg-primary text-black font-bold font-yrdly-display">
+                        <AvatarFallback className="bg-primary text-primary-foreground font-bold font-yrdly-display">
                           {neighbor.name?.charAt(0).toUpperCase() || "U"}
                         </AvatarFallback>
                       </Avatar>
@@ -208,7 +211,7 @@ export function RightRail({
                       className={`h-8 px-3 rounded-full text-xs font-bold font-yrdly-body transition-all flex items-center gap-1 ${
                         isFollowing
                           ? "bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] text-foreground hover:bg-white/10"
-                          : "bg-primary text-black hover:opacity-90"
+                          : "bg-primary text-primary-foreground hover:opacity-90"
                       } disabled:opacity-50`}
                     >
                       {isFollowing ? (

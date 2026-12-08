@@ -9,6 +9,7 @@ import Image from "next/image";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { usePosts } from "@/hooks/use-posts";
 import { supabase } from "@/lib/supabase/supabase";
+import { StorageService } from "@/lib/media/storage-service";
 import { ModerationService } from "@/lib/moderation/moderation-service";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -39,6 +40,9 @@ export default function CreatePostPage() {
   const [requestedPromptId, setRequestedPromptId] = useState<string | null>(null);
   const [dailyPrompt, setDailyPrompt] = useState<{id:string;question:string} | null>(null);
   const [promptResolved, setPromptResolved] = useState(false);
+  const [requestedChallengeId, setRequestedChallengeId] = useState<string | null>(null);
+  const [dailyChallenge, setDailyChallenge] = useState<{id:string;title:string;prompt:string}|null>(null);
+  const [challengeResolved, setChallengeResolved] = useState(false);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('dailyPrompt');
     if (!id) { setPromptResolved(true); return; }
@@ -55,6 +59,24 @@ export default function CreatePostPage() {
       })
       .catch(() => {})
       .finally(() => { if(active)setPromptResolved(true); });
+    return () => {active=false;};
+  }, []);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('dailyChallenge');
+    if (!id) { setChallengeResolved(true); return; }
+    setRequestedChallengeId(id);
+    let active = true;
+    void fetch('/api/daily-challenges?id=' + encodeURIComponent(id), { cache:'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(result => {
+        if (!active) return;
+        if (result?.challenge?.id === id && result.challenge.status === 'active') {
+          setDailyChallenge({id,title:result.challenge.title,prompt:result.challenge.prompt});
+          setVisibility('public');
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if(active)setChallengeResolved(true); });
     return () => {active=false;};
   }, []);
   const [visibility, setVisibility] = useState<"public" | "private">("public");
@@ -177,7 +199,11 @@ export default function CreatePostPage() {
       toast({ title: 'Question unavailable', description: 'This daily question has expired. Please return to Home.' });
       return;
     }
-    if (dailyPrompt && visibility !== 'public') {
+    if (requestedChallengeId && (!challengeResolved || !dailyChallenge)) {
+      toast({ title: 'Challenge unavailable', description: 'This challenge is not accepting entries. Please return to the challenge page.' });
+      return;
+    }
+    if ((dailyPrompt || dailyChallenge) && visibility !== 'public') {
       toast({ title: 'Public answer required', description: 'Daily question responses must be public neighbourhood posts.' });
       return;
     }
@@ -210,15 +236,14 @@ export default function CreatePostPage() {
         const safeName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-]/g, '');
         const path = `${user.id}/${Date.now()}_${i}_${safeName}`;
 
-        const { error: uploadErr } = await supabase.storage
-          .from("post-images")
-          .upload(path, file, { contentType: file.type || "image/jpeg", cacheControl: "604800", upsert: false });
-
+        const { data: uploaded, error: uploadErr } = await StorageService.uploadFile(
+          "post-images", path, file, { cacheControl: "604800" },
+        );
         if (uploadErr) throw uploadErr;
 
         const { data: pubData } = supabase.storage
           .from("post-images")
-          .getPublicUrl(path);
+          .getPublicUrl(uploaded.path);
 
         if (pubData?.publicUrl) {
           uploadedImageUrls.push(pubData.publicUrl);
@@ -288,6 +313,7 @@ export default function CreatePostPage() {
       };
 
       if (dailyPrompt) postPayload.daily_prompt_id = dailyPrompt.id;
+      if (dailyChallenge) postPayload.daily_challenge_id = dailyChallenge.id;
       if (uploadedVideoUrls.length > 0) {
         postPayload.video_urls = uploadedVideoUrls;
       }
@@ -297,6 +323,7 @@ export default function CreatePostPage() {
       if (insertErr) throw insertErr;
 
       if (!newPost) throw new Error('The post was not saved. Please retry.');
+      if (dailyChallenge) void authenticatedFetch('/api/daily-challenges/events', {challengeId:dailyChallenge.id,eventType:'challenge_submission_created',postId:newPost.id,source:'post_composer'}).catch(()=>{});
 
       // Count only posts persisted successfully, irrespective of notification delivery.
       void trackWebActivationEvent("onboarding_meaningful_action", "community_post");
@@ -318,6 +345,11 @@ export default function CreatePostPage() {
       if (refreshPosts) {
         refreshPosts();
       }
+      // Go straight back to the feed, where the new post sits on top.
+      toast(modStatus === "pending"
+        ? { title: "Sent for review", description: "Your post will appear once a moderator approves it." }
+        : { title: "Posted", description: "Your neighbours can see it now." });
+      router.replace("/home");
     } catch (err: any) {
       setPosting(false);
       setUploadProgress(0);
@@ -332,47 +364,10 @@ export default function CreatePostPage() {
 
   const hasContent = text.trim().length > 0 || imageFiles.length > 0 || videoFiles.length > 0;
 
-  // ── Success State Screen ──────────────────────────────────────────
   if (posted) {
-    if (moderationStatus === "pending") {
-      return (
-        <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
-            <Clock className="w-8 h-8 text-amber-500" />
-          </div>
-          <h1 className="text-2xl font-bold font-sans text-foreground mb-2">
-            Sent for Moderation
-          </h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            Your post was flagged and has been sent for admin review. It will appear on the feed once approved.
-          </p>
-          <Button
-            onClick={() => router.push("/home")}
-            className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
-          >
-            Back to Feed
-          </Button>
-        </div>
-      );
-    }
-
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-        <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4">
-          <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-        </div>
-        <h1 className="text-2xl font-bold font-sans text-foreground mb-2">
-          Post Published!
-        </h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          Your post is now live and visible to your neighborhood community.
-        </p>
-        <Button
-          onClick={() => router.push("/home")}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
-        >
-          View Feed
-        </Button>
+      <div className="flex min-h-[80vh] items-center justify-center" aria-live="polite">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Opening" />
       </div>
     );
   }
@@ -404,14 +399,14 @@ export default function CreatePostPage() {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <h1 className="text-lg font-bold font-sans text-foreground">
-              Create Post
+              {dailyChallenge ? 'Challenge entry' : dailyPrompt ? 'Answer daily question' : 'Create Post'}
             </h1>
           </div>
 
           <Button
             disabled={!hasContent || posting || pickingVideos || isEditingVideo}
             onClick={handleSubmit}
-            className="rounded-full px-6 bg-primary text-foreground font-sans font-bold hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full px-6 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90 disabled:opacity-50"
           >
             {posting ? (
               <div className="flex items-center gap-2">
@@ -493,9 +488,22 @@ export default function CreatePostPage() {
           )}
           {dailyPrompt && (
             <aside className="rounded-2xl border border-[#82DB7E]/30 bg-[#82DB7E]/10 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#82DB7E]">Answering today&apos;s question</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--yrdly-action)]">Answering today&apos;s question</p>
               <p className="mt-1 text-sm font-semibold">{dailyPrompt.question}</p>
               <p className="mt-1 text-xs text-[var(--yrdly-label)]">Your response will be a public neighbourhood post.</p>
+            </aside>
+          )}
+          {requestedChallengeId && !dailyChallenge && (
+            <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-400">
+              {!challengeResolved ? 'Checking this challenge…' : 'This challenge is no longer accepting entries. Return to Daily Challenges to choose an active challenge.'}
+            </div>
+          )}
+          {dailyChallenge && (
+            <aside className="rounded-2xl border border-[#82DB7E]/30 bg-[#82DB7E]/10 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--yrdly-action)]">YRDLY challenge entry</p>
+              <p className="mt-1 text-sm font-bold">{dailyChallenge.title}</p>
+              <p className="mt-1 text-sm">{dailyChallenge.prompt}</p>
+              <p className="mt-1 text-xs text-[var(--yrdly-label)]">Your response will be public and linked to this challenge.</p>
             </aside>
           )}
           {/* Main Text Input */}

@@ -30,6 +30,11 @@ const SAFE_PUSH_DATA_KEYS = [
   "event",
   "conversationId",
   "conversation_id",
+  "messageId",
+  "auditId",
+  "action",
+  "targetUserId",
+  "role",
   "postId",
   "post_id",
   "eventId",
@@ -57,7 +62,6 @@ const SAFE_PUSH_DATA_KEYS = [
   "buyerName",
   "itemTitle",
   "actor_count",
-  "groupCount",
   "messageCount",
   "promptId",
   "prompt_id",
@@ -297,8 +301,9 @@ serve(async (req) => {
     // Do not let callers bypass the editorial kill switch by omitting the
     // top-level type while placing daily_prompt inside payload.data.
     const isDailyPrompt = type === "daily_prompt" || payload.data?.type === "daily_prompt";
-    // Keep editorial reminders OFF unless explicitly enabled at the
-    // function runtime. Missing consent is always an opt-out.
+    // Campaign controls and explicit stored preference remain fail-closed.
+    // The database initializes missing dailyPrompts preferences to true;
+    // a failed profile lookup must never authorize a send.
     if (isDailyPrompt && !await dailyPromptRecipientEnabled(supabaseAdmin,userId,Deno.env.get("DAILY_PROMPT_PUSH_ENABLED"))) {
       return new Response(JSON.stringify({ success: true, skipped: true, reason: "campaign_paused" }), {
         status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -461,30 +466,30 @@ serve(async (req) => {
           : ""
     ).trim().slice(0, 80);
     const messageCount = Number(
-      safeData.messageCount ?? safeData.groupCount ?? 0,
+      safeData.messageCount ?? 0,
     );
     const socialCount = Number(
-      safeData.actor_count ?? safeData.groupCount ?? 0,
+      safeData.actor_count ?? 0,
     );
     const isInquiry = type === "catalog_item_inquiry";
     const pushTitle = isPrivateMessage
-      ? isInquiry ? "Item inquiry" : "New message"
-      : isPrivateAccountUpdate
+        ? isInquiry ? "Item inquiry" : "New message"
+        : isPrivateAccountUpdate
         ? privateCopy.title
         : payload.title;
     let pushBody = isPrivateMessage
-      ? fromUserName
-        ? isInquiry
-          ? `${fromUserName} asked about an item.`
-          : messageCount > 1
-            ? `${fromUserName} sent you ${messageCount} messages.`
-            : `${fromUserName} sent you a message.`
-        : isInquiry
-          ? "Someone asked about your item."
-          : messageCount > 1
-            ? `You have ${messageCount} new messages.`
-            : "You have a new message."
-      : isPrivateAccountUpdate
+        ? fromUserName
+          ? isInquiry
+            ? `${fromUserName} asked about an item.`
+            : messageCount > 1
+              ? `${fromUserName} sent you ${messageCount} messages.`
+              : `${fromUserName} sent you a message.`
+          : isInquiry
+            ? "Someone asked about your item."
+            : messageCount > 1
+              ? `You have ${messageCount} new messages.`
+              : "You have a new message."
+        : isPrivateAccountUpdate
         ? marketplaceCopy
         : payload.body;
     if (
@@ -513,7 +518,8 @@ serve(async (req) => {
     const expoPayload = {
       title: pushTitle,
       body: pushBody,
-      sound: "default",
+      // iOS plays the bundled chime; builds without it fall back to the default sound.
+      sound: "yrdly.wav",
       badge: payload.badge ?? 1,
       data: safeData,
       ...(collapseId
@@ -529,7 +535,7 @@ serve(async (req) => {
       ].includes(type ?? "")
         ? 3600
         : 86400,
-      channelId: "default",
+      channelId: "yrdly-alerts",
       priority: "high",
     };
 

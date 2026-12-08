@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   ArrowLeft, MapPin, Calendar, Users, MessageCircle, ShoppingBag,
   Briefcase, CalendarDays, Clock, Heart, MoreHorizontal, UserMinus,
-  Ticket, Package, ChevronRight, TrendingUp, Shield, Check, X, BadgeCheck, Star, Play, Bookmark, Settings, Camera
+  Ticket, Package, ChevronRight, TrendingUp, Shield, Check, X, BadgeCheck, Star, Play, Bookmark, Settings, Camera, Share2
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ActivityIndicator } from "@/components/feed/ActivityIndicator";
 import Image from "next/image";
 import { ProfileQuickAccess } from "./ProfileQuickAccess";
+import { EmptyState } from "@/components/ui/empty-state";
 import { CreateBusinessDialog } from "../businesses/CreateBusinessDialog";
 import { BusinessCreatorOnboarding } from "../businesses/BusinessCreatorOnboarding";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -78,32 +79,66 @@ function TabBar({ active, onChange }: { active: string; onChange: (k: string) =>
   );
 }
 
-function MiniCard({ title, sub, img, badge, onClick }: {
-  title: string; sub?: string; img?: string | null; badge?: string; onClick?: () => void;
-}) {
+function SavedItemCard({ item, onClick }: { item: any; onClick: () => void }) {
+  const category = String(item.category || "General");
+  const isEvent = category === "Event";
+  const isBusiness = category === "Business";
+  const isListing = category === "For Sale" || category === "Giveaway";
+  const isVideo = !isEvent && !isBusiness && (!!item.video_url || !!item.video_urls?.length || !!item.video_thumbnail_url);
+  const image = item.video_thumbnail_url || item.image_url || item.image_urls?.[0] || null;
+  const title = item.title || item.text || item.name || "Saved item";
+  const excerpt = item.title && item.text && item.title !== item.text
+    ? item.text
+    : item.description || null;
+  const typeLabel = isEvent
+    ? "Event"
+    : isBusiness
+      ? "Business"
+      : isListing
+        ? "Marketplace listing"
+        : isVideo
+          ? "Video post"
+          : image
+            ? "Photo post"
+            : "Text post";
+
   return (
     <GlassCard
       onClick={onClick}
-      className="flex items-center gap-3 p-3 rounded-[11px] cursor-pointer transition-colors hover:bg-white/5"
+      className="group rounded-2xl p-3 sm:p-4 cursor-pointer transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <div className="w-12 h-12 rounded-[11px] overflow-hidden bg-[var(--yrdly-glass-bg)] flex-shrink-0 relative">
-        {img ? (
-          <Image src={img} alt={title} fill className="object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-primary font-bold text-sm font-yrdly-display">
-            {title.charAt(0)}
+      <div className="flex items-center justify-between gap-3 mb-2.5">
+        <span className="text-[0.65rem] font-bold uppercase tracking-wider text-[var(--yrdly-label)] font-yrdly-display">
+          {typeLabel}
+        </span>
+        <Bookmark className="w-4 h-4 flex-shrink-0 text-primary" aria-label="Saved" />
+      </div>
+      <div className={image ? "flex items-start gap-3 sm:gap-4" : "block"}>
+        {image && (
+          <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 overflow-hidden rounded-xl bg-[var(--yrdly-glass-bg)]">
+            <Image src={image} alt="" fill sizes="(max-width: 640px) 96px, 112px" className="object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+            {isVideo && (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                <Play className="w-7 h-7 text-white fill-white drop-shadow" />
+              </span>
+            )}
           </div>
         )}
-        {badge && (
-          <span
-            className="absolute bottom-0 right-0 text-[0.55rem] font-bold px-1.5 py-0.5 rounded-tl text-black font-yrdly-body"
-            style={{ background: GREEN }}
-          >{badge}</span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-foreground text-sm font-semibold truncate font-yrdly-display">{title}</p>
-        {sub && <p className="text-xs truncate mt-0.5 text-[var(--yrdly-label)] font-yrdly-body">{sub}</p>}
+        <div className="min-w-0 flex-1">
+          <p className="text-sm sm:text-[0.95rem] font-semibold leading-snug text-foreground line-clamp-3 font-yrdly-display">
+            {title}
+          </p>
+          {excerpt && (
+            <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[var(--yrdly-label)] line-clamp-2 font-yrdly-body">
+              {excerpt}
+            </p>
+          )}
+          {isListing && typeof item.price === "number" && (
+            <p className="mt-2 text-sm font-bold text-primary font-yrdly-display">
+              {new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(item.price)}
+            </p>
+          )}
+        </div>
       </div>
     </GlassCard>
   );
@@ -301,11 +336,43 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
         if (error) throw error;
         setIsFollowing(true);
         setIsMutualFollow(targetFollowsMe);
+        void NotificationTriggers.onNewFollower(currentUser.id, targetUser.id);
       }
     } catch (e: any) {
       toast({ variant: 'destructive', description: e.message });
     } finally {
       setFollowLoading(false);
+    }
+  };
+
+  const getProfileShareUrl = () => {
+    const profileId = targetUser?.id || targetUserId;
+    return profileId ? `https://app.yrdly.ng/profile/${encodeURIComponent(profileId)}` : null;
+  };
+
+  const handleShareProfile = async () => {
+    const url = getProfileShareUrl();
+    if (!url) return;
+    const shareData = {
+      title: `${name} on YRDLY`,
+      text: `Check out ${name}'s profile on YRDLY!`,
+      url,
+    };
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast({ title: "Profile link copied!" });
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(url);
+        toast({ title: "Profile link copied!" });
+      } catch {
+        toast({ variant: "destructive", title: "Could not share profile", description: "Please copy the profile link and try again." });
+      }
     }
   };
 
@@ -352,7 +419,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
   const displayUser = profileData || targetUser;
   const displayProfile = isExternalProfile ? profileData : (targetProfile ?? profileData);
   const name = (displayProfile as any)?.name || (displayUser as any)?.name || "Anonymous";
-  const username = (displayProfile as any)?.username || (displayUser as any)?.user_metadata?.username || (displayUser as any)?.email?.split("@")[0] || "user";
+  const username = (displayProfile as any)?.username || (displayUser as any)?.user_metadata?.username || (displayUser as any)?.email?.split("@")[0] || null;
   const bio = (displayProfile as any)?.bio;
   const avatarUrl = (displayProfile as any)?.avatar_url || (displayUser as any)?.avatar_url;
   
@@ -439,7 +506,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                       className={`min-h-11 px-5 rounded-full text-sm font-bold font-yrdly-body transition-all flex items-center gap-1.5 ${
                         isFollowing
                           ? "bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] text-foreground hover:bg-white/10"
-                          : "bg-primary text-black hover:opacity-90"
+                          : "bg-primary text-primary-foreground hover:opacity-90"
                       } disabled:opacity-50`}
                     >
                       {isFollowing ? (
@@ -451,6 +518,14 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                       )}
                     </button>
                   )}
+                  <button
+                    onClick={handleShareProfile}
+                    className="min-h-11 px-4 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] text-sm font-semibold text-foreground font-yrdly-body transition-colors hover:bg-white/10 flex items-center gap-1.5"
+                    aria-label="Share profile"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Share
+                  </button>
+                  
                   {!actualIsOwnProfile && isMutualFollow && (
                     <button
                       onClick={handleMessageMutual}
@@ -462,9 +537,11 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 </div>
               </div>
 
-              <p className="text-xs text-[var(--yrdly-label)] mt-0.5 font-yrdly-body">
-                @{username}
-              </p>
+              {username && (
+                <p className="text-xs text-[var(--yrdly-label)] mt-0.5 font-yrdly-body">
+                  @{username}
+                </p>
+              )}
 
               {formattedLocation && (
                 <div className="flex items-center gap-1 mt-1.5 text-xs text-[var(--yrdly-label)]">
@@ -526,7 +603,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 className={`min-h-11 px-5 rounded-full text-sm font-bold font-yrdly-body transition-all flex items-center gap-1.5 ${
                   isFollowing
                     ? "bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] text-foreground hover:bg-white/10"
-                    : "bg-primary text-black hover:opacity-90"
+                    : "bg-primary text-primary-foreground hover:opacity-90"
                 } disabled:opacity-50`}
               >
                 {isFollowing ? (
@@ -538,6 +615,14 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 )}
               </button>
             )}
+            <button
+              onClick={handleShareProfile}
+              className="min-h-11 px-4 rounded-full border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] text-sm font-semibold text-foreground font-yrdly-body transition-colors hover:bg-white/10 flex items-center gap-1.5"
+              aria-label="Share profile"
+            >
+              <Share2 className="w-3.5 h-3.5" /> Share
+            </button>
+            
             {!actualIsOwnProfile && isMutualFollow && (
               <button
                 onClick={handleMessageMutual}
@@ -550,7 +635,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
         </section>
 
         {/* ── Stats Bar (3-Column, hidden on lg+) ── */}
-        <div className="flex lg:hidden items-center justify-between py-4 mb-6 border-y border-[var(--yrdly-glass-border)]">
+        <div className="flex lg:hidden items-center justify-between py-3 mb-5 border-y border-[var(--yrdly-glass-border)]">
           <div className="flex-1 text-center">
             <p className="text-xl font-extrabold text-foreground font-yrdly-display">
               {userPosts.length}
@@ -587,8 +672,9 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
 
         {/* ── Quick Access (hidden on min-[1440px] where RightRail has it) ── */}
         {actualIsOwnProfile && (
-          <div className="mb-6 min-[1440px]:hidden">
+          <div className="mb-5 min-[1440px]:hidden">
             <ProfileQuickAccess
+              variant="chips"
               hasBusiness={hasBusiness}
               onOpenStore={() => {
                 if (hasBusiness && userBusinessId) {
@@ -619,7 +705,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
           {/* Posts tab (Media Posts) */}
           {activeTab === "posts" && (
             mediaPosts.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {mediaPosts.map((post: Post) => (
                   <ProfilePostGridItem
                     key={post.id}
@@ -629,9 +715,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">
-                No media posts yet
-              </div>
+              <EmptyState icon={<Camera className="h-6 w-6" />} title="No photos yet" body={actualIsOwnProfile ? "Share a photo of your street, a find or a moment nearby." : "Posts with photos or videos show up here."} action={actualIsOwnProfile ? { label: "Share a photo", href: "/posts/create" } : undefined} className="py-10" />
             )
           )}
 
@@ -656,28 +740,25 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">
-                No text posts yet
-              </div>
+              <EmptyState icon={<MessageCircle className="h-6 w-6" />} title="No posts yet" body={actualIsOwnProfile ? "Ask a question or share an update with your neighbours." : "Posts without photos show up here."} action={actualIsOwnProfile ? { label: "Write a post", href: "/posts/create" } : undefined} className="py-10" />
             )
           )}
 
           {/* Saved tab */}
           {activeTab === "saved" && (
             loadingSaved ? (
-              <div className="p-4 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">Loading saved bookmarks...</div>
+              <div className="p-4 text-center text-sm text-[var(--yrdly-label)]">Loading saved items…</div>
             ) : savedPosts.length > 0 ? (
               <div className="space-y-3">
                 {savedPosts.map((item) => (
-                  <MiniCard
+                  <SavedItemCard
                     key={item.id}
-                    title={item.title || item.text || "Saved Item"}
-                    sub={item.category || "Bookmark"}
-                    img={item.image_url || item.image_urls?.[0] || null}
-                    badge={item.category || "Saved"}
+                    item={item}
                     onClick={() => {
                       if (item.event_link) {
                         router.push(item.event_link);
+                      } else if (item.category === "For Sale" || item.category === "Giveaway") {
+                        router.push(`/marketplace/${item.id}`);
                       } else {
                         router.push(`/posts/${item.id}`);
                       }
@@ -686,9 +767,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
                 ))}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-[var(--yrdly-label)] font-yrdly-body">
-                No saved items yet
-              </div>
+              <EmptyState icon={<Bookmark className="h-6 w-6" />} title="Nothing saved yet" body="Tap the bookmark on any post, listing or event to keep it here." className="py-10" />
             )
           )}
         </div>

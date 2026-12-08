@@ -20,6 +20,9 @@ import {
   Trash2,
   Plus,
   Package,
+  ShoppingCart,
+  Minus,
+  X,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -46,7 +49,6 @@ import Image from "next/image";
 import { shortenAddress } from "@/lib/shared/utils";
 import { CreateCatalogItemDialog } from "@/components/catalog/CreateCatalogItemDialog";
 import { CreateBusinessDialog } from "@/components/businesses/CreateBusinessDialog";
-import { CampaignBanner } from "@/components/campaigns/CampaignBanner";
 import { CatalogService } from "@/lib/catalog/catalog-service";
 import { ReviewService } from "@/lib/reviews/review-service";
 import { WriteBusinessReviewDialog } from "@/components/reviews/WriteBusinessReviewDialog";
@@ -62,6 +64,9 @@ import {
   shouldShowBusinessCatalog,
 } from "@/lib/businesses/presentation";
 import { GetDirectionsLink } from "@/components/location/GetDirectionsLink";
+import { BOTTOM_NAV_CLEARANCE } from "@/components/layout/BottomNav";
+import { useBusinessCart } from "@/hooks/use-business-cart";
+import { BusinessOrdersPanel } from "@/components/businesses/BusinessOrdersPanel";
 
 interface BusinessDetailScreenProps {
   business: Business;
@@ -106,6 +111,8 @@ export function BusinessDetailScreen({
   const [hasReviewed, setHasReviewed] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
+  const businessCart = useBusinessCart(business.id);
+  const [cartOpen, setCartOpen] = useState(false);
   const isOwner = user?.id === business.owner_id;
   const reviewCount = reviews.length;
   const averageRating =
@@ -127,14 +134,14 @@ export function BusinessDetailScreen({
       try {
         const { data, error } = await supabase
           .from("catalog_items")
-          .select("*")
+          .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
           .eq("business_id", business.id)
           .order("created_at", { ascending: false });
 
         if (error) {
           setCatalogError("We couldn’t load the products. Please try again.");
         } else {
-          setCatalogItems(data || []);
+          setCatalogItems((data || []) as CatalogItem[]);
         }
       } catch (error) {
         setCatalogError("We couldn’t load the products. Please try again.");
@@ -285,14 +292,16 @@ export function BusinessDetailScreen({
 
   const refreshCatalog = async () => {
     try {
+      // Keep browser reads on the approved public projection. RLS exposes
+      // the owner's pending rows without granting access to moderation metadata.
       const { data, error } = await supabase
         .from("catalog_items")
-        .select("*")
+        .select("id, business_id, title, description, price, images, category, in_stock, quantity, inventory_count, created_at, updated_at")
         .eq("business_id", business.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setCatalogItems(data || []);
+      setCatalogItems((data || []) as CatalogItem[]);
     } catch (error) {
       console.error("Error refreshing catalog:", error);
     }
@@ -388,6 +397,104 @@ export function BusinessDetailScreen({
     }
   };
 
+  const handleAddToCart = async (item: CatalogItem) => {
+    if (!user) {
+      toast({ title: "Sign in required", description: "Log in to add products to your cart." });
+      return;
+    }
+    try {
+      await businessCart.add(item.id);
+      toast({ title: "Added to cart", description: item.title });
+    } catch (error: any) {
+      toast({ title: "Could not add item", description: error?.message || "Please try again.", variant: "destructive" });
+    }
+  };
+
+  const handleBusinessCartCheckout = async () => {
+    if (!user) {
+      toast({ title: "Sign in required", description: "Log in to check out." });
+      return;
+    }
+    if (!businessCart.cartId || !businessCart.count || businessCart.checkingOut) return;
+    businessCart.setCheckingOut(true);
+    let checkoutWidgetOpened = false;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Please sign in again.");
+      const response = await fetch("/api/business-cart/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ cartId: businessCart.cartId, deliveryDetails: { option: "face_to_face" } }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not start checkout.");
+      if (result.alreadyPaid) {
+        toast({ title: "Order already paid", description: "Opening your order details." });
+        router.push(`/transactions/${result.transactionId}`);
+        return;
+      }
+      const publicKey = process.env.NEXT_PUBLIC_PAYLUK_PUBLIC_KEY;
+      if (!publicKey || !result.paylukPaymentToken || !result.buyerPaylukId) throw new Error("Secure payment is not configured.");
+      const { initEscrowCheckout, pay } = await import("payluk-escrow-inline-checkout");
+      initEscrowCheckout({ publicKey });
+
+      // Payluk's documented callback contains paymentId/reference, not a
+      // guaranteed status field. Treat every callback as a signal to verify
+      // with our server; only the server's Payluk API check can confirm payment.
+      let paymentConfirmed = false;
+      let verificationInFlight: Promise<void> | null = null;
+      const verifyBusinessOrder = (): Promise<void> => {
+        if (paymentConfirmed) return Promise.resolve();
+        if (verificationInFlight) return verificationInFlight;
+        verificationInFlight = (async () => {
+          try {
+            const verification = await fetch("/api/payment/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+              body: JSON.stringify({ txRef: result.transactionId }),
+            });
+            const verified = await verification.json();
+            if (verification.ok && verified.success) {
+              paymentConfirmed = true;
+              toast({ title: "Payment confirmed", description: "Your business order has been placed." });
+              router.push(`/transactions/${result.transactionId}`);
+            } else {
+              toast({ title: "Payment awaiting confirmation", description: "Your order is saved. Check its status before paying again.", variant: "destructive" });
+            }
+          } catch {
+            toast({ title: "Payment awaiting confirmation", description: "Your order is saved. Check its status before paying again.", variant: "destructive" });
+          }
+        })().finally(() => {
+          verificationInFlight = null;
+        });
+        return verificationInFlight;
+      };
+
+      await pay({
+        paymentToken: result.paylukPaymentToken,
+        reference: `yrdly-${result.transactionId}-${crypto.randomUUID()}`,
+        redirectUrl: `${window.location.origin}/transactions/${result.transactionId}`,
+        brand: "Yrdly",
+        customerId: result.buyerPaylukId,
+        callback: async () => {
+          await verifyBusinessOrder();
+        },
+        onClose: async () => {
+          if (!paymentConfirmed) await verifyBusinessOrder();
+          businessCart.setCheckingOut(false);
+        },
+      } as any);
+      // The SDK promise resolves when the widget opens, not when payment ends.
+      // Keep checkout disabled until its onClose callback runs.
+      checkoutWidgetOpened = true;
+    } catch (error: any) {
+      toast({ title: "Checkout could not start", description: error?.message || "Please try again.", variant: "destructive" });
+      await businessCart.reload();
+    } finally {
+      if (!checkoutWidgetOpened) businessCart.setCheckingOut(false);
+    }
+  };
+
   const filteredCatalogItems = getBusinessCatalogItems(
     catalogItems,
     isOwner,
@@ -399,209 +506,183 @@ export function BusinessDetailScreen({
     Boolean(catalogError),
   );
 
+  const coverUrl: string | null =
+    business.cover_image ||
+    (business as any).cover_url ||
+    (business as any).banner_url ||
+    (business as any).banner ||
+    business.image_urls?.[0] ||
+    null;
+  const locationText =
+    typeof business.location === "string"
+      ? business.location
+      : business.location?.address ||
+        [business.lga, business.state].filter(Boolean).join(", ") ||
+        "Location not specified";
+
   return (
-    <div className="mx-auto flex min-h-full max-w-6xl flex-col bg-background font-yrdly-body text-foreground pb-16 sm:px-6 sm:py-6">
+    <div className="mx-auto flex min-h-full max-w-6xl flex-col bg-background font-yrdly-body text-foreground pb-16 lg:py-4">
       {/* Header with cover image */}
       <div className="relative">
-        <div className="relative h-56 sm:h-80 rounded-b-3xl sm:rounded-3xl bg-muted overflow-hidden">
-          <Image
-            src={
-              business.cover_image ||
-              (business as any).cover_url ||
-              (business as any).banner_url ||
-              (business as any).banner ||
-              business.image_urls?.[0] ||
-              "/placeholder.svg"
-            }
-            alt={business.name}
-            width={400}
-            height={192}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+        <div className="relative h-44 sm:h-64 sm:rounded-2xl overflow-hidden bg-[radial-gradient(120%_90%_at_20%_10%,#EAF7E6_0%,#D3EFCB_45%,#B6E3AC_100%)] dark:bg-[radial-gradient(120%_90%_at_20%_10%,#1C2A1F_0%,#16301E_60%,#123A20_100%)]">
+          {coverUrl && (
+            <Image
+              src={coverUrl}
+              alt=""
+              fill
+              sizes="(max-width: 1152px) 100vw, 1152px"
+              className="object-cover"
+              priority
+            />
+          )}
+          {coverUrl && <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/35 to-transparent" />}
         </div>
 
-        {/* Back button */}
-        <Button
-          aria-label="Back"
-          variant="ghost"
-          size="icon"
-          className="absolute top-4 left-4 bg-background/80 backdrop-blur-sm hover:bg-background"
-          onClick={onBack}
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Button>
-
-        {/* Action buttons */}
-        <div className="absolute top-4 right-4 flex gap-2">
-          <Button
+        <div className="absolute inset-x-3 top-3 flex items-center justify-between pt-[env(safe-area-inset-top)]">
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={onBack}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#111511] shadow-sm"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
             aria-label="Share"
-            variant="ghost"
-            size="icon"
-            className="bg-background/80 backdrop-blur-sm hover:bg-background"
             onClick={handleShare}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#111511] shadow-sm"
           >
-            <Share2 className="w-5 h-5" />
-          </Button>
-          <Button
-            aria-label="Save to favorites"
-            variant="ghost"
-            size="icon"
-            className="bg-background/80 backdrop-blur-sm hover:bg-background"
-            onClick={handleToggleFavorite}
-            disabled={favoriteLoading}
-          >
-            <Heart
-              className={`w-5 h-5 ${isFavorited ? "fill-red-500 text-red-500" : ""}`}
-            />
-          </Button>
+            <Share2 className="w-[18px] h-[18px]" />
+          </button>
         </div>
 
         {/* Business logo */}
-        <div className="absolute -bottom-12 left-4">
-          <div className="w-24 h-24 rounded-2xl bg-background border-4 border-background yrdly-shadow-lg overflow-hidden">
-            <Image
-              src={getBusinessLogo(business) || "/placeholder.svg"}
-              alt={business.name}
-              width={96}
-              height={96}
-              className="w-full h-full object-cover"
-            />
+        <div className="absolute -bottom-9 left-4 sm:left-6">
+          <div className="flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-2xl border-4 border-background bg-[var(--yrdly-lime-tint)] shadow-sm">
+            {getBusinessLogo(business) ? (
+              <Image
+                src={getBusinessLogo(business)!}
+                alt=""
+                width={76}
+                height={76}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="font-yrdly-display text-3xl font-bold text-[var(--yrdly-action)]">
+                {business.name.charAt(0).toUpperCase()}
+              </span>
+            )}
           </div>
         </div>
       </div>
 
       {/* Business info */}
-      <div className="px-5 pb-7 pt-16 space-y-5 sm:px-7">
-        <div className="space-y-2">
-          <div className="flex items-start justify-between">
-            <div className="min-w-0 flex-1">
-              <h1 className="font-yrdly-display text-3xl sm:text-4xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-2">
-                <span className="min-w-0 break-words">{business.name}</span>
-                {(business as Business & { phone_verified?: boolean }).phone_verified === true && (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-                    <Phone size={14} aria-hidden="true" />
-                    Phone verified
-                  </span>
-                )}
-              </h1>
-              <Badge variant="outline" className="mt-1">
-                {business.category}
-              </Badge>
-              <Badge variant="secondary" className="ml-2">
-                {getBusinessModeLabel(business.mode)}
-              </Badge>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-1">
-              <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-              <span className="font-semibold">
-                {reviewCount ? averageRating.toFixed(1) : "No reviews yet"}
-              </span>
-              {reviewCount > 0 && (
-                <span className="text-sm text-muted-foreground">
-                  ({reviewCount} review{reviewCount === 1 ? "" : "s"})
+      <div className="px-4 pb-5 pt-12 space-y-4 sm:px-6">
+        <div>
+          <h1 className="font-yrdly-display text-[26px] sm:text-3xl font-bold leading-tight tracking-tight text-foreground break-words">
+            {business.name}
+          </h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--yrdly-label)]">
+            <span>{business.category}</span>
+            <span aria-hidden="true">·</span>
+            <span>{getBusinessModeLabel(business.mode)}</span>
+            <span aria-hidden="true">·</span>
+            {reviewCount ? (
+              <button type="button" onClick={() => setActiveTab("reviews")} className="inline-flex items-center gap-1 font-semibold text-foreground">
+                <Star className="w-4 h-4 fill-[#E8A317] text-[#E8A317]" />
+                {averageRating.toFixed(1)}
+                <span className="font-normal text-[var(--yrdly-label)]">({reviewCount})</span>
+              </button>
+            ) : (
+              <span>New on Yrdly</span>
+            )}
+            {(business as Business & { phone_verified?: boolean }).phone_verified === true && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[var(--yrdly-action)]">
+                  <Phone size={13} aria-hidden="true" /> Verified
                 </span>
-              )}
-            </div>
-            <div className="flex items-center gap-1 text-muted-foreground">
-              <Clock className="w-4 h-4" />
-              <span className="text-sm">{business.hours}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
-            <span
-              className="text-sm"
-              title={
-                typeof business.location === "string"
-                  ? business.location
-                  : business.location?.address || "Location not specified"
-              }
-            >
-              {typeof business.location === "string"
-                ? shortenAddress(business.location, 60)
-                : business.location?.address
-                  ? shortenAddress(business.location.address, 60)
-                  : business.state || business.lga
-                    ? [business.lga, business.state].filter(Boolean).join(", ")
-                    : "Location not specified"}
-            </span>
-          </div>
-          <GetDirectionsLink
-            target={{ type: "business", id: business.id }}
-            className="mt-3"
-          />
+              </>
+            )}
+          </p>
         </div>
 
-        {/* Action buttons */}
-        {isOwner && <CampaignBanner compact />}
-        <div className="flex gap-2">
-          {isOwner && (
-            <div className="flex flex-wrap gap-2 w-full rounded-3xl border border-border bg-card p-4">
-              <Button
-                variant="outline"
-                onClick={() => setIsEditBusinessOpen(true)}
-              >
-                <Edit className="w-4 h-4 mr-2" /> Edit Business
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() => setIsDeleteBusinessOpen(true)}
-              >
-                <Trash2 className="w-4 h-4 mr-2" /> Delete Business
-              </Button>
-              {(business.mode === "service" || business.mode === "both") && (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    router.push(`/businesses/${business.id}/manage-services`)
-                  }
-                >
-                  Manage Services
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  router.push(`/businesses/${business.id}/manage-availability`)
-                }
-              >
-                Manage Availability
-              </Button>
-              {(business.mode === "service" || business.mode === "both") && (
-                <Button
-                  onClick={() =>
-                    router.push(`/businesses/${business.id}/bookings`)
-                  }
-                >
-                  Booking Requests
-                </Button>
-              )}
-            </div>
+        <ul className="space-y-2 text-sm">
+          {business.hours && (
+            <li className="flex items-center gap-2 text-foreground/90">
+              <Clock className="w-4 h-4 shrink-0 text-[var(--yrdly-label)]" />
+              <span>{business.hours}</span>
+            </li>
           )}
-          {user?.id !== business.owner_id && (
+          <li className="flex items-start gap-2 text-foreground/90">
+            <MapPin className="mt-0.5 w-4 h-4 shrink-0 text-[var(--yrdly-label)]" />
+            <span className="min-w-0 flex-1" title={locationText}>
+              {shortenAddress(locationText, 60)}
+            </span>
+          </li>
+        </ul>
+        <GetDirectionsLink target={{ type: "business", id: business.id }} />
+
+        {/* One action row */}
+        {!isOwner && (
+          <div className="flex gap-2">
             <Button
-              className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
+              className="h-12 flex-1 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground hover:bg-primary/90"
               onClick={() => onMessageOwner(business)}
             >
-              <MessageCircle className="w-4 h-4 mr-2" />
+              <MessageCircle className="w-[18px] h-[18px] mr-2" />
               Message
             </Button>
-          )}
-          <Button
-            variant="outline"
-            className={`border-primary text-primary hover:bg-primary hover:text-primary-foreground bg-transparent ${user?.id === business.owner_id ? "flex-1" : ""}`}
-            onClick={handleCall}
-            disabled={!business.phone}
-          >
-            <Phone className="w-4 h-4 mr-2" />
-            Call
-          </Button>
-        </div>
+            <Button
+              variant="outline"
+              className="h-12 flex-1 rounded-full border-[var(--c-border)] text-[15px] font-semibold"
+              onClick={handleCall}
+              disabled={!business.phone}
+            >
+              <Phone className="w-[18px] h-[18px] mr-2" />
+              Call
+            </Button>
+            <Button
+              aria-label={isFavorited ? "Remove from saved" : "Save business"}
+              aria-pressed={isFavorited}
+              variant="outline"
+              className="h-12 w-12 shrink-0 rounded-full border-[var(--c-border)] p-0"
+              onClick={handleToggleFavorite}
+              disabled={favoriteLoading}
+            >
+              <Heart className={`w-5 h-5 ${isFavorited ? "fill-[#237A45] text-[#237A45]" : ""}`} />
+            </Button>
+          </div>
+        )}
+
+        {/* Owner tools, compact */}
+        {isOwner && (
+          <div className="rounded-2xl border border-[var(--c-border)] bg-card p-3">
+            <p className="mb-2 text-[13px] font-semibold text-[var(--yrdly-label)]">Your business</p>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 [&>button]:h-10 [&>button]:shrink-0 [&>button]:rounded-full [&>button]:text-sm">
+              <Button variant="outline" onClick={() => setIsEditBusinessOpen(true)}>
+                <Edit className="w-4 h-4 mr-1.5" /> Edit
+              </Button>
+              {(business.mode === "service" || business.mode === "both") && (
+                <Button variant="outline" onClick={() => router.push(`/businesses/${business.id}/bookings`)}>
+                  Bookings
+                </Button>
+              )}
+              {(business.mode === "service" || business.mode === "both") && (
+                <Button variant="outline" onClick={() => router.push(`/businesses/${business.id}/manage-services`)}>
+                  Services
+                </Button>
+              )}
+              <Button variant="outline" onClick={() => router.push(`/businesses/${business.id}/manage-availability`)}>
+                Availability
+              </Button>
+              <Button variant="ghost" className="text-[#C4161C] hover:bg-[#C4161C]/10 hover:text-[#C4161C]" onClick={() => setIsDeleteBusinessOpen(true)}>
+                <Trash2 className="w-4 h-4 mr-1.5" /> Delete
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -610,11 +691,11 @@ export function BusinessDetailScreen({
         onValueChange={setActiveTab}
         className="flex-1 flex flex-col"
       >
-        <TabsList className="h-auto w-full justify-start gap-2 overflow-x-auto rounded-2xl border border-border bg-card p-2">
+        <TabsList className="sticky top-0 z-20 h-auto w-full justify-start gap-5 overflow-x-auto rounded-none border-b border-[var(--c-border)] bg-background px-4 py-0 sm:px-6">
           {showCatalogTab && (
             <TabsTrigger
               value="catalog"
-              className="min-h-11 rounded-xl px-5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              className="-mb-px min-h-12 rounded-none border-b-2 border-transparent bg-transparent px-0 text-[15px] font-semibold text-[var(--yrdly-label)] shadow-none data-[state=active]:border-[var(--yrdly-action)] data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
               Products
             </TabsTrigger>
@@ -622,20 +703,20 @@ export function BusinessDetailScreen({
           {(business.mode === "service" || business.mode === "both") && (
             <TabsTrigger
               value="services"
-              className="min-h-11 rounded-xl px-5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              className="-mb-px min-h-12 rounded-none border-b-2 border-transparent bg-transparent px-0 text-[15px] font-semibold text-[var(--yrdly-label)] shadow-none data-[state=active]:border-[var(--yrdly-action)] data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
               Services
             </TabsTrigger>
           )}
           <TabsTrigger
             value="about"
-            className="min-h-11 rounded-xl px-5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+            className="-mb-px min-h-12 rounded-none border-b-2 border-transparent bg-transparent px-0 text-[15px] font-semibold text-[var(--yrdly-label)] shadow-none data-[state=active]:border-[var(--yrdly-action)] data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
           >
             About
           </TabsTrigger>
           <TabsTrigger
             value="reviews"
-            className="min-h-11 rounded-xl px-5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+            className="-mb-px min-h-12 rounded-none border-b-2 border-transparent bg-transparent px-0 text-[15px] font-semibold text-[var(--yrdly-label)] shadow-none data-[state=active]:border-[var(--yrdly-action)] data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none"
           >
             Reviews
           </TabsTrigger>
@@ -774,6 +855,19 @@ export function BusinessDetailScreen({
                           )}
                         </div>
 
+                        {!isOwner && isCatalogItemAvailable(item) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2 w-full"
+                            disabled={businessCart.busyItemId === item.id}
+                            onClick={() => void handleAddToCart(item)}
+                          >
+                            <ShoppingCart className="mr-2 h-4 w-4" />
+                            {businessCart.busyItemId === item.id ? "Adding..." : "Add to Cart"}
+                          </Button>
+                        )}
+
                         {/* Stock Toggle for Owner */}
                         {isOwner && (
                           <div className="flex items-center justify-between pt-2 border-t">
@@ -818,6 +912,52 @@ export function BusinessDetailScreen({
                   )}
                 </div>
               )}
+
+              {!isOwner && businessCart.count > 0 && (
+                // Pinned to the screen (above the phone tab bar) so the cart is always in reach,
+                // not only after scrolling past the whole catalog.
+                <>
+                  <div aria-hidden="true" className="h-28" />
+                  <div
+                    className="fixed inset-x-3 z-40 mx-auto max-w-2xl rounded-2xl border border-primary/30 bg-card shadow-xl lg:bottom-4"
+                    style={{ bottom: BOTTOM_NAV_CLEARANCE }}
+                  >
+                    {cartOpen && (
+                      <div className="max-h-[40vh] space-y-2 overflow-y-auto border-b border-border p-4">
+                    {businessCart.items.map((entry) => (
+                      <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
+                        <span className="min-w-0 truncate">{entry.catalog_items?.title} × {entry.quantity}</span>
+                        <div className="flex items-center gap-1">
+                          <button aria-label="Decrease quantity" className="rounded border p-1" onClick={() => void (entry.quantity <= 1 ? businessCart.remove(entry.catalog_item_id) : businessCart.changeQuantity(entry.catalog_item_id, entry.quantity - 1)).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><Minus className="h-3 w-3" /></button>
+                          <button aria-label="Increase quantity" className="rounded border p-1" onClick={() => void businessCart.changeQuantity(entry.catalog_item_id, entry.quantity + 1).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><Plus className="h-3 w-3" /></button>
+                          <button aria-label="Remove item" className="rounded border p-1" onClick={() => void businessCart.remove(entry.catalog_item_id).catch((e) => toast({ title: "Cart update failed", description: e.message, variant: "destructive" }))}><X className="h-3 w-3" /></button>
+                        </div>
+                      </div>
+                    ))}
+                        <p className="text-xs text-muted-foreground">In-person handover; delivery is arranged separately.</p>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-3 p-3">
+                      <button
+                        type="button"
+                        onClick={() => setCartOpen((open) => !open)}
+                        aria-expanded={cartOpen}
+                        className="min-w-0 text-left"
+                      >
+                        <p className="flex items-center gap-2 font-semibold">
+                          <ShoppingCart className="h-4 w-4" /> {businessCart.count} item{businessCart.count === 1 ? "" : "s"} · ₦{businessCart.subtotal.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{cartOpen ? "Hide items" : "View cart"} · this business only</p>
+                      </button>
+                      <Button onClick={() => void handleBusinessCartCheckout()} disabled={businessCart.checkingOut || !businessCart.cartId}>
+                        {businessCart.checkingOut ? "Starting..." : "Checkout"}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {isOwner && <BusinessOrdersPanel businessId={business.id} />}
 
               {/* Delete Confirmation Dialog */}
               <AlertDialog

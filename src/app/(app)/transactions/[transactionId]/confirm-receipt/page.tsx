@@ -78,14 +78,13 @@ export default function ConfirmReceiptPage() {
     if (!user) return;
     setLoading(true);
     try {
-      // Step 1: Confirm delivery received
-      await TransactionStatusService.confirmDelivered(transactionId, user.id);
-      // Step 2: Immediately complete the transaction and release funds
+      // Complete the buyer action in one server-side flow. The API records delivery
+      // only after Payluk confirms the release, avoiding a split client-side transition.
       await TransactionStatusService.completeTransaction(transactionId);
       toast({ title: "Receipt confirmed!", description: "Funds have been released to the seller." });
       router.push(`/transactions/${transactionId}`);
-    } catch {
-      toast({ title: "Error", description: "Could not confirm receipt. Try again.", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Could not confirm receipt. Your funds remain protected; please try again shortly.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -116,7 +115,7 @@ export default function ConfirmReceiptPage() {
               <circle cx="96" cy="96" r="90" fill="none" className="stroke-[#82db7e] stroke-[6px]" strokeLinecap="round" strokeDasharray="565.48" strokeDashoffset={strokeOffset}></circle>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center pt-2">
-              <span className="font-brand text-[2.5rem] text-primary leading-none" style={{ fontFamily: "Jersey 25, cursive" }}>{timerDisplay}</span>
+              <span className="font-brand text-[2.5rem] text-primary leading-none" style={{ fontFamily: "var(--yrdly-font-display)" }}>{timerDisplay}</span>
             </div>
           </div>
           <p className="font-editorial text-[0.6875rem] text-on-surface-variant mt-4 uppercase tracking-widest text-center">

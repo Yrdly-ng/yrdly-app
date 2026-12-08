@@ -111,12 +111,12 @@ export default function DisputePage() {
         {/* Warning Banner */}
         <section className="bg-[#E53935]/10 border border-[#E53935] rounded-[11px] p-4 flex gap-3 items-start">
           <AlertTriangle className="text-[#E53935] mt-0.5 w-5 h-5 flex-shrink-0" />
-          <p className="text-sm font-raleway text-on-surface leading-snug" style={{ fontFamily: "Raleway, sans-serif" }}>Your funds will remain on hold while our team reviews this.</p>
+          <p className="text-sm font-raleway text-on-surface leading-snug" style={{ fontFamily: "var(--yrdly-font-display)" }}>Your funds will remain on hold while our team reviews this.</p>
         </section>
 
         {/* Reason Selection */}
         <section className="space-y-4">
-          <h2 className="text-on-surface-variant font-raleway text-xs uppercase tracking-widest font-bold px-1" style={{ fontFamily: "Raleway, sans-serif" }}>Select a Reason</h2>
+          <h2 className="text-on-surface-variant font-raleway text-xs uppercase tracking-widest font-bold px-1" style={{ fontFamily: "var(--yrdly-font-display)" }}>Select a Reason</h2>
           <div className="space-y-2">
             {REASONS.map((r, i) => {
               const active = i === selected;
@@ -129,7 +129,7 @@ export default function DisputePage() {
                       : "bg-surface-container-low hover:bg-surface-container border-transparent"
                   }`}
                 >
-                  <span className={`font-raleway text-sm ${active ? 'text-on-surface' : 'text-on-surface-variant group-hover:text-on-surface'}`} style={{ fontFamily: "Raleway, sans-serif" }}>
+                  <span className={`font-raleway text-sm ${active ? 'text-on-surface' : 'text-on-surface-variant group-hover:text-on-surface'}`} style={{ fontFamily: "var(--yrdly-font-display)" }}>
                     {r.label}
                   </span>
                   <input
@@ -152,27 +152,27 @@ export default function DisputePage() {
         {/* Details Textarea */}
         <section className="space-y-2">
           <div className="flex justify-between items-center px-1">
-            <label className="text-on-surface-variant font-raleway text-xs uppercase tracking-widest font-bold" style={{ fontFamily: "Raleway, sans-serif" }}>Details</label>
+            <label className="text-on-surface-variant font-raleway text-xs uppercase tracking-widest font-bold" style={{ fontFamily: "var(--yrdly-font-display)" }}>Details</label>
             <span className="text-[0.625rem] text-outline">{detail.length} / 2000</span>
           </div>
           <textarea
             value={detail}
             onChange={(e) => setDetail(e.target.value.slice(0, 2000))}
             className="w-full h-32 bg-[#1B2B3A] border-none focus:ring-1 focus:ring-primary rounded-[11px] p-4 font-raleway text-sm text-on-surface placeholder:italic placeholder:font-light placeholder:text-outline/50 transition-all resize-none"
-            style={{ fontFamily: "Raleway, sans-serif" }}
+            style={{ fontFamily: "var(--yrdly-font-display)" }}
             placeholder="Tell us what happened..."
           ></textarea>
         </section>
 
         {/* Evidence Upload */}
         <section className="space-y-4">
-          <label className="text-on-surface-variant font-raleway text-xs uppercase tracking-widest font-bold px-1" style={{ fontFamily: "Raleway, sans-serif" }}>Evidence</label>
+          <label className="text-on-surface-variant font-raleway text-xs uppercase tracking-widest font-bold px-1" style={{ fontFamily: "var(--yrdly-font-display)" }}>Evidence</label>
           <button 
             onClick={() => fileRef.current?.click()}
             className="w-full aspect-[4/1] bg-surface-container border-2 border-dashed border-primary rounded-[11px] flex flex-col items-center justify-center gap-1 cursor-pointer hover:bg-surface-container-high transition-colors"
           >
             <Camera className="text-primary w-6 h-6" />
-            <p className="font-raleway text-[0.75rem] text-[#bfcab9]" style={{ fontFamily: "Raleway, sans-serif" }}>Upload photos or screenshots</p>
+            <p className="font-raleway text-[0.75rem] text-[#bfcab9]" style={{ fontFamily: "var(--yrdly-font-display)" }}>Upload photos or screenshots</p>
           </button>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" multiple className="hidden" onChange={handleImageAdd} />
 
@@ -206,7 +206,7 @@ export default function DisputePage() {
             onClick={handleSubmit}
             disabled={loading || detail.trim().length < 20}
             className="w-full py-4 bg-[#E53935] text-primary-foreground font-raleway font-bold rounded-full shadow-lg shadow-[#E53935]/20 active:scale-95 transition-all"
-            style={{ fontFamily: "Raleway, sans-serif" }}
+            style={{ fontFamily: "var(--yrdly-font-display)" }}
           >
             {loading ? "Submitting..." : "Submit Dispute"}
           </button>
@@ -215,7 +215,7 @@ export default function DisputePage() {
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={1.5} />
               <path d="M12 7v5l3 3" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
             </svg>
-            <p className="font-raleway text-[0.6875rem] text-[#bfcab9] text-center" style={{ fontFamily: "Raleway, sans-serif" }}>Follow your case and submit evidence in My disputes</p>
+            <p className="font-raleway text-[0.6875rem] text-[#bfcab9] text-center" style={{ fontFamily: "var(--yrdly-font-display)" }}>Follow your case and submit evidence in My disputes</p>
           </div>
         </footer>
       </main>

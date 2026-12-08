@@ -73,8 +73,7 @@ export class NotificationService extends BrowserNotificationService {
               .from("messages")
               .select("read_by")
               .eq("conversation_id", conversationId)
-              // The preview names this sender, so their count must not include
-              // unread messages from other participants in a group chat.
+              // The preview names this sender, so only their messages are counted.
               .eq("sender_id", params.senderId)
               .gte("created_at", new Date(Date.now() - 60_000).toISOString())
               .then(({ data: messages }) =>

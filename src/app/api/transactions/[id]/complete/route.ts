@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { EscrowStatus } from '@/types/escrow';
 import { PaylukService } from '@/lib/payments/payluk-service';
 import { getPaylukCustomerId } from '@/lib/payments/payluk-onboarding';
+import { randomUUID } from 'node:crypto';
 
 export async function POST(
   request: Request,
@@ -69,30 +70,101 @@ export async function POST(
       return NextResponse.json({ error: `Transaction cannot be completed in state: ${transaction.status}` }, { status: 400 });
     }
 
+    if (transaction.payment_provider === 'payluk' && !transaction.payluk_escrow_id) {
+      return NextResponse.json({ error: 'Payluk escrow ID missing on this transaction' }, { status: 500 });
+    }
+
+    // Payluk rejects overlapping write operations for the same customer with HTTP 423.
+    // Use a short-lived database lock so simultaneous receipt confirmations for different
+    // purchases by the same buyer are serialized across serverless instances.
+    let paylukLockToken: string | null = null;
+    let paylukCustomerId: string | null = null;
+    let releasePaylukLockAfterDbUpdate = false;
+    const releasePaylukLock = async () => {
+      if (!paylukLockToken || !paylukCustomerId) return;
+      const { error } = await supabaseAdmin.rpc('release_payluk_customer_operation_lock', {
+        p_customer_id: paylukCustomerId,
+        p_lock_token: paylukLockToken,
+      });
+      if (error) console.error('[complete] Failed to release Payluk operation lock:', error.message);
+      paylukLockToken = null;
+    };
+    if (transaction.payment_provider === 'payluk') {
+      paylukCustomerId = await getPaylukCustomerId(user.id);
+      const lockToken = randomUUID();
+      let acquired = false;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const { data: lockResult, error: lockError } = await supabaseAdmin.rpc('acquire_payluk_customer_operation_lock', {
+          p_customer_id: paylukCustomerId,
+          p_lock_token: lockToken,
+          p_ttl_seconds: 120,
+        });
+        if (lockError) {
+          console.error('[complete] Could not acquire Payluk customer operation lock:', lockError.message);
+          return NextResponse.json({ error: 'Payment provider is temporarily busy. Please wait a few seconds and try again.' }, { status: 503, headers: { 'Retry-After': '5' } });
+        }
+        if (lockResult === true) {
+          acquired = true;
+          paylukLockToken = lockToken;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      if (!acquired) {
+        return NextResponse.json({ error: 'Another payment for this account is being processed. Please wait a few seconds, then try again.' }, { status: 409, headers: { 'Retry-After': '5' } });
+      }
+      // Re-read after acquiring the lock: a competing request may have completed
+      // this exact transaction while this request was waiting.
+      const { data: latestTransaction, error: latestError } = await supabaseAdmin
+        .from('escrow_transactions').select('status').eq('id', transactionId).maybeSingle();
+      if (latestError || !latestTransaction) {
+        await supabaseAdmin.rpc('release_payluk_customer_operation_lock', { p_customer_id: paylukCustomerId, p_lock_token: lockToken });
+        paylukLockToken = null;
+        return NextResponse.json({ error: 'Could not verify the latest transaction status. Please refresh and try again.' }, { status: 503 });
+      }
+      if (latestTransaction.status === EscrowStatus.COMPLETED) {
+        await supabaseAdmin.rpc('release_payluk_customer_operation_lock', { p_customer_id: paylukCustomerId, p_lock_token: lockToken });
+        paylukLockToken = null;
+        return NextResponse.json({ success: true, alreadyCompleted: true });
+      }
+      if (![EscrowStatus.PAID, EscrowStatus.SHIPPED, EscrowStatus.DELIVERED].includes(latestTransaction.status as EscrowStatus)) {
+        await supabaseAdmin.rpc('release_payluk_customer_operation_lock', { p_customer_id: paylukCustomerId, p_lock_token: lockToken });
+        paylukLockToken = null;
+        return NextResponse.json({ error: 'Transaction state changed. Refresh before trying again.' }, { status: 409 });
+      }
+    }
+
     // For Payluk transactions: call confirm-payment FIRST so Payluk releases funds to the seller's
     // wallet. Without this the escrow stays locked and the subsequent bank withdrawal has nothing
     // to draw from.
     if (transaction.payment_provider === 'payluk') {
-      if (!transaction.payluk_escrow_id) {
-        return NextResponse.json({ error: 'Payluk escrow ID missing on this transaction' }, { status: 500 });
-      }
       try {
-        const buyerPaylukId = await getPaylukCustomerId(user.id);
+        const buyerPaylukId = paylukCustomerId || await getPaylukCustomerId(user.id);
         await beginCampaignReceipt(transactionId, user.id);
         const released = await PaylukService.confirmDelivery(buyerPaylukId, transaction.payluk_escrow_id);
         await finishCampaignReceipt(transactionId, user.id, transaction.payluk_escrow_id, released, Number(transaction.amount));
+        releasePaylukLockAfterDbUpdate = true;
       } catch (paylukErr: any) {
         const msg: string = paylukErr?.message ?? '';
         const escrow = transaction.payluk_tx_ref ? await PaylukService.verifyEscrow(transaction.payluk_tx_ref).catch(() => null) : null;
         const providerStatuses = [escrow?.status, escrow?.state].map(value => String(value || '').toLowerCase());
         if (!providerStatuses.some(value => ['completed', 'claimed'].includes(value))) {
           console.error('[complete] PaylukService.confirmDelivery failed:', msg);
-          return NextResponse.json({ error: msg || 'Failed to release Payluk escrow' }, { status: 502 });
+          if (paylukErr?.httpStatus === 423 || /HTTP 423|operation is already in progress/i.test(msg)) {
+            return NextResponse.json(
+              { error: 'Payluk is processing another payment for this account. Your receipt has not been released yet. Please wait a few seconds and try again.' },
+              { status: 503, headers: { 'Retry-After': '5' } }
+            );
+          }
+          return NextResponse.json({ error: 'We could not confirm the release with Payluk. Your funds remain protected; please try again shortly.' }, { status: 502 });
         }
         if (escrow) await finishCampaignReceipt(transactionId, user.id, transaction.payluk_escrow_id, escrow, Number(transaction.amount));
+        releasePaylukLockAfterDbUpdate = true;
         console.warn('[complete] Payluk escrow already closed — proceeding to DB update.');
+      } finally {
+        if (paylukLockToken && !releasePaylukLockAfterDbUpdate) await releasePaylukLock();
       }
-
+      // Keep the buyer lock until the local COMPLETED state is persisted.
       // seller_amount records this escrow's proceeds, including its provider fee.
       // A wallet balance also includes other sales and withdrawals; it cannot
       // replace the transaction amount. Payouts separately cap available funds.
@@ -103,6 +175,7 @@ export async function POST(
       .from('escrow_transactions')
       .update({
         status: EscrowStatus.COMPLETED,
+        ...(transaction.status === EscrowStatus.DELIVERED ? {} : { delivered_at: new Date().toISOString() }),
         completed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
@@ -112,14 +185,20 @@ export async function POST(
 
     if (updateError) {
       console.error('Error completing transaction:', updateError);
+      await releasePaylukLock();
       return NextResponse.json({ error: 'Failed to complete transaction' }, { status: 500 });
     }
     if (!updated?.length) {
       const { data: current } = await supabaseAdmin.from('escrow_transactions').select('status').eq('id', transactionId).single();
-      if (current?.status === EscrowStatus.COMPLETED) return NextResponse.json({ success: true, alreadyCompleted: true });
+      if (current?.status === EscrowStatus.COMPLETED) {
+        await releasePaylukLock();
+        return NextResponse.json({ success: true, alreadyCompleted: true });
+      }
+      await releasePaylukLock();
       return NextResponse.json({ error: 'Transaction state changed; refresh and try again' }, { status: 409 });
     }
 
+    await releasePaylukLock();
     // Escrow release credits the seller balance; bank withdrawal is seller-initiated.
     return NextResponse.json({ success: true, withdrawalRequired: true });
   } catch (error: any) {

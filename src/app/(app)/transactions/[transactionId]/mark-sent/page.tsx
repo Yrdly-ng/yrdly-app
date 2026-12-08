@@ -67,8 +67,8 @@ export default function MarkAsSentPage() {
         {/* Payout Info */}
         <section className="bg-surface-container rounded-[11px] overflow-hidden">
           <div className="px-4 py-6 text-center border-b border-outline-variant/10">
-            <p className="text-primary text-2xl font-display font-bold tracking-tight mb-1" style={{ fontFamily: "Raleway, sans-serif" }}>Funds <span className="text-sm font-medium">will be released to you</span></p>
-            <p className="text-[#bfcab9] font-display text-[0.6875rem] leading-normal opacity-80" style={{ fontFamily: "Raleway, sans-serif" }}>After buyer confirms receipt (or 48h auto-release)</p>
+            <p className="text-primary text-2xl font-display font-bold tracking-tight mb-1" style={{ fontFamily: "var(--yrdly-font-display)" }}>Funds <span className="text-sm font-medium">will be released to you</span></p>
+            <p className="text-[#bfcab9] font-display text-[0.6875rem] leading-normal opacity-80" style={{ fontFamily: "var(--yrdly-font-display)" }}>After buyer confirms receipt (or 48h auto-release)</p>
           </div>
         </section>
 
@@ -89,7 +89,7 @@ export default function MarkAsSentPage() {
                     <div className="w-4 h-4 rounded-full border border-outline-variant opacity-0 group-hover:opacity-40 transition-opacity"></div>
                   )}
                 </div>
-                <p className="text-on-surface font-display text-[0.9375rem] font-medium" style={{ fontFamily: "Raleway, sans-serif" }}>{label}</p>
+                <p className="text-on-surface font-display text-[0.9375rem] font-medium" style={{ fontFamily: "var(--yrdly-font-display)" }}>{label}</p>
               </div>
             );
           })}
@@ -105,7 +105,7 @@ export default function MarkAsSentPage() {
                 ? "bg-primary text-primary-foreground shadow-[0_0_20px_rgba(56,142,60,0.4)] active:scale-95"
                 : "bg-surface-container-high text-outline cursor-not-allowed opacity-80"
             }`}
-            style={{ fontFamily: "Raleway, sans-serif" }}
+            style={{ fontFamily: "var(--yrdly-font-display)" }}
           >
             {loading ? "Confirming..." : "Confirm Item Sent / Ready"}
           </button>

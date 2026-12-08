@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/use-supabase-auth";
 import { usePosts } from "@/hooks/use-posts";
 import { useCategories } from "@/hooks/use-categories";
 import { supabase } from "@/lib/supabase/supabase";
+import { StorageService } from "@/lib/media/storage-service";
 import { ModerationService } from "@/lib/moderation/moderation-service";
 import { LocationInput, StructuredLocation } from "@/components/location/LocationInput";
 import { useToast } from "@/hooks/use-toast";
@@ -196,13 +197,12 @@ export default function EditMarketplaceItemPage() {
         const ext = file.name.split(".").pop() || "jpg";
         const path = `${user!.id}/${Date.now()}_${i}.${ext}`;
 
-        const { error: uploadErr } = await supabase.storage
-          .from("post-images")
-          .upload(path, file, { contentType: file.type || "image/jpeg", cacheControl: "604800", upsert: true });
-
+        const { data: uploaded, error: uploadErr } = await StorageService.uploadFile(
+          "post-images", path, file, { cacheControl: "604800" },
+        );
         if (uploadErr) throw uploadErr;
 
-        const { data: pubData } = supabase.storage.from("post-images").getPublicUrl(path);
+        const { data: pubData } = supabase.storage.from("post-images").getPublicUrl(uploaded.path);
         if (pubData?.publicUrl) {
           newlyUploadedUrls.push(pubData.publicUrl);
         }
@@ -358,7 +358,7 @@ export default function EditMarketplaceItemPage() {
                   onClick={() => setListingType("For Sale")}
                   className={cn(
                     "flex-1 py-2.5 rounded-full text-sm font-bold font-sans transition-all",
-                    listingType === "For Sale" ? "bg-primary text-foreground shadow" : "text-muted-foreground"
+                    listingType === "For Sale" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"
                   )}
                 >
                   For Sale
@@ -394,7 +394,7 @@ export default function EditMarketplaceItemPage() {
                   >
                     <Image src={url} alt={`Photo ${idx + 1}`} fill className="object-cover" />
                     {idx === 0 && (
-                      <div className="absolute top-2 left-2 bg-primary text-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                      <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
                         Cover
                       </div>
                     )}
@@ -416,7 +416,7 @@ export default function EditMarketplaceItemPage() {
                   >
                     <Image src={URL.createObjectURL(file)} alt={`New ${idx + 1}`} fill className="object-cover" />
                     {existingImages.length === 0 && idx === 0 && (
-                      <div className="absolute top-2 left-2 bg-primary text-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                      <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
                         Cover
                       </div>
                     )}
@@ -500,7 +500,7 @@ export default function EditMarketplaceItemPage() {
                       className={cn(
                         "px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all",
                         subCategory === cat.name
-                          ? "bg-primary text-foreground border-primary"
+                          ? "bg-primary text-primary-foreground border-primary"
                           : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary"
                       )}
                     >
@@ -523,7 +523,7 @@ export default function EditMarketplaceItemPage() {
                     className={cn(
                       "px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all",
                       condition === cond
-                        ? "bg-primary text-foreground border-primary"
+                        ? "bg-primary text-primary-foreground border-primary"
                         : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary"
                     )}
                   >
@@ -569,7 +569,7 @@ export default function EditMarketplaceItemPage() {
                   onClick={() => setVisibility("public")}
                   className={cn(
                     "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
-                    visibility === "public" ? "bg-primary text-foreground border-primary" : "bg-background border-border text-muted-foreground"
+                    visibility === "public" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                   )}
                 >
                   <Globe className="w-4 h-4 text-primary" />
@@ -580,7 +580,7 @@ export default function EditMarketplaceItemPage() {
                   onClick={() => setVisibility("private")}
                   className={cn(
                     "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
-                    visibility === "private" ? "bg-primary text-foreground border-primary" : "bg-background border-border text-muted-foreground"
+                    visibility === "private" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                   )}
                 >
                   <Users className="w-4 h-4 text-amber-500" />
@@ -602,7 +602,7 @@ export default function EditMarketplaceItemPage() {
               <Button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
               >
                 {submitting ? (
                   <span className="flex items-center gap-2">

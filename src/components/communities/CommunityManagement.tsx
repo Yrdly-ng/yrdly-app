@@ -30,6 +30,8 @@ export function CommunityManager({
   const { user } = useAuth();
   const router = useRouter();
   const leader = ["owner", "admin", "moderator", "staff"].includes(role);
+  const communityLabel = community.type === "interest" ? "club" : "community";
+  const communityTitle = community.type === "interest" ? "Club" : "Community";
   const settingsAllowed = ["owner", "admin", "staff"].includes(role);
   const [tab, setTab] = useState("members");
   const [query, setQuery] = useState("");
@@ -57,6 +59,8 @@ export function CommunityManager({
       let data: any[] = [];
       if (tab === "members")
         data = await CommunityService.members(community.id, query);
+      if (tab === "banned")
+        data = await CommunityService.members(community.id, query, 0, "banned");
       if (tab === "requests")
         data = await CommunityService.listJoinRequests(community.id);
       if (tab === "review") {
@@ -85,7 +89,7 @@ export function CommunityManager({
       }
       if (started === request.current) {
         setRows(data);
-        setMore(tab === "members" && data.length === 50);
+        setMore(["members", "banned"].includes(tab) && data.length === 50);
       }
     } catch (e: any) {
       if (started === request.current) setError(e.message || "Could not load.");
@@ -205,7 +209,11 @@ export function CommunityManager({
     members: {
       title: "Members",
       description:
-        "The people in your community. View profiles and manage their roles.",
+        `The people in your ${communityLabel}. View profiles and manage their roles.`,
+    },
+    banned: {
+      title: "Banned members",
+      description: `Review people who are currently blocked from this ${communityLabel} and lift bans when appropriate.`,
     },
     requests: {
       title: "Join requests",
@@ -220,17 +228,17 @@ export function CommunityManager({
     review: {
       title: "Post review",
       description:
-        "Help keep your community welcoming. Review posts and edits awaiting approval.",
+        `Help keep your ${communityLabel} welcoming. Review posts and edits awaiting approval.`,
     },
     reports: {
       title: "Reports",
       description:
-        "Review concerns raised by your community and resolve them with care.",
+        `Review concerns raised by your ${communityLabel} and resolve them with care.`,
     },
     settings: {
-      title: "Community settings",
+      title: `${communityTitle} settings`,
       description:
-        "Give your community its identity and set clear expectations for everyone.",
+        `Give your ${communityLabel} its identity and set clear expectations for everyone.`,
     },
   };
   return (
@@ -245,15 +253,16 @@ export function CommunityManager({
           {community.name}
         </p>
         <DialogTitle className="pr-8 font-yrdly-display text-2xl sm:text-3xl">
-          {leader ? "Manage community" : "Community members"}
+          {leader ? `Manage ${communityLabel}` : `${communityTitle} members`}
         </DialogTitle>
         <nav
-          aria-label="Community management"
+          aria-label={`${communityTitle} management`}
           className="flex gap-2 overflow-x-auto pb-2"
         >
           {(leader
             ? [
                 "members",
+                "banned",
                 "requests",
                 "invites",
                 "review",
@@ -294,18 +303,22 @@ export function CommunityManager({
             {error} {button("Try again", () => void load())}
           </div>
         )}
-        {["members", "invites"].includes(tab) && (
+        {["members", "banned", "invites"].includes(tab) && (
           <input
             className={communityField}
             aria-label={
-              tab === "members"
-                ? "Find community members"
-                : "Find mutual friends"
+              tab === "invites"
+                ? "Find mutual friends"
+                : tab === "banned"
+                  ? "Find banned members"
+                  : "Find community members"
             }
             placeholder={
-              tab === "members"
-                ? "Search members by name"
-                : "Search your mutual friends"
+              tab === "invites"
+                ? "Search your mutual friends"
+                : tab === "banned"
+                  ? "Search banned members"
+                  : "Search members by name"
             }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -387,7 +400,7 @@ export function CommunityManager({
                 key={row.id}
                 className="space-y-4 rounded-3xl border border-border bg-card p-5"
               >
-                {tab === "members" && (
+                {["members", "banned"].includes(tab) && (
                   <>
                     <a
                       href={`/profile/${row.user_id}`}
@@ -490,10 +503,9 @@ export function CommunityManager({
                                     true,
                                   )}
                                   {role === "staff" &&
-                                    !community.owner_id &&
                                     community.type === "interest" &&
                                     button(
-                                      "Assign owner",
+                                      community.owner_id ? "Recover ownership" : "Assign owner",
                                       () =>
                                         void run("staff_recover", {
                                           userId: row.user_id,
@@ -647,7 +659,7 @@ export function CommunityManager({
             {more &&
               button("Load more members", () => {
                 setLoading(true);
-                void CommunityService.members(community.id, query, page + 1)
+                void CommunityService.members(community.id, query, page + 1, tab === "banned" ? "banned" : "active")
                   .then((data) => {
                     setRows((current) => [...current, ...data]);
                     setPage(page + 1);

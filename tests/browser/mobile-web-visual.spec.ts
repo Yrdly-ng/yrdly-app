@@ -33,7 +33,12 @@ async function loginQaBuyer(page: import("@playwright/test").Page) {
     .getByPlaceholder("Password", { exact: true })
     .fill(env.QA_BUYER_PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 30000 });
+  await expect(page, "Seeded QA buyer must reach home, not onboarding").toHaveURL(/\/home(?:[?#].*)?$/, { timeout: 30000 });
+  await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name.includes("auth-token"))).toBe(true);
+  // Desktop uses the sidebar control ("Profile menu"); compact layouts use the topbar ("Open profile").
+  const profileControl = page.locator('button[aria-label="Open profile"]:visible, button[aria-label="Profile menu"]:visible, a[href="/profile"]:visible');
+  await expect(profileControl).toHaveCount(1, { timeout: 30000 });
+  await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
 }
 
 async function waitForLoadedContent(
@@ -45,7 +50,7 @@ async function waitForLoadedContent(
   // own content, then for its loading placeholders and category requests.
   if (route === "/home") {
     await expect(
-      main.getByRole("button", { name: "Post", exact: true }),
+      page.getByRole("button", { name: "Post", exact: true }),
     ).toBeVisible({ timeout: 30000 });
   } else {
     await expect(main.getByRole("heading").first()).toBeVisible({ timeout: 30000 });
@@ -63,11 +68,55 @@ async function waitForLoadedContent(
 
 const widths = [320, 360, 375, 390, 430, 768, 1024, 1440] as const;
 
+test("Explore Communities exposes one People, Businesses and Clubs hub on mobile and desktop", async ({ page }) => {
+  test.setTimeout(180000);
+  await loginQaBuyer(page);
+  mkdirSync(OUTPUT, { recursive: true });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+    await page.goto("/explore?tab=discover&mode=communities", { waitUntil: "domcontentloaded" });
+    const outerModes = page.getByRole("tablist", { name: "Discover modes" });
+    await expect(outerModes.getByRole("tab", { name: "Communities" })).toHaveAttribute("aria-selected", "true");
+    const sections = page.getByRole("navigation", { name: "Community sections" });
+    for (const label of ["People", "Businesses", "Clubs"]) {
+      const tab = sections.getByRole("button", { name: label, exact: true });
+      await expect(tab).toBeVisible();
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-pressed", "true");
+      await expect(page).toHaveURL(new RegExp(`section=${label.toLowerCase()}`));
+      await expect(page.getByRole("region", { name: `${label.toLowerCase()} directory` })).toBeVisible();
+      if (label === "Businesses") {
+        await page.reload();
+        await expect(sections.getByRole("button", { name: "Businesses", exact: true })).toHaveAttribute("aria-pressed", "true");
+      }
+      if (label === "Clubs") {
+        const groupDirectory = page.getByRole("region", { name: "clubs directory" });
+        await groupDirectory.getByRole("navigation", { name: "Club directory" }).getByRole("button", { name: "Discover Clubs", exact: true }).click();
+        await expect(groupDirectory.getByRole("heading", { name: "Clubs", exact: true })).toBeVisible({ timeout: 30000 });
+      }
+    }
+    await sections.getByRole("button", { name: "People", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Search people" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "People nearby" })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= window.innerWidth + 1
+    )).toBe(true);
+    await page.screenshot({ path: `.qa-artifacts/mobile-web-visual/explore-communities-${width}.png`, fullPage: true });
+    await outerModes.getByRole("tab", { name: "Discover" }).click();
+    await expect(sections).toHaveCount(0);
+    await outerModes.getByRole("tab", { name: "My Connections" }).click();
+    await expect(sections).toHaveCount(0);
+    console.log(`PASS Explore Communities People/Businesses/Clubs and outer modes at ${width}px`);
+  }
+});
+
+
 for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]] as const) {
   test(`Create actions respond to a single phone tap in ${engine}`, async () => {
     test.setTimeout(180000);
     const browser = await browserType.launch();
     const context = await browser.newContext({
+      // WebKit uses the trusted HTTPS proxy because its storage/auth flow rejects the insecure test origin.
       baseURL: engine === "webkit" ? "https://localhost:9443" : "http://localhost:9002",
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -217,10 +266,15 @@ for (const theme of ["light", "dark"] as const) {
           "/profile",
           "/settings",
         ]) {
-          await page.goto(route);
+          await page.goto(route, { waitUntil: "domcontentloaded" });
+          // Renew the isolated QA session if its access token expires during the long breakpoint sweep.
+          if (new URL(page.url()).pathname === "/login") {
+            await loginQaBuyer(page);
+            await page.goto(route, { waitUntil: "domcontentloaded" });
+          }
           await expect(page.locator("main")).toHaveCount(1);
           await expect(page.locator("main")).toBeVisible({ timeout: 30000 });
-          await expect(page).toHaveURL(new RegExp(`${route}$`));
+          await expect(page).toHaveURL(new RegExp(route + "$"));
           await waitForLoadedContent(page, route);
           await expect(page.locator("html")).toHaveClass(
             new RegExp(`\\b${theme}\\b`),
@@ -633,14 +687,14 @@ for (const theme of ["light", "dark"] as const) {
     let failCatalog = false;
     await page.route("**/rest/v1/posts?**", async route => {
       const url = new URL(route.request().url());
-      if (route.request().method() !== "GET" || url.searchParams.get("category") !== "eq.For Sale") return route.continue();
+      if (route.request().method() !== "GET" || !["eq.For Sale", "in.(For Sale,Giveaway)"].includes(url.searchParams.get("category") || "")) return route.continue();
       return failCatalog
         ? route.fulfill({ status: 503, json: { message: "QA simulated network failure" } })
         : route.fulfill({ json: fixtures });
     });
     await page.goto("/marketplace");
     const listings = page.getByRole("region", { name: "Marketplace listings", exact: true });
-    const cards = listings.getByRole("link", { name: /^View / });
+    const cards = listings.locator('a[href^="/marketplace/"]');
     const budgets = page.getByRole("group", { name: "Listing budget", exact: true });
     const categories = page.getByRole("group", { name: "Listing categories", exact: true });
     const search = page.getByRole("searchbox", { name: "Search marketplace", exact: true });
@@ -649,9 +703,16 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       await page.evaluate(async () => { await document.fonts.ready; });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), page.getByRole("button", { name: "Save item", exact: true }).first(), page.getByRole("combobox", { name: "Sort listings" })]) {
-        const bounds = await control.boundingBox();
-        expect(bounds?.height).toBeGreaterThanOrEqual(44);
+      const saveButton = listings.getByRole("button", { name: "Save item", exact: true }).first();
+      for (const control of [budgets.getByRole("button", { name: "All prices", exact: true }), saveButton, page.getByRole("combobox", { name: "Sort listings" })]) {
+        await expect(control).toBeVisible();
+        // Responsive React updates can briefly detach/recreate a control between
+        // visibility and geometry reads. Poll the live locator instead of treating
+        // that transient null bounding box as a layout regression.
+        await expect.poll(async () => {
+          const bounds = await control.boundingBox();
+          return bounds?.height ?? 0;
+        }, { message: "Visible marketplace controls must settle into a layout box" }).toBeGreaterThanOrEqual(44);
       }
       await expect(cards.first().getByRole("img")).toBeVisible();
       await expect.poll(() => cards.first().getByRole("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
@@ -799,3 +860,33 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("link", { name: "Set your home neighbourhood" })).toHaveAttribute("href", "/onboarding/profile");
   });
 }
+
+
+test("authenticated map route renders Google Maps when the QA key is configured", async ({ page }) => {
+  test.setTimeout(120000);
+  const env = isolatedCredentials();
+  test.skip(
+    !env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
+    "Add the restricted QA_GOOGLE_MAPS_API_KEY environment secret to enable the real map smoke test",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginQaBuyer(page);
+  await page.goto("/map", { waitUntil: "domcontentloaded" });
+  // The provider must load the real Maps API and create a visible map surface.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Boolean(
+            (window as unknown as { google?: { maps?: { Map?: unknown } } })
+              .google?.maps?.Map,
+          ),
+        ),
+      { timeout: 90000 },
+    )
+    .toBe(true);
+  const mapSurface = page.locator(".gm-style").first();
+  await expect(mapSurface).toBeVisible({ timeout: 30000 });
+  mkdirSync(OUTPUT, { recursive: true });
+  await page.screenshot({ path: `${OUTPUT}/authenticated-map-google-maps.png` });
+});

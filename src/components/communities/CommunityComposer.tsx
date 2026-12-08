@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   CommunityService,
+  Community,
   CommunityPost,
   CommunityComment,
 } from "@/lib/communities/community-service";
@@ -16,6 +17,7 @@ import {
 } from "./CommunityTools";
 export function CommunityComposer({
   communityId,
+  communityType,
   post,
   comment,
   replyTo,
@@ -24,6 +26,7 @@ export function CommunityComposer({
   onSaved,
 }: {
   communityId: string;
+  communityType?: Community["type"];
   post?: CommunityPost;
   comment?: CommunityComment;
   replyTo?: string;
@@ -182,7 +185,7 @@ export function CommunityComposer({
               <p className="text-xs text-muted-foreground">
                 {reply
                   ? "Replying to the conversation"
-                  : "Sharing with your community"}
+                   : `Sharing with your ${communityType === "interest" ? "club" : "community"}`}
               </p>
             </div>
           </div>

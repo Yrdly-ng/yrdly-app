@@ -60,6 +60,13 @@ export function MainLayout({ children }: MainLayoutProps) {
   const isMapPage = pathname === "/map";
   const isCreationPage = ["/posts/create", "/marketplace/create", "/events/create"].includes(pathname);
   const isHomePage = pathname === "/home";
+  // Detail pages (a listing, business, event, post or someone's profile) bring
+  // their own back control and actions, so on phones they get the whole screen:
+  // no global top bar above them and no tab bar under their action bar.
+  const detailMatch = pathname.match(/^\/(marketplace|businesses|events|posts|profile)\/([^/]+)\/?$/);
+  const isDetailPage =
+    !!detailMatch &&
+    !["create", "edit", "new", "payouts", "payout-settings", "purchases", "sold-items"].includes(detailMatch[2]);
   const isMessagesPage = pathname === "/messages" || pathname.startsWith("/messages");
   const isExplorePage = pathname === "/explore";
   const isEdgeToEdgePage = isMessagesPage || isExplorePage;
@@ -138,57 +145,59 @@ export function MainLayout({ children }: MainLayoutProps) {
 
         if (error) return;
 
-        let unreadChatsCount = 0;
+        // Keep the per-conversation latest-message semantics, but avoid a
+        // sequential network waterfall. A small concurrency limit prevents
+        // large inboxes from creating an unbounded burst of database requests.
+        const unreadCandidates = (data || []).filter((conv) => {
+          if (conv.deleted_by?.includes(user.id)) return false;
 
-        for (const conv of data || []) {
-          if (conv.deleted_by?.includes(user.id)) continue;
           const readReceiptStr = conv.context?.read_receipts?.[user.id];
           const readReceiptDate = readReceiptStr
             ? new Date(readReceiptStr).getTime()
             : 0;
-
           const lastMsgDate = conv.last_message_timestamp
             ? new Date(conv.last_message_timestamp).getTime()
             : 0;
 
-          const isReadByReceipt =
-            readReceiptDate >= lastMsgDate && lastMsgDate > 0;
+          return !(readReceiptDate >= lastMsgDate && lastMsgDate > 0);
+        });
 
-          if (isReadByReceipt) continue;
+        let unreadChatsCount = 0;
+        const batchSize = 8;
 
-          if (conv.type === "marketplace") {
-            const { data: msgs } = await supabase
-              .from("chat_messages")
-              .select("sender_id, metadata")
-              .eq("chat_id", conv.id)
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
+        for (let index = 0; index < unreadCandidates.length; index += batchSize) {
+          const batch = unreadCandidates.slice(index, index + batchSize);
+          const latestMessages = await Promise.all(
+            batch.map(async (conv) => {
+              if (conv.type === "marketplace") {
+                const { data: message } = await supabase
+                  .from("chat_messages")
+                  .select("sender_id, metadata")
+                  .eq("chat_id", conv.id)
+                  .order("created_at", { ascending: false })
+                  .limit(1)
+                  .maybeSingle();
 
-            if (
-              msgs &&
-              msgs.sender_id !== user.id &&
-              !msgs.metadata?.isRead
-            ) {
-              unreadChatsCount++;
-            }
-          } else {
-            const { data: msgs } = await supabase
-              .from("messages")
-              .select("sender_id, read_by")
-              .eq("conversation_id", conv.id)
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
+                return message &&
+                  message.sender_id !== user.id &&
+                  !message.metadata?.isRead;
+              }
 
-            if (
-              msgs &&
-              msgs.sender_id !== user.id &&
-              !msgs.read_by?.includes(user.id)
-            ) {
-              unreadChatsCount++;
-            }
-          }
+              const { data: message } = await supabase
+                .from("messages")
+                .select("sender_id, read_by")
+                .eq("conversation_id", conv.id)
+                .order("created_at", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+
+              return message &&
+                message.sender_id !== user.id &&
+                !message.read_by?.includes(user.id);
+            })
+          );
+
+          unreadChatsCount += latestMessages.filter(Boolean).length;
         }
 
         setUnreadMessagesCount(unreadChatsCount);
@@ -274,7 +283,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         />
       )}
 
-      {!isChatPage && !isMapPage && !isCreationPage && (
+      {!isChatPage && !isMapPage && !isCreationPage && !isDetailPage && (
         <Topbar
           unreadMessages={unreadMessagesCount}
           unreadNotifications={unreadCount}
@@ -294,9 +303,9 @@ export function MainLayout({ children }: MainLayoutProps) {
           "flex min-h-[100dvh] bg-[var(--c-bg)]",
           isMapPage
             ? ""
-            : isChatPage || isCreationPage
+            : isChatPage || isCreationPage || isDetailPage
             ? "pt-0 lg:pl-64"
-            : "pt-[64px] md:pt-[84px] lg:pt-0 lg:pl-64"
+            : "pt-14 lg:pt-0 lg:pl-64"
         )}
       >
         <main
@@ -307,13 +316,15 @@ export function MainLayout({ children }: MainLayoutProps) {
               : isMapPage || isChatPage
               ? "h-[100dvh] p-0 overflow-hidden"
               : isEdgeToEdgePage
-              ? "h-[calc(100dvh-64px)] md:h-[calc(100dvh-84px)] lg:h-[100dvh] p-0 pb-20 lg:pb-0 overflow-y-auto overflow-x-hidden"
-              : "px-3 sm:px-4 md:px-6 py-4 pb-20 lg:pb-4"
+              ? "h-[calc(100dvh-56px)] lg:h-[100dvh] p-0 pb-[calc(max(env(safe-area-inset-bottom),12px)+80px)] lg:pb-0 overflow-y-auto overflow-x-hidden"
+              : isDetailPage
+              ? "p-0 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:px-6 lg:py-4"
+              : "px-4 md:px-6 py-4 pb-[calc(max(env(safe-area-inset-bottom),12px)+80px)] lg:pb-4"
           )}
         >
           {showUrgentBanner && urgentAlert && (
             <div
-              className="sticky top-[64px] md:top-[84px] lg:top-4 z-40 flex items-start gap-3 px-4 py-3 rounded-2xl mb-3 shadow-lg"
+              className="sticky top-14 lg:top-4 z-40 flex items-start gap-3 px-4 py-3 rounded-2xl mb-3 shadow-lg"
               style={{
                 background: "rgba(239,68,68,0.10)",
                 border: "1px solid rgba(239,68,68,0.3)",
@@ -378,7 +389,7 @@ export function MainLayout({ children }: MainLayoutProps) {
 
       </div>
 
-      {!isChatPage && !isMapPage && !isCreationPage && (
+      {!isChatPage && !isMapPage && !isCreationPage && !isDetailPage && (
         <BottomNav
           navItems={navItems.filter((i) => i.href !== "/map")}
           pathname={pathname}

@@ -12,6 +12,7 @@ import {
 import { NotificationTriggers } from "@/lib/notifications/notification-triggers";
 import { supabase } from "@/lib/supabase/supabase";
 import { Booking } from "@/types";
+import { TransactionStatusService } from "@/lib/payments/transaction-status-service";
 import { authenticatedFetch } from "@/lib/auth/authenticated-fetch";
 import { BookingReschedulePanel } from "@/components/bookings/BookingReschedulePanel";
 import { WriteBusinessReviewDialog } from "@/components/reviews/WriteBusinessReviewDialog";
@@ -292,6 +293,8 @@ export default function BookingDetailWebPage() {
         { bookingId: booking.id },
       );
       if (result.alreadyPaid) {
+        try { await authenticatedFetch("/api/bookings/verify", { bookingId: booking.id }); }
+        catch { /* The existing successful booking remains authoritative. */ }
         setMsg({ text: "Your booking payment is confirmed.", type: "success" });
         await fetchBooking();
       } else {
@@ -388,6 +391,7 @@ export default function BookingDetailWebPage() {
   };
 
   const handleReceipt = async () => {
+    if (actionLoading) return;
     if (
       !confirm(
         "Confirm that you received the booked service? This releases the payment to the provider.",
@@ -400,9 +404,7 @@ export default function BookingDetailWebPage() {
         "/api/bookings/verify",
         { bookingId: booking.id },
       );
-      await authenticatedFetch("/api/payluk/confirm-delivery", {
-        transactionId: payment.transactionId,
-      });
+      await TransactionStatusService.completeTransaction(payment.transactionId);
       setMsg({
         text: "Service receipt confirmed. Payment released to the provider.",
         type: "success",

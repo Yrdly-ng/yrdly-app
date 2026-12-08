@@ -64,6 +64,16 @@ export function LocationInput({
   
   const [showSuggestions, setShowSuggestions] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  // If the map service never loads (blocked, offline, key problem) the address
+  // must still be enterable, or every form that requires one is stuck.
+  const [gaveUpWaiting, setGaveUpWaiting] = useState(false);
+  const [typedAddress, setTypedAddress] = useState(defaultValue?.address ?? '');
+
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setGaveUpWaiting(true), 3000);
+    return () => clearTimeout(timer);
+  }, [ready]);
 
   useEffect(() => {
     // Set initial value from form default
@@ -149,8 +159,28 @@ export function LocationInput({
     setShowSuggestions(true);
   };
   
-  if (!ready) {
+  if (!ready && !gaveUpWaiting) {
     return <Skeleton className="h-10 w-full" />;
+  }
+
+  if (!ready) {
+    const handleTyped = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const address = e.target.value;
+      setTypedAddress(address);
+      externalOnChange?.(address);
+      onLocationSelect?.({ address });
+      if (formContext?.setValue && name) {
+        formContext.setValue(name, { address }, { shouldValidate: true, shouldDirty: true });
+      }
+    };
+    return (
+      <Input
+        placeholder={placeholder}
+        value={externalValue !== undefined ? externalValue : typedAddress}
+        onChange={handleTyped}
+        autoComplete="off"
+      />
+    );
   }
 
   const displayValue = externalValue !== undefined ? externalValue : value;

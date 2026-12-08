@@ -370,11 +370,7 @@ export function PostDetailView({
                 </p>
                 <p className="font-yrdly-body font-normal text-[0.6875rem] text-[var(--yrdly-label)]">
                   {timeAgo(post.timestamp ? new Date(post.timestamp) : null)}
-                  {post.updated_at &&
-                    new Date(post.updated_at).getTime() -
-                      new Date(post.timestamp).getTime() >
-                      2000 &&
-                    " (edited)"}
+                  {post.is_edited && " (edited)"}
                 </p>
               </div>
             </div>
@@ -422,7 +418,7 @@ export function PostDetailView({
                   <Heart
                     className={cn(
                       "w-5 h-5",
-                      isLiked && "fill-[#82DB7E] text-[#82DB7E]",
+                      isLiked && "fill-[var(--yrdly-action)] text-[var(--yrdly-action)]",
                     )}
                   />
                 </button>

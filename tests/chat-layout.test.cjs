@@ -60,13 +60,15 @@ async function mainStyles(markup, width) {
   return styles;
 }
 
-function pixels(value, viewportHeight) {
+function pixels(value, viewportHeight, safeAreaBottom = 0) {
   assert.ok(value, "chat main must have a definite height for its h-full descendants");
   const expression = value.replace(/^calc\((.*)\)$/, "$1")
+    .replace(/env\(safe-area-inset-bottom\)/g, `${safeAreaBottom}px`)
+    .replace(/max\(([^,()]+),\s*([^,()]+)\)/g, "Math.max($1, $2)")
     .replace(/([\d.]+)dvh/g, (_, n) => String(Number(n) * viewportHeight / 100))
     .replace(/([\d.]+)rem/g, (_, n) => String(Number(n) * 16))
     .replace(/px/g, "");
-  assert.match(expression, /^[\d. +\-]+$/);
+  assert.match(expression, /^(?:[\d. +\-,()]|Math\.max)+$/);
   return Function(`return (${expression})`)();
 }
 
@@ -92,8 +94,10 @@ for (const pathname of ["/messages", "/explore"]) {
     assert.match(markup, /data-testid="topbar"/);
     assert.match(markup, /data-testid="bottom-nav"/);
     const mobile = await mainStyles(markup, 390);
-    assert.equal(pixels(mobile.height, 844), 780);
-    assert.equal(pixels(mobile["padding-bottom"], 844), 80);
+    assert.equal(pixels(mobile.height, 844), 788); // 56px app bar
+    // Room for the floating bar: its 64px, 16px of air, and the larger of 12px or the home indicator.
+    assert.equal(pixels(mobile["padding-bottom"], 844), 92);
+    assert.equal(pixels(mobile["padding-bottom"], 844, 34), 114);
     const desktop = await mainStyles(markup, 1440);
     assert.equal(pixels(desktop.height, 900), 900);
     assert.equal(pixels(desktop["padding-bottom"], 900), 0);

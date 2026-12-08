@@ -4,3 +4,10 @@ verify_jwt = false
 [functions.dispatch-daily-prompts]
 # The handler validates the service key itself, including modern secret keys.
 verify_jwt = false
+
+
+[functions.process-account-deletion]
+verify_jwt = true
+
+[functions.account-deletion]
+verify_jwt = true

@@ -25,10 +25,10 @@ concurrency:
 
 jobs:
   push-copy:
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: useblacksmith/checkout@v1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -37,7 +37,7 @@ jobs:
       - name: Type-check the Next.js code
         run: pnpm typecheck
       - name: Check push sender copy, preference and ownership regressions
-        run: node --test tests/native-push-copy.test.cjs tests/notification-workflow-contract.test.cjs tests/native-token-ownership.test.cjs tests/notification-actor-errors.test.cjs tests/web-push-safety.test.cjs tests/android-push-receipts.test.cjs tests/notification-worker.test.cjs tests/notification-routing.test.cjs
+        run: node --test tests/native-push-copy.test.cjs tests/group-chat-reliability.test.cjs tests/notification-workflow-contract.test.cjs tests/native-token-ownership.test.cjs tests/notification-actor-errors.test.cjs tests/web-push-safety.test.cjs tests/android-push-receipts.test.cjs tests/notification-worker.test.cjs tests/notification-routing.test.cjs
       - name: Marketplace payment and escrow regression suite
         run: pnpm test:payments
       - name: Focused booking and business regression checks

@@ -278,8 +278,12 @@ function withdrawalMinimumError(fee = 0) {
   };
 }
 
+function toKobo(amount: number): number {
+  return Math.round(amount * 100);
+}
+
 function withdrawalNet(budget: number, fee: number): number {
-  return Math.max(0, (Math.round(budget * 100) - Math.round(fee * 100)) / 100);
+  return Math.max(0, (toKobo(budget) - toKobo(fee)) / 100);
 }
 
 async function createPaylukWithdrawalIntent(params: {
@@ -344,7 +348,7 @@ async function stageBudgetedWithdrawal(params: Parameters<typeof createPaylukWit
       return { minimumError: { ...withdrawalMinimumError(intent.fee), reference: intent.reference } };
     }
     if (netAmount === intent.amount) return { intent };
-    if (netAmount === minimumIntent.amount && minimumIntent.amount + minimumIntent.fee <= params.amount) {
+    if (netAmount === minimumIntent.amount && toKobo(minimumIntent.amount) + toKobo(minimumIntent.fee) <= toKobo(params.amount)) {
       return { intent: minimumIntent };
     }
 
@@ -357,12 +361,19 @@ async function stageBudgetedWithdrawal(params: Parameters<typeof createPaylukWit
         ...params, amount,
         reference: `${params.reference}-${attempt === 2 ? 'net' : `quote-${attempt}`}`,
       });
-      if (amount === netAmount && intent.amount + intent.fee <= params.amount) return { intent };
+      if (amount === netAmount && toKobo(intent.amount) + toKobo(intent.fee) <= toKobo(params.amount)) return { intent };
     } catch (error) {
       if (!(error instanceof PaylukRequestError) || error.httpStatus !== 400 ||
           error.providerMessage.trim().toLowerCase() !== 'insufficient balance') throw error;
       rejectedAmount = amount;
     }
+  }
+  // A provider-confirmed quote below the requested maximum is still executable
+  // when its full debit (bank amount + fee) fits the seller's reserved budget.
+  // Keep it rather than failing after exhausting the bounded fee-tier probes.
+  // The payout service records the actual debit, leaving any unused budget available.
+  if (intent.amount > minimumIntent.amount && toKobo(intent.amount) + toKobo(intent.fee) <= toKobo(params.amount)) {
+    return { intent };
   }
   throw new Error('Payluk could not confirm a transfer fee within your available balance. Refresh your balance and try a smaller withdrawal.');
 }
@@ -1023,7 +1034,7 @@ export class PaylukService {
         ? Math.min(params.yrdlyAvailableBalance, paylukMainBalance)
         : paylukMainBalance;
 
-      if (params.amount > effectiveAvailableBalance) {
+      if (toKobo(params.amount) > toKobo(effectiveAvailableBalance)) {
         return {
           success: false,
           reference: params.reference,
@@ -1044,13 +1055,13 @@ export class PaylukService {
       });
       if (staged.minimumError) return staged.minimumError;
       const intent = staged.intent;
-      const totalPaylukDebit = intent.amount + intent.fee;
+      const totalPaylukDebit = (toKobo(intent.amount) + toKobo(intent.fee)) / 100;
 
       const intentAmount = intent.amount;
       const intentFee = intent.fee;
       const intentRef = intent.reference;
 
-      if (totalPaylukDebit > params.amount || totalPaylukDebit > effectiveAvailableBalance) {
+      if (toKobo(totalPaylukDebit) > Math.min(toKobo(params.amount), toKobo(effectiveAvailableBalance))) {
         const spendLimit = Math.min(params.amount, effectiveAvailableBalance);
         const maximumWithdrawable = Math.max(0, Math.floor((spendLimit - intentFee) * 100) / 100);
         const reasonMsg = `Your requested balance deduction is ₦${params.amount.toLocaleString()}. Payluk's fee for the bank transfer is ₦${intentFee.toLocaleString()}. The amount to send to the bank must be no more than ₦${maximumWithdrawable.toLocaleString()}.`;
@@ -1167,7 +1178,7 @@ export class PaylukService {
         : paylukMainBalance;
 
       // If requested amount already exceeds effective available balance, reject before staging
-      if (params.amount > effectiveAvailableBalance) {
+      if (toKobo(params.amount) > toKobo(effectiveAvailableBalance)) {
         return {
           outcome: 'failed',
           success: false,
@@ -1189,10 +1200,10 @@ export class PaylukService {
       });
       if (staged.minimumError) return { ...staged.minimumError, outcome: 'failed' };
       const intent = staged.intent;
-      const totalPaylukDebit = intent.amount + intent.fee;
+      const totalPaylukDebit = (toKobo(intent.amount) + toKobo(intent.fee)) / 100;
 
       const spendLimit = Math.min(params.amount, effectiveAvailableBalance);
-      if (totalPaylukDebit > spendLimit) {
+      if (toKobo(totalPaylukDebit) > toKobo(spendLimit)) {
         const maximumWithdrawable = Math.max(0, Math.floor((spendLimit - intent.fee) * 100) / 100);
         return {
           outcome: 'failed',

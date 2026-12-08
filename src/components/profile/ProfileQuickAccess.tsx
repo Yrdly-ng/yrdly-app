@@ -1,94 +1,123 @@
-"use me";
 "use client";
 
 import React from "react";
 import Link from "next/link";
-import { Ticket, Calendar, Store, Tag } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CalendarCheck, CalendarDays, ChevronRight, Receipt, Store, Tag, Ticket } from "lucide-react";
 
 interface ProfileQuickAccessProps {
   onOpenStore?: () => void;
   hasBusiness?: boolean;
+  /**
+   * "chips": one swipeable row of labelled chips, used on the profile so your posts
+   * come first (like Instagram's highlights row). "list": the roomier side-rail list.
+   */
+  variant?: "list" | "chips";
 }
 
-export function ProfileQuickAccess({
-  onOpenStore,
-  hasBusiness,
-}: ProfileQuickAccessProps) {
-  const items = [
+type ActivityItem = {
+  label: string;
+  hint: string;
+  icon: React.ComponentType<{ className?: string }>;
+  href?: string;
+  onClick?: () => void;
+};
+
+/**
+ * "Your activity": one calm list instead of a row of rainbow circles. Every
+ * row says what it holds, so nothing depends on recognising an icon colour.
+ */
+export function ProfileQuickAccess({ onOpenStore, hasBusiness, variant = "list" }: ProfileQuickAccessProps) {
+  const items: ActivityItem[] = [
+    { label: "Your listings", hint: "Things you're selling or giving away", icon: Tag, href: "/my-listings" },
+    { label: "Tickets", hint: "Events you're going to", icon: Ticket, href: "/my-tickets" },
+    { label: "Hosting", hint: "Events you organise", icon: CalendarDays, href: "/my-events" },
+    { label: "Bookings", hint: "Appointments with local businesses", icon: CalendarCheck, href: "/bookings" },
+    { label: "Orders & payments", hint: "Purchases, sales and payouts", icon: Receipt, href: "/transactions" },
     {
-      label: "My Bookings",
-      icon: Calendar,
-      href: "/bookings",
-      color: "text-primary bg-primary/10 hover:bg-primary/20",
-    },
-    {
-      label: "Tickets",
-      icon: Ticket,
-      href: "/my-tickets",
-      color: "text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20",
-    },
-    {
-      label: "Events",
-      icon: Calendar,
-      href: "/my-events",
-      color: "text-blue-500 bg-blue-500/10 hover:bg-blue-500/20",
-    },
-    {
-      label: hasBusiness ? "Business" : "Create Business",
+      label: hasBusiness ? "Your business" : "Add your business",
+      hint: hasBusiness ? "Profile, catalogue and bookings" : "Get found by neighbours",
       icon: Store,
       onClick: onOpenStore,
-      color: "text-purple-500 bg-purple-500/10 hover:bg-purple-500/20",
-    },
-    {
-      label: "Listings",
-      icon: Tag,
-      href: "/my-listings",
-      color: "text-amber-500 bg-amber-500/10 hover:bg-amber-500/20",
     },
   ];
 
-  return (
-    <div className="bg-card border rounded-xl p-4 my-4 shadow-sm">
-      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-        Quick Access
-      </h3>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-4">
-        {items.map((item, idx) => {
-          const Icon = item.icon;
-          const content = (
-            <div className="flex flex-col items-center gap-1.5 group cursor-pointer text-center">
-              <div
-                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-200 group-hover:scale-105 ${item.color}`}
-              >
-                <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
-              </div>
-              <span className="text-sm font-medium text-foreground leading-snug group-hover:text-primary transition-colors">
-                {item.label}
-              </span>
-            </div>
-          );
-
-          if (item.href) {
-            return (
-              <Link key={idx} href={item.href} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                {content}
-              </Link>
+  if (variant === "chips") {
+    const chipClass =
+      "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--c-border)] bg-card px-3.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-[var(--surface-container)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    const shortLabel: Record<string, string> = {
+      "Your listings": "Listings",
+      "Orders & payments": "Orders",
+      "Your business": "Business",
+      "Add your business": "Add business",
+    };
+    return (
+      <nav aria-label="Your activity" className="-mx-4 overflow-x-auto scrollbar-hide">
+        <ul className="flex gap-2 px-4">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const content = (
+              <>
+                <Icon className="h-4 w-4 text-[var(--yrdly-action)]" />
+                {shortLabel[item.label] || item.label}
+              </>
             );
-          }
+            return (
+              <li key={item.label}>
+                {item.href ? (
+                  <Link href={item.href} className={chipClass} title={item.hint}>
+                    {content}
+                  </Link>
+                ) : (
+                  <button type="button" onClick={item.onClick} className={chipClass} title={item.hint}>
+                    {content}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    );
+  }
 
-          return (
-            <button
-              key={idx}
-              onClick={item.onClick}
-              className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary w-full text-left"
-              type="button"
-            >
-              {content}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+  const row = (item: ActivityItem) => {
+    const Icon = item.icon;
+    return (
+      <>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--yrdly-lime-tint)] text-[var(--yrdly-action)]">
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-foreground">{item.label}</span>
+          <span className="block truncate text-[13px] text-[var(--yrdly-label)]">{item.hint}</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-[var(--yrdly-label)]" />
+      </>
+    );
+  };
+  const rowClass =
+    "flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface-container)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
+
+  return (
+    <section className="my-4" aria-labelledby="your-activity">
+      <h3 id="your-activity" className="mb-2 px-1 font-yrdly-display text-base font-semibold text-foreground">
+        Your activity
+      </h3>
+      <ul className="divide-y divide-[var(--c-border)] overflow-hidden rounded-2xl border border-[var(--c-border)] bg-card">
+        {items.map((item) => (
+          <li key={item.label}>
+            {item.href ? (
+              <Link href={item.href} className={rowClass}>
+                {row(item)}
+              </Link>
+            ) : (
+              <button type="button" onClick={item.onClick} className={rowClass}>
+                {row(item)}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

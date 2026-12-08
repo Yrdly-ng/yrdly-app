@@ -1,3 +1,15 @@
+-- 0. Restore the legacy reports table when replaying from a clean schema.
+-- The original application schema predates the versioned migration history.
+CREATE TABLE IF NOT EXISTS public.reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at timestamptz NOT NULL DEFAULT timezone('utc'::text, now()),
+  reporter_id uuid REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
+  reported_post_id uuid REFERENCES public.posts(id) ON DELETE CASCADE,
+  reported_user_id uuid REFERENCES public.users(id) ON DELETE CASCADE,
+  reason text NOT NULL,
+  status text NOT NULL DEFAULT 'PENDING'
+);
+
 -- 1. Create reports storage bucket
 INSERT INTO storage.buckets (id, name, public) 
 VALUES ('reports', 'reports', true) 

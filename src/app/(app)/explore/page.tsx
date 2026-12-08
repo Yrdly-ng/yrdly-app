@@ -1,18 +1,9 @@
 "use client";
 
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  CommunityScreen,
-  type PeopleMode,
-} from "@/components/communities/CommunityScreen";
+import { CommunityHub } from "@/components/communities/CommunityHub";
+import { CommunityScreen, type PeopleMode } from "@/components/communities/CommunityScreen";
 import { MarketplaceScreen } from "@/components/marketplace/MarketplaceScreen";
 import { EventsScreen } from "@/components/events/EventsScreen";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
@@ -21,14 +12,13 @@ import { useMarketplaceActions } from "@/hooks/use-marketplace-actions";
 import { AlertService } from "@/lib/notifications/alert-service";
 import { Compass, ShoppingBag, Calendar, Briefcase } from "lucide-react";
 
-const CommunityDirectory = lazy(() =>
-  import("@/components/communities/CommunityDirectory").then((module) => ({
-    default: module.CommunityDirectory,
-  })),
-);
-const GREEN = "hsl(var(--primary))";
-
 type ExploreTab = "discover" | "marketplace" | "events" | "businesses";
+
+const DISCOVER_MODES: { key: PeopleMode; label: string }[] = [
+  { key: "nearby", label: "Discover" },
+  { key: "communities", label: "Communities" },
+  { key: "circle", label: "My Connections" },
+];
 
 const TABS: { key: ExploreTab; label: string; icon: any }[] = [
   { key: "discover", label: "Discover", icon: Compass },
@@ -41,6 +31,7 @@ function MarketplaceTab() {
   const { handleItemClick, handleMessageSeller } = useMarketplaceActions();
   return (
     <MarketplaceScreen
+      embedded
       onItemClick={handleItemClick}
       onMessageSeller={handleMessageSeller}
     />
@@ -54,22 +45,9 @@ function ExploreContent() {
   const activeTab: ExploreTab =
     tabParam && TABS.some((t) => t.key === tabParam) ? tabParam : "discover";
 
-  const modeParam = searchParams.get("mode");
-  const mode: PeopleMode =
-    modeParam === "communities" || modeParam === "circle"
-      ? modeParam
-      : "nearby";
-  const selectMode = useCallback(
-    (next: PeopleMode) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("tab", "discover");
-      params.set("mode", next);
-      router.push(`/explore?${params}`, { scroll: false });
-    },
-    [router, searchParams],
-  );
-
   const [activeAlerts, setActiveAlerts] = useState(0);
+  const requestedMode = searchParams.get("mode");
+  const discoverMode: PeopleMode = requestedMode === "communities" || requestedMode === "circle" ? requestedMode : "nearby";
 
   useEffect(() => {
     let cancelled = false;
@@ -89,12 +67,19 @@ function ExploreContent() {
     router.push(`/explore?${params}`, { scroll: false });
   };
 
+  const selectDiscoverMode = (mode: PeopleMode) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", "discover");
+    params.set("mode", mode);
+    router.push(`/explore?${params}`, { scroll: false });
+  };
+
   const tabContent = useMemo(() => {
     switch (activeTab) {
       case "marketplace":
         return <MarketplaceTab />;
       case "events":
-        return <EventsScreen />;
+        return <EventsScreen embedded />;
       case "businesses":
         return (
           <Suspense
@@ -110,78 +95,85 @@ function ExploreContent() {
           </Suspense>
         );
       default:
-        return (
-          <CommunityScreen
-            mode={mode}
-            onModeChange={selectMode}
-            communitiesContent={
-              <Suspense
-                fallback={
-                  <p
-                    role="status"
-                    className="py-6 text-sm text-muted-foreground"
-                  >
-                    Loading communities…
-                  </p>
-                }
-              >
-                <CommunityDirectory embedded visible={mode === "communities"} />
-              </Suspense>
-            }
-          />
+        return discoverMode === "communities" ? (
+          <CommunityHub showHeader={false} />
+        ) : (
+          <CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />
         );
     }
-  }, [activeTab, mode, selectMode]);
+  }, [activeTab, discoverMode]);
 
   return (
-    <div
-      className="w-full min-h-full px-4 md:px-6 pt-4 pb-10"
-      style={{ background: "var(--c-card)" }}
-    >
-      {/* ── Header Bar ── */}
-      <div className="flex items-center justify-between pb-3 mb-2">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-yrdly-display">
-            Explore
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {activeAlerts > 0 && (
-            <button
-              onClick={() => router.push("/alerts")}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-500/10 text-red-500 border border-red-500/20"
-            >
-              <span>
-                {activeAlerts} Active Alert{activeAlerts > 1 ? "s" : ""}
-              </span>
-            </button>
-          )}
-        </div>
+    <div className="w-full min-h-full px-4 pb-10 md:px-6">
+      {/* One heading, then the sections as underline tabs: each section's
+          own screen does not repeat a page title. */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-yrdly-display text-2xl font-bold tracking-tight text-foreground">Explore</h1>
+        {activeAlerts > 0 && (
+          <button
+            type="button"
+            onClick={() => router.push("/alerts")}
+            className="flex min-h-9 items-center gap-1.5 rounded-full bg-[#C4161C]/[0.08] px-3 text-[13px] font-semibold text-[#C4161C]"
+          >
+            <span className="h-2 w-2 rounded-full bg-[#C4161C]" aria-hidden="true" />
+            {activeAlerts} active alert{activeAlerts > 1 ? "s" : ""}
+          </button>
+        )}
       </div>
 
-      {/* ── Top Filter Tabs (Mobile Parity) ── */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
+      <div
+        role="tablist"
+        aria-label="Explore sections"
+        className="mb-4 mt-2 flex gap-5 overflow-x-auto border-b border-[var(--c-border)] scrollbar-hide"
+      >
         {TABS.map(({ key, label }) => {
           const isActive = activeTab === key;
           return (
             <button
               key={key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => selectTab(key)}
-              className="whitespace-nowrap rounded-full px-5 py-2.5 text-[0.8125rem] font-semibold transition-all shrink-0 font-yrdly-body"
-              style={{
-                background: isActive ? GREEN : "var(--yrdly-glass-bg)",
-                color: isActive ? "#000" : "var(--yrdly-text-primary)",
-                border: isActive
-                  ? "none"
-                  : "1px solid var(--yrdly-glass-border)",
-              }}
+              className={`relative -mb-px shrink-0 whitespace-nowrap border-b-2 py-3 text-[15px] font-semibold transition-colors ${
+                isActive
+                  ? "border-[var(--yrdly-action)] text-foreground"
+                  : "border-transparent text-[var(--yrdly-label)] hover:text-foreground"
+              }`}
             >
               {label}
             </button>
           );
         })}
       </div>
+
+      {activeTab === "discover" && (
+        <div
+          role="tablist"
+          aria-label="Discover modes"
+          className="flex items-center gap-2 overflow-x-auto pb-3 scrollbar-hide"
+        >
+          {DISCOVER_MODES.map(({ key, label }) => {
+            const isActive = discoverMode === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => selectDiscoverMode(key)}
+                className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "border-[#111511] bg-[#111511] text-white dark:border-white dark:bg-white dark:text-[#111511]"
+                    : "border-[var(--c-border)] bg-card text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* ── Main Tab Content ── */}
       <div>{tabContent}</div>

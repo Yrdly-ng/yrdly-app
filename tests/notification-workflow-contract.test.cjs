@@ -25,7 +25,7 @@ test('confirmed marketplace payment notifies buyer and seller only after state t
     webhook.indexOf('async function notifyReleasedFunds'));
   assert.match(ongoing,/const applied = await applyEscrowPayment/);
   assert.match(ongoing,/if \(!applied\) return;/);
-  assert.match(ongoing,/\['post', 'catalog_item'\]\.includes\(tx\.item_type\)/);
+  assert.match(ongoing,/\['post', 'catalog_item', 'business_order'\]\.includes\(tx\.item_type\)/);
   assert.match(ongoing,/type: 'marketplace_item_sold'/);
   assert.match(ongoing,/type: 'payment_successful'/);
   assert.match(ongoing,/senderId: tx\.buyer_id/);
@@ -35,7 +35,7 @@ test('confirmed marketplace payment notifies buyer and seller only after state t
 test('provider-confirmed settlement and refund create non-claiming notifications',()=>{
   const completed = webhook.slice(webhook.indexOf('async function handleEscrowCompleted'),
     webhook.indexOf('async function handleEscrowClaimed'));
-  assert.match(completed,/if \(!transitioned\?\.length\).*return/);
+  assert.match(completed,/if \(!transitioned\?\.length\)[^]*?return;/);
   assert.match(completed,/await notifyReleasedFunds\(tx\)/);
   assert.match(webhook,/type: 'funds_released'/);
   assert.match(webhook,/type: 'payment_refunded'/);

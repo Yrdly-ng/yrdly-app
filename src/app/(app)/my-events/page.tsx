@@ -9,6 +9,7 @@ import { getOrganizerEvents } from "@/lib/events/event-service";
 import { getEventDateInfo } from "@/lib/events/event-presentation";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import type { Event } from "@/types/events";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Filter = "Upcoming" | "Drafts" | "Past" | "Cancelled" | "Archived";
 export default function MyEventsPage() {
@@ -209,15 +210,13 @@ export default function MyEventsPage() {
             </div>
           ) : (
             !error && (
-              <div className="rounded-[26px] border border-dashed border-border px-6 py-16 text-center">
-                <CalendarDays className="mx-auto mb-4 h-10 w-10 text-primary" />
-                <h2 className="font-yrdly-display text-2xl font-bold">
-                  No {filter.toLowerCase()} events yet.
-                </h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Your events will appear here as their status changes.
-                </p>
-              </div>
+              <EmptyState
+                icon={<CalendarDays className="h-6 w-6" />}
+                title={`No ${filter.toLowerCase()} events yet`}
+                body="Host a meetup, class or sale and manage tickets and check-in from here."
+                action={{ label: "Create an event", href: "/events/create" }}
+                className="rounded-[26px] border border-dashed border-border"
+              />
             )
           )}
         </>

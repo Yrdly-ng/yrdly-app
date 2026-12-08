@@ -99,11 +99,15 @@ export function CommunityScreen({
   mode,
   onModeChange,
   communitiesContent,
+  showCommunitiesMode = true,
+  showModeToggle = true,
 }: {
   className?: string;
   mode?: PeopleMode;
   onModeChange?: (mode: PeopleMode) => void;
   communitiesContent?: ReactNode;
+  showCommunitiesMode?: boolean;
+  showModeToggle?: boolean;
 }) {
   const { user: currentUser, profile, loading: authLoading, updateProfile } = useAuth();
   const router = useRouter();
@@ -129,6 +133,7 @@ export function CommunityScreen({
   const [pendingRequests, setPendingRequests] = useState<
     { id: string; from_user: PublicPerson }[]
   >([]);
+  const [sentRequests, setSentRequests] = useState<{ id: string; user: PublicPerson }[]>([]);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [allDiscovered, setAllDiscovered] = useState<PublicPerson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -225,6 +230,7 @@ export function CommunityScreen({
     let disposed = false;
     setFriends([]);
     setPendingRequests([]);
+    setSentRequests([]);
     setFollowingIds([]);
     setCircleError(false);
     if (!userId || authLoading) {
@@ -278,12 +284,21 @@ export function CommunityScreen({
           ? [{ id: row.follower_id, from_user: person }]
           : [];
       });
-      return { friends, requests, outgoing: [...outgoing] };
+      const sent = following.data.flatMap((row) => {
+        const person = publicPerson(
+          Array.isArray(row.following) ? row.following[0] : row.following,
+        );
+        return person && !incoming.has(row.following_id)
+          ? [{ id: row.following_id, user: person }]
+          : [];
+      });
+      return { friends, requests, sent, outgoing: [...outgoing] };
     })
       .then((result) => {
         if (disposed) return;
         setFriends(result.friends);
         setPendingRequests(result.requests);
+        setSentRequests(result.sent);
         setFollowingIds(result.outgoing);
       })
       .catch(() => {
@@ -357,6 +372,20 @@ export function CommunityScreen({
     };
   }, [currentUser, fetchData]);
 
+  const handleCancelSentRequest = async (targetId: string) => {
+    if (!currentUser) return;
+    const { error } = await supabase
+      .from("followers")
+      .delete()
+      .eq("follower_id", currentUser.id)
+      .eq("following_id", targetId);
+    if (error) {
+      toast({ title: "Could not cancel request", description: error.message, variant: "destructive" });
+      return;
+    }
+    fetchData();
+  };
+
   const handleMessageFriend = async (friendId: string) => {
     if (!currentUser) return;
     try {
@@ -427,6 +456,7 @@ export function CommunityScreen({
     >
       <div className="max-w-none w-full px-yrdly-md pt-6 space-y-6">
         {/* ── Sub-Tab Segmented Switcher (Nearby vs My Circle - Mobile Parity) ── */}
+        {showModeToggle && (
         <div className="flex rounded-full p-1 border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] backdrop-blur-md">
           <button
             onClick={() => setMode("nearby")}
@@ -437,15 +467,17 @@ export function CommunityScreen({
                 : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"
             }`}
           >
-            Nearby
+            Discover
           </button>
-          <button
-            onClick={() => setMode("communities")}
-            aria-pressed={activeMode === "communities"}
-            className={`min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 rounded-full text-xs font-semibold font-yrdly-display transition-all ${activeMode === "communities" ? "bg-[#82DB7E] text-black shadow-sm" : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"}`}
-          >
-            Communities
-          </button>
+          {showCommunitiesMode && (
+            <button
+              onClick={() => setMode("communities")}
+              aria-pressed={activeMode === "communities"}
+              className={`min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 rounded-full text-xs font-semibold font-yrdly-display transition-all ${activeMode === "communities" ? "bg-[#82DB7E] text-black shadow-sm" : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"}`}
+            >
+              Communities
+            </button>
+          )}
           <button
             onClick={() => setMode("circle")}
             aria-pressed={activeMode === "circle"}
@@ -455,21 +487,21 @@ export function CommunityScreen({
                 : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"
             }`}
           >
-            My circle
+            My Connections
             <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" />
             {friends.length > 0 && <span>({friends.length})</span>}
           </button>
         </div>
+        )}
 
         {/* ── Sub-Filters Chips (When Nearby active) ── */}
         {activeMode === "nearby" && (
           <div className="space-y-2">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
               {[
-                { key: "all", label: "All" },
-                { key: "neighbors", label: "Neighbors" },
-                { key: "mutuals", label: "Mutuals" },
-                { key: "sellers", label: "Sellers" },
+                { key: "all", label: "Everyone Nearby" },
+                { key: "neighbors", label: "My Area" },
+                { key: "mutuals", label: "Mutual Connections" },
               ].map((f) => {
                 const active = discoverFilter === f.key;
                 return (
@@ -613,10 +645,33 @@ export function CommunityScreen({
               </section>
             )}
 
+            {sentRequests.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="text-sm font-bold text-foreground tracking-wide uppercase font-yrdly-display">
+                  Sent Requests ({sentRequests.length})
+                </h2>
+                <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-2">
+                  {sentRequests.map(({ id, user }) => (
+                    <GlassCard key={id} className="rounded-2xl" contentClassName="flex items-center justify-between gap-3 p-3.5 w-full">
+                      <Avatar className="w-11 h-11 cursor-pointer" onClick={() => router.push(`/profile/${user.id}`)}>
+                        <AvatarImage src={user.avatar_url} />
+                        <AvatarFallback>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{user.name}</p>
+                        <p className="text-xs text-muted-foreground">Request pending</p>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={() => void handleCancelSentRequest(id)}>Cancel</Button>
+                    </GlassCard>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Friends List */}
             <section className="space-y-3">
               <h2 className="text-sm font-bold text-foreground tracking-wide uppercase font-yrdly-display">
-                My Friends ({filteredFriends.length})
+                Friends ({filteredFriends.length})
               </h2>
 
               {filteredFriends.length === 0 ? (
@@ -628,7 +683,7 @@ export function CommunityScreen({
                   <p className="text-xs text-[var(--yrdly-label)] max-w-xs mb-4 font-yrdly-body">
                     {searchQuery
                       ? "No matching friends for your search."
-                      : "Discover neighbors around you and build your local network!"}
+                      : "Build your YRDLY connections by discovering people in your area."}
                   </p>
                   {!searchQuery && (
                     <Button
@@ -636,7 +691,7 @@ export function CommunityScreen({
                       onClick={() => setMode("nearby")}
                       className="rounded-full font-yrdly-body"
                     >
-                      Discover Neighbors
+                      Discover People
                     </Button>
                   )}
                 </GlassCard>
@@ -708,7 +763,7 @@ export function CommunityScreen({
               <GlassCard className="flex flex-col items-center justify-center py-12 text-center rounded-3xl p-6">
                 <UserPlus className="w-10 h-10 text-[var(--yrdly-label)] mb-3 opacity-40" />
                 <h3 className="text-sm font-semibold text-foreground mb-1 font-yrdly-display">
-                  No neighbors found
+                  No people found
                 </h3>
                 <p className="text-xs text-[var(--yrdly-label)] max-w-xs font-yrdly-body">
                   {searchQuery

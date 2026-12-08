@@ -50,7 +50,7 @@ export function EmptyFeed({ createPost }: EmptyFeedProps) {
       
       <button
         onClick={() => router.push("/posts/create")}
-        className="w-full sm:w-auto px-8 py-3.5 rounded-full flex items-center justify-center text-foreground font-bold transition-all active:scale-95 shadow-[0_8px_20px_rgba(56,142,60,0.25)] hover:shadow-[0_10px_25px_rgba(56,142,60,0.35)]"
+        className="w-full sm:w-auto px-8 py-3.5 rounded-full flex items-center justify-center text-primary-foreground font-bold transition-all active:scale-95 shadow-[0_8px_20px_rgba(56,142,60,0.25)] hover:shadow-[0_10px_25px_rgba(56,142,60,0.35)]"
         style={{
           background: "hsl(var(--primary))",
           fontFamily: "var(--font-work-sans)",

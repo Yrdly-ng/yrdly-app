@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { useCategories } from "@/hooks/use-categories";
 import { supabase } from "@/lib/supabase/supabase";
+import { StorageService } from "@/lib/media/storage-service";
 import { ModerationService } from "@/lib/moderation/moderation-service";
 import {
   LocationInput,
@@ -46,11 +47,9 @@ import {
 } from "@/lib/marketplace/price-policy";
 
 const STEPS = [
-  "Basic Info",
-  "Date & Time",
+  "Details",
   "Location",
-  "Tickets",
-  "Media",
+  "Tickets & Media",
   "Review",
 ];
 
@@ -69,6 +68,10 @@ export default function CreateEventPage() {
   const { categories, loading: categoriesLoading } = useCategories("event");
 
   const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   // Step 1: Basic Info
   const [title, setTitle] = useState("");
@@ -326,19 +329,14 @@ export default function CreateEventPage() {
           .replace(/[^a-zA-Z0-9._-]/g, "");
         const path = `${user.id}/events/${Date.now()}_${i}_${safeName}`;
 
-        const { error: uploadErr } = await supabase.storage
-          .from("post-images")
-          .upload(path, file, {
-            contentType: file.type || "image/jpeg",
-            cacheControl: "604800",
-            upsert: false,
-          });
-
+        const { data: uploaded, error: uploadErr } = await StorageService.uploadFile(
+          "post-images", path, file, { cacheControl: "604800" },
+        );
         if (uploadErr) throw uploadErr;
 
         const { data: pubData } = supabase.storage
           .from("post-images")
-          .getPublicUrl(path);
+          .getPublicUrl(uploaded.path);
         if (pubData?.publicUrl) uploadedImageUrls.push(pubData.publicUrl);
         setUploadProgress(
           10 +
@@ -460,6 +458,14 @@ export default function CreateEventPage() {
       setUploadProgress(100);
       setModerationStatus(modStatus);
       setSubmitted(true);
+      // Open the new event so the host can check it and share the link.
+      if (modStatus === "pending" || !resData.eventId) {
+        toast({ title: "Sent for review", description: "Your event will be published once a moderator approves it." });
+        router.replace("/events");
+      } else {
+        toast({ title: "Event published" });
+        router.replace(`/events/${resData.eventId}`);
+      }
     } catch (err: any) {
       setSubmitting(false);
       setUploadProgress(0);
@@ -473,49 +479,10 @@ export default function CreateEventPage() {
     }
   };
 
-  // ── Success State Screen ──────────────────────────────────────────
   if (submitted) {
-    if (moderationStatus === "pending") {
-      return (
-        <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
-            <Clock className="w-8 h-8 text-amber-500" />
-          </div>
-          <h1 className="text-2xl font-bold font-sans text-foreground mb-2">
-            Sent for Moderation
-          </h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            Your event details were flagged and sent for admin review. It will
-            be published once approved.
-          </p>
-          <Button
-            onClick={() => router.push("/events")}
-            className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
-          >
-            Back to Events
-          </Button>
-        </div>
-      );
-    }
-
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-        <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4">
-          <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-        </div>
-        <h1 className="text-2xl font-bold font-sans text-foreground mb-2">
-          Event Published!
-        </h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          Your event is live and available for ticket bookings in your
-          community.
-        </p>
-        <Button
-          onClick={() => router.push("/events")}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
-        >
-          Explore Events
-        </Button>
+      <div className="flex min-h-[80vh] items-center justify-center" aria-live="polite">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Opening" />
       </div>
     );
   }
@@ -561,7 +528,7 @@ export default function CreateEventPage() {
           <div
             className={cn(
               "space-y-6",
-              step === 5 ? "md:col-span-6" : "md:col-span-7",
+              step === 3 ? "md:col-span-6" : "md:col-span-7",
             )}
           >
             {/* Step Indicators */}
@@ -573,7 +540,7 @@ export default function CreateEventPage() {
                   className={cn(
                     "flex-1 text-center py-2 px-1 text-[11px] font-bold font-sans rounded-xl transition-colors cursor-pointer border whitespace-nowrap",
                     step === idx
-                      ? "bg-primary text-foreground border-primary"
+                      ? "bg-primary text-primary-foreground border-primary"
                       : idx < step
                         ? "bg-secondary text-secondary-foreground border-transparent hover:border-border"
                         : "bg-muted/30 text-muted-foreground border-transparent",
@@ -589,7 +556,7 @@ export default function CreateEventPage() {
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
-                    Basic Info
+                    Event Details
                   </h2>
                   <p className="text-sm text-muted-foreground">
                     Title, category, and event description.
@@ -630,7 +597,7 @@ export default function CreateEventPage() {
                           className={cn(
                             "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                             category === cat.name
-                              ? "bg-primary text-foreground border-primary"
+                              ? "bg-primary text-primary-foreground border-primary"
                               : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary",
                           )}
                         >
@@ -654,46 +621,6 @@ export default function CreateEventPage() {
                     rows={5}
                     className="rounded-xl resize-none"
                   />
-                </div>
-
-                <Button
-                  onClick={() => {
-                    if (!title.trim()) {
-                      toast({
-                        variant: "destructive",
-                        title: "Title Required",
-                        description: "Please enter an event title.",
-                      });
-                      return;
-                    }
-                    if (!category) {
-                      toast({
-                        variant: "destructive",
-                        title: "Category Required",
-                        description: "Please select an event category.",
-                      });
-                      return;
-                    }
-                    setStep(1);
-                  }}
-                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
-                >
-                  Continue to Date & Time
-                  <ChevronRight className="w-5 h-5 ml-1" />
-                </Button>
-              </div>
-            )}
-
-            {/* STEP 1: DATE & TIME */}
-            {step === 1 && (
-              <div className="space-y-5">
-                <div>
-                  <h2 className="text-xl font-bold font-sans text-foreground">
-                    Date & Time
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Set when your event starts and finishes.
-                  </p>
                 </div>
 
                 <div className="space-y-1.5">
@@ -734,37 +661,44 @@ export default function CreateEventPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setStep(0)}
-                    className="flex-1 rounded-full py-6 font-bold"
-                  >
-                    <ChevronLeft className="w-5 h-5 mr-1" /> Back
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      if (!eventDate) {
-                        toast({
-                          variant: "destructive",
-                          title: "Date Required",
-                          description: "Please select an event date.",
-                        });
-                        return;
-                      }
-                      setStep(2);
-                    }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
-                  >
-                    Continue to Location
-                    <ChevronRight className="w-5 h-5 ml-1" />
-                  </Button>
-                </div>
+                <Button
+                  onClick={() => {
+                    if (!title.trim()) {
+                      toast({
+                        variant: "destructive",
+                        title: "Title Required",
+                        description: "Please enter an event title.",
+                      });
+                      return;
+                    }
+                    if (!category) {
+                      toast({
+                        variant: "destructive",
+                        title: "Category Required",
+                        description: "Please select an event category.",
+                      });
+                      return;
+                    }
+                    if (!eventDate) {
+                      toast({
+                        variant: "destructive",
+                        title: "Date Required",
+                        description: "Please select an event date.",
+                      });
+                      return;
+                    }
+                    setStep(1);
+                  }}
+                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
+                >
+                  Continue to Location
+                  <ChevronRight className="w-5 h-5 ml-1" />
+                </Button>
               </div>
             )}
 
-            {/* STEP 2: LOCATION */}
-            {step === 2 && (
+            {/* STEP 1: LOCATION */}
+            {step === 1 && (
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
@@ -782,7 +716,7 @@ export default function CreateEventPage() {
                     className={cn(
                       "flex-1 py-2.5 rounded-full text-sm font-bold font-sans transition-all",
                       !locationOnline
-                        ? "bg-primary text-foreground shadow"
+                        ? "bg-primary text-primary-foreground shadow"
                         : "text-muted-foreground",
                     )}
                   >
@@ -794,7 +728,7 @@ export default function CreateEventPage() {
                     className={cn(
                       "flex-1 py-2.5 rounded-full text-sm font-bold font-sans transition-all",
                       locationOnline
-                        ? "bg-primary text-foreground shadow"
+                        ? "bg-primary text-primary-foreground shadow"
                         : "text-muted-foreground",
                     )}
                   >
@@ -843,7 +777,7 @@ export default function CreateEventPage() {
                 <div className="flex gap-3 pt-2">
                   <Button
                     variant="outline"
-                    onClick={() => setStep(1)}
+                    onClick={() => setStep(0)}
                     className="flex-1 rounded-full py-6 font-bold"
                   >
                     <ChevronLeft className="w-5 h-5 mr-1" /> Back
@@ -866,9 +800,9 @@ export default function CreateEventPage() {
                         });
                         return;
                       }
-                      setStep(3);
+                      setStep(2);
                     }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Continue to Tickets
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -877,8 +811,8 @@ export default function CreateEventPage() {
               </div>
             )}
 
-            {/* STEP 3: TICKETS & PAYOUT GATE */}
-            {step === 3 && (
+            {/* STEP 2: TICKETS, PAYOUT GATE & MEDIA */}
+            {step === 2 && (
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
@@ -1037,51 +971,7 @@ export default function CreateEventPage() {
                   </Button>
                 </div>
 
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setStep(2)}
-                    className="flex-1 rounded-full py-6 font-bold"
-                  >
-                    <ChevronLeft className="w-5 h-5 mr-1" /> Back
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      if (!validateTicketPrices()) return;
-                      if (hasPaidTiers && !hasSellerAccount && !allowPaidWithoutPayoutForQa) {
-                        toast({
-                          variant: "destructive",
-                          title: "Payout Account Required",
-                          description:
-                            "Please link a bank account before continuing with paid tickets.",
-                        });
-                        return;
-                      }
-                      setStep(4);
-                    }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
-                  >
-                    Continue to Media
-                    <ChevronRight className="w-5 h-5 ml-1" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 4: MEDIA (PHOTOS & VIDEOS) */}
-            {step === 4 && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="text-xl font-bold font-sans text-foreground">
-                    Add Cover, Photos & Videos
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Upload up to 10 photos and 3 videos (40MB max each). The
-                    cover image will be displayed on event cards.
-                  </p>
-                </div>
-
-                {/* Photos Section */}
+                                {/* Photos Section */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Photos ({imageFiles.length}/10)
@@ -1105,7 +995,7 @@ export default function CreateEventPage() {
                           className="object-cover"
                         />
                         {coverIndex === idx && (
-                          <div className="absolute top-2 left-2 bg-primary text-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                          <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
                             Cover
                           </div>
                         )}
@@ -1212,17 +1102,30 @@ export default function CreateEventPage() {
                   onChange={handleVideoSelect}
                 />
 
+
                 <div className="flex gap-3 pt-2">
                   <Button
                     variant="outline"
-                    onClick={() => setStep(3)}
+                    onClick={() => setStep(1)}
                     className="flex-1 rounded-full py-6 font-bold"
                   >
                     <ChevronLeft className="w-5 h-5 mr-1" /> Back
                   </Button>
                   <Button
-                    onClick={() => setStep(5)}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    onClick={() => {
+                      if (!validateTicketPrices()) return;
+                      if (hasPaidTiers && !hasSellerAccount && !allowPaidWithoutPayoutForQa) {
+                        toast({
+                          variant: "destructive",
+                          title: "Payout Account Required",
+                          description:
+                            "Please link a bank account before continuing with paid tickets.",
+                        });
+                        return;
+                      }
+                      setStep(3);
+                    }}
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Review Event
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -1231,8 +1134,8 @@ export default function CreateEventPage() {
               </div>
             )}
 
-            {/* STEP 5: REVIEW & PUBLISH */}
-            {step === 5 && (
+            {/* STEP 3: REVIEW & PUBLISH */}
+            {step === 3 && (
               <div className="space-y-5">
                 <div>
                   <h2 className="text-xl font-bold font-sans text-foreground">
@@ -1267,7 +1170,7 @@ export default function CreateEventPage() {
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
                         visibility === "PUBLIC"
-                          ? "bg-primary text-foreground border-primary"
+                          ? "bg-primary text-primary-foreground border-primary"
                           : "bg-background border-border text-muted-foreground",
                       )}
                     >
@@ -1280,7 +1183,7 @@ export default function CreateEventPage() {
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
                         visibility === "PRIVATE"
-                          ? "bg-primary text-foreground border-primary"
+                          ? "bg-primary text-primary-foreground border-primary"
                           : "bg-background border-border text-muted-foreground",
                       )}
                     >
@@ -1309,7 +1212,7 @@ export default function CreateEventPage() {
                   <Button
                     variant="outline"
                     disabled={submitting}
-                    onClick={() => setStep(4)}
+                    onClick={() => setStep(2)}
                     className="flex-1 rounded-full py-6 font-bold"
                   >
                     <ChevronLeft className="w-5 h-5 mr-1" /> Edit Details
@@ -1317,7 +1220,7 @@ export default function CreateEventPage() {
                   <Button
                     disabled={submitting || pickingVideos || isEditingVideo}
                     onClick={handleSubmit}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
                   >
                     {submitting ? (
                       <span className="flex items-center gap-2">

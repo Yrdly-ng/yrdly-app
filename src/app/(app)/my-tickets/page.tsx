@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { getMyTickets } from "@/lib/events/event-service";
 import { getEventTicketPresentation } from "@/lib/events/event-ticket-presentation";
@@ -231,59 +232,13 @@ export default function MyTicketsPage() {
           </div>
         )}
         {!loadError && tickets.length === 0 ? (
-          <div
-            className="text-center p-8 md:p-12 rounded-2xl mx-4 my-6"
-            style={{
-              background: "var(--c-card)",
-              border: "1px solid var(--c-border)",
-              boxShadow: "0 10px 30px rgba(0,0,0,0.2)",
-            }}
-          >
-            <div className="flex justify-center mb-6">
-              <span
-                className="text-5xl"
-                role="img"
-                aria-label="Ticket"
-                style={{ animationDuration: "2s" }}
-              >
-                🎫
-              </span>
-            </div>
-
-            <h2
-              className="text-2xl font-extrabold mb-3"
-              style={{
-                fontFamily: "var(--font-jersey25)",
-                color: "var(--c-text)",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              No tickets yet!
-            </h2>
-
-            <p
-              className="mb-8 max-w-sm mx-auto text-[0.9375rem] leading-relaxed"
-              style={{
-                fontFamily: "var(--font-work-sans)",
-                color: "var(--c-text-muted)",
-              }}
-            >
-              Purchase tickets to local events and they&apos;ll appear here.
-            </p>
-
-            <Link href="/events">
-              <button
-                className="w-full sm:w-auto px-8 py-3.5 rounded-full flex items-center justify-center text-foreground font-bold mx-auto transition-all active:scale-95 shadow-[0_8px_20px_rgba(56,142,60,0.25)] hover:shadow-[0_10px_25px_rgba(56,142,60,0.35)]"
-                style={{
-                  background: "hsl(var(--primary))",
-                  fontFamily: "var(--font-work-sans)",
-                  letterSpacing: "0.02em",
-                }}
-              >
-                Browse Events
-              </button>
-            </Link>
-          </div>
+          <EmptyState
+            icon={<Ticket className="h-6 w-6" />}
+            title="No tickets yet"
+            body="Tickets you buy or claim for local events show up here, ready to scan at the door."
+            action={{ label: "Find an event", href: "/events" }}
+            className="py-16"
+          />
         ) : (
           tickets.map((ticket) => {
             const event = ticket.event as any;

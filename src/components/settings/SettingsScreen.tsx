@@ -336,7 +336,7 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogAction
-                className="bg-primary text-foreground font-yrdly-body"
+                className="bg-primary text-primary-foreground font-yrdly-body"
                 onClick={() => setShowEmailDialog(false)}
               >
                 OK

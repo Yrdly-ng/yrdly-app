@@ -1,6 +1,31 @@
 import { supabase } from '../supabase/supabase';
 
 export class TransactionStatusService {
+  // Queue confirmations in this browser session; the database lock protects across tabs/devices.
+  private static completionQueue: Promise<void> = Promise.resolve();
+
+  static async completeTransaction(transactionId: string): Promise<void> {
+    const operation = this.completionQueue.then(() => this.performCompleteTransaction(transactionId));
+    this.completionQueue = operation.catch(() => undefined);
+    await operation;
+  }
+
+  static async claimFunds(transactionId: string): Promise<{ pending: boolean; message?: string; claimAvailableAt?: string }> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error('Not authenticated');
+    const response = await fetch(`/api/transactions/${transactionId}/claim`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(result?.error || 'Could not request escrow release.');
+    return {
+      pending: result?.pending === true,
+      message: result?.message,
+      claimAvailableAt: result?.claimAvailableAt,
+    };
+  }
+
   private static async transition(transactionId: string, action: 'shipped' | 'delivered'): Promise<void> {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('Not authenticated');
@@ -20,14 +45,26 @@ export class TransactionStatusService {
     await this.transition(transactionId, 'delivered');
   }
 
-  static async completeTransaction(transactionId: string): Promise<void> {
+  private static async performCompleteTransaction(transactionId: string): Promise<void> {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('Not authenticated');
-    const response = await fetch(`/api/transactions/${transactionId}/complete`, {
-      method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` },
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Could not complete transaction');
+    let response: Response;
+    try {
+      response = await fetch(`/api/transactions/${transactionId}/complete`, {
+        method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      if (/did not match the expected pattern|invalid url|networkerror/i.test(message)) {
+        throw new Error('Payluk is temporarily processing another payment for this account. Please wait a few seconds and try again. Your funds remain protected.');
+      }
+      throw new Error('We could not reach the payment service. Your funds remain protected; please try again shortly.');
+    }
+    const result = await response.clone().json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(result?.error || 'We could not confirm the receipt with the payment provider. Your funds remain protected; please try again shortly.');
+    }
+    if (!result?.success) throw new Error(result?.error || 'The receipt confirmation could not be verified. Please refresh and check the transaction status.');
   }
 
   /**

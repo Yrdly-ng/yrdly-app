@@ -1,5 +1,5 @@
 import { approveBookingMilestone } from '@/lib/bookings/milestone-release';
-import { recordCampaignRefund } from '@/lib/campaigns/order-evidence';
+import { finishCampaignReceipt, recordCampaignRefund } from '@/lib/campaigns/order-evidence';
 import { invokeServerFunction } from '@/lib/notifications/server-functions';
 import { applyEscrowPayment } from '@/lib/payments/escrow-payment';
 import { ESCROW_ALLOWED_FROM, paymentReferenceFilter, paylukEscrowPrincipal } from '@/lib/payments/payment-state';
@@ -254,19 +254,32 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
 
   // Only confirmed marketplace purchases produce marketplace orders. Ticket
   // and service escrow events have their own verified fulfillment handlers.
-  if (!['post', 'catalog_item'].includes(tx.item_type)) return;
+  if (!['post', 'catalog_item', 'business_order'].includes(tx.item_type)) return;
   if (!tx.buyer_id || !tx.seller_id || !tx.item_id) {
     console.error('[PaylukWebhook] Confirmed marketplace transaction is missing ownership or item');
     return;
   }
   try {
-    const [{ data: buyer }, { data: item }] = await Promise.all([
-      supabaseAdmin.from('users').select('name').eq('id', tx.buyer_id).maybeSingle(),
-      supabaseAdmin.from(tx.item_type === 'catalog_item' ? 'catalog_items' : 'posts')
-        .select('title').eq('id', tx.item_id).maybeSingle(),
-    ]);
+    const { data: buyer } = await supabaseAdmin.from('users').select('name').eq('id', tx.buyer_id).maybeSingle();
+    let itemTitle = 'your item';
+    let orderItemCount = 0;
+    if (tx.item_type === 'business_order') {
+      const [{ data: order }, { data: lines }] = await Promise.all([
+        (supabaseAdmin as any).from('business_orders').select('business_id').eq('id', tx.item_id).maybeSingle(),
+        (supabaseAdmin as any).from('business_order_items').select('id').eq('order_id', tx.item_id),
+      ]);
+      const { data: business } = order
+        ? await supabaseAdmin.from('businesses').select('name').eq('id', order.business_id).maybeSingle()
+        : { data: null };
+      orderItemCount = lines?.length || 0;
+      itemTitle = `${orderItemCount} products from ${business?.name || 'this business'}`;
+    } else {
+      const { data: item } = await supabaseAdmin.from(tx.item_type === 'catalog_item' ? 'catalog_items' : 'posts')
+        .select('title').eq('id', tx.item_id).maybeSingle();
+      itemTitle = item?.title || 'your item';
+    }
     const buyerName = (buyer?.name || 'A buyer').trim().slice(0, 80);
-    const itemTitle = (item?.title || 'your item').trim().slice(0, 100);
+    itemTitle = itemTitle.trim().slice(0, 100);
 
     // State change already passed Payluk verification + applyEscrowPayment.
     // A duplicate webhook is stopped by the "applied" guard above.
@@ -279,7 +292,7 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
         message: `${buyerName} bought ${itemTitle}. Arrange handover with the buyer.`,
         relatedId: tx.item_id,
         relatedType: 'marketplace_item',
-        data: { buyerName, itemTitle, itemId: tx.item_id, transactionId: tx.id },
+        data: { buyerName, itemTitle, itemId: tx.item_id, transactionId: tx.id, ...(tx.item_type === 'business_order' ? { businessOrderId: tx.item_id, itemCount: orderItemCount } : {}) },
       }),
       NotificationService.createNotification({
         userId: tx.buyer_id,
@@ -288,7 +301,7 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
         message: `Your payment for ${itemTitle} was confirmed. Arrange handover with the seller.`,
         relatedId: tx.id,
         relatedType: 'escrow_transaction',
-        data: { itemTitle, itemId: tx.item_id, transactionId: tx.id },
+        data: { itemTitle, itemId: tx.item_id, transactionId: tx.id, ...(tx.item_type === 'business_order' ? { businessOrderId: tx.item_id, itemCount: orderItemCount } : {}) },
       }),
     ];
     const outcomes = await Promise.allSettled(notifications);
@@ -313,7 +326,7 @@ async function handleEscrowOngoing(data: Pick<PaylukEscrowData, 'id' | 'paymentT
  * Never imply that the seller withdrew money to their bank account.
  */
 async function notifyReleasedFunds(tx: { id: string; seller_id: string | null; item_type?: string }) {
-  if (!tx.seller_id || !['post','catalog_item'].includes(tx.item_type || '')) return;
+  if (!tx.seller_id || !['post','catalog_item','business_order'].includes(tx.item_type || '')) return;
   try {
     await NotificationService.createNotification({
       userId: tx.seller_id,
@@ -331,6 +344,31 @@ async function notifyReleasedFunds(tx: { id: string; seller_id: string | null; i
   }
 }
 
+async function reconcileCampaignCompletion(tx: {
+  id: string; buyer_id: string | null; item_type: string; amount: number | string;
+  payluk_escrow_id: string | null; payluk_tx_ref: string | null;
+}) {
+  if (!tx.buyer_id || !['post', 'catalog_item'].includes(tx.item_type) ||
+      !tx.payluk_escrow_id || !tx.payluk_tx_ref) return;
+
+  // Only recover a buyer-confirmed receipt. A seller claim by itself is not
+  // buyer confirmation and must not create a campaign sale.
+  const { data: evidence, error } = await supabaseAdmin
+    .from('campaign_sale_evidence')
+    .select('receipt_confirmed_at')
+    .eq('transaction_id', tx.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!evidence?.receipt_confirmed_at) return;
+
+  // Webhooks are the durable retry path if the synchronous buyer callback
+  // failed after Payluk released the escrow but before evidence was finalized.
+  const verified = await PaylukService.verifyEscrow(tx.payluk_tx_ref);
+  await finishCampaignReceipt(
+    tx.id, tx.buyer_id, tx.payluk_escrow_id, verified, Number(tx.amount),
+  );
+}
+
 async function handleEscrowCompleted(data: PaylukEscrowData) {
   let { data: tx, error } = await findTransactionByPaylukData(data);
 
@@ -340,9 +378,11 @@ async function handleEscrowCompleted(data: PaylukEscrowData) {
     return;
   }
 
-  // Idempotent: if already COMPLETED, skip.
+  // Idempotent recovery: even if another request already persisted COMPLETED,
+  // campaign evidence may still need the verified provider completion.
   if (tx.status === EscrowStatus.COMPLETED) {
-    console.log(`[PaylukWebhook] escrow.completed: tx ${tx.id} already COMPLETED, skipping`);
+    await reconcileCampaignCompletion(tx);
+    console.log(`[PaylukWebhook] escrow.completed: tx ${tx.id} already COMPLETED; reconciliation checked`);
     return;
   }
 
@@ -361,7 +401,21 @@ async function handleEscrowCompleted(data: PaylukEscrowData) {
   } else {
     console.log(`[PaylukWebhook] escrow.completed: tx ${tx.id} → COMPLETED`);
   }
-  if (!transitioned?.length) { await flagPayment('payluk',data.id,tx.id,'invalid_transition'); return; }
+  if (!transitioned?.length) {
+    // Concurrent completion from another API/webhook can win after our initial read.
+    // Re-check before creating a reconciliation flag to keep this transition idempotent.
+    const { data: latest, error: latestError } = await supabaseAdmin
+      .from('escrow_transactions').select('status').eq('id', tx.id).maybeSingle();
+    if (latestError) throw latestError;
+    if (latest?.status === EscrowStatus.COMPLETED) {
+      console.log(`[PaylukWebhook] escrow.completed: tx ${tx.id} completed concurrently; treating as idempotent`);
+      return;
+    }
+    await flagPayment('payluk',data.id,tx.id,'invalid_transition');
+    return;
+  }
+  // Recover campaign evidence before acknowledging the signed provider event.
+  await reconcileCampaignCompletion(tx);
   // A completed provider-confirmed escrow releases the seller's funds.
   await notifyReleasedFunds(tx);
 
@@ -398,7 +452,19 @@ async function handleEscrowClaimed(data: PaylukEscrowData) {
   }
 
   console.log(`[PaylukWebhook] escrow.claimed: tx ${tx.id} → COMPLETED (seller-initiated claim)`);
-  if (!transitioned?.length) { await flagPayment('payluk',data.id,tx.id,'invalid_transition'); return; }
+  if (!transitioned?.length) {
+    // Concurrent completion from another API/webhook can win after our initial read.
+    // Re-check before creating a reconciliation flag to keep this transition idempotent.
+    const { data: latest, error: latestError } = await supabaseAdmin
+      .from('escrow_transactions').select('status').eq('id', tx.id).maybeSingle();
+    if (latestError) throw latestError;
+    if (latest?.status === EscrowStatus.COMPLETED) {
+      console.log(`[PaylukWebhook] escrow.claimed: tx ${tx.id} completed concurrently; treating as idempotent`);
+      return;
+    }
+    await flagPayment('payluk',data.id,tx.id,'invalid_transition');
+    return;
+  }
 
 
   await notifyReleasedFunds(tx);

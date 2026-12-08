@@ -13,7 +13,7 @@ concurrency:
 jobs:
   advance:
     if: vars.EVENT_PAYOUT_SCHEDULER_ENABLED == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 3
     steps:
       - name: Advance one reserved event withdrawal

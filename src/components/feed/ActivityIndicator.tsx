@@ -5,6 +5,12 @@ import { timeAgo, cn } from "@/lib/shared/utils";
 import Image from "next/image";
 import { getUserActivityStatus } from "@/lib/activity/online-status";
 
+// Supabase returns the existing channel when a topic is reused, and adding
+// postgres_changes callbacks to an already-subscribed channel throws. Several
+// indicators for the same user can be mounted at once (chat list row and chat
+// header), so every mount gets its own topic.
+let channelSeq = 0;
+
 interface ActivityIndicatorProps {
   userId: string;
   showText?: boolean;
@@ -50,7 +56,7 @@ export function ActivityIndicator({
     };
     void refresh();
     const channel = supabase
-      .channel(`user-status-${userId}`)
+      .channel(`user-status-${userId}-${++channelSeq}`)
       .on(
         "postgres_changes",
         {

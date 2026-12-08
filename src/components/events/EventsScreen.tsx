@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   CalendarDays,
   Plus,
   Search,
-  SlidersHorizontal,
   Ticket,
   X,
 } from "lucide-react";
@@ -20,6 +18,7 @@ import {
   matchesEventDay,
 } from "@/lib/events/event-presentation";
 import type { Event } from "@/types/events";
+import { EmptyState } from "@/components/ui/empty-state";
 import { EventCard } from "./EventCard";
 import { CategoryIcon } from "@/components/discovery/CategoryIcon";
 import { EventCreatorOnboarding } from "./EventCreatorOnboarding";
@@ -27,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatPrice } from "@/lib/shared/utils";
 
 type Filter = "All" | "Today" | "This weekend" | "Free";
-export function EventsScreen({ className }: { className?: string }) {
+export function EventsScreen({ className, embedded = false }: { className?: string; embedded?: boolean }) {
   const router = useRouter();
   const { profile } = useAuth();
   const { activeFilter } = useLocation();
@@ -108,277 +107,166 @@ export function EventsScreen({ className }: { className?: string }) {
       }),
     [events, query, filter, eventCategory],
   );
-  // Highlight the earliest actual event only when browsing everything.
-  // "Up next" is chronological, never a fabricated paid/featured status.
-  const upcomingSpotlight =
-    filter === "All" && !query.trim() && !error && visible[0]?.cover_image_url
-      ? visible[0]
-      : null;
-  const moreEvents = upcomingSpotlight
-    ? visible.filter((event) => event.id !== upcomingSpotlight.id)
-    : visible;
-
   const create = () =>
     profile?.phone_verified
       ? setOnboardingOpen(true)
       : router.push("/verify-phone");
+  const filtersActive = !!query || filter !== "All" || !!eventCategory;
+  const clearFilters = () => {
+    setQuery("");
+    setFilter("All");
+    setEventCategory(null);
+  };
+  const chip = (active: boolean) =>
+    cn(
+      "inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors",
+      active
+        ? "border-[#111511] bg-[#111511] text-white dark:border-white dark:bg-white dark:text-[#111511]"
+        : "border-[var(--c-border)] bg-card text-foreground hover:border-[var(--yrdly-action)]/50",
+    );
+
   return (
-    <div
-      className={cn(
-        "mx-auto min-h-[70vh] max-w-7xl space-y-4 px-1 pb-28 sm:space-y-7 sm:py-6 font-yrdly-body sm:px-6 lg:py-10",
-        className,
-      )}
-    >
-      <header className="flex flex-wrap items-start justify-between gap-3 sm:gap-5">
-        <div className="max-w-xl space-y-2 sm:space-y-3">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-            OUT THERE, TOGETHER
-          </p>
-          <h1 className="font-yrdly-display text-3xl font-bold tracking-tight sm:text-5xl">
-            Make a plan.
-          </h1>
-          <p className="text-base leading-relaxed text-muted-foreground">
-            Find your next neighbourhood outing.
-          </p>
+    <div className={cn("w-full space-y-4 pb-10 font-yrdly-body", className)}>
+      <header className={embedded ? "sr-only" : "flex items-center justify-between gap-3"}>
+        <h1 className="font-yrdly-display text-2xl font-bold tracking-tight">Events</h1>
+      </header>
+
+      <div className="flex items-center gap-2">
+        <div role="search" className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl bg-[var(--surface-container)] px-3 focus-within:ring-2 focus-within:ring-primary">
+          <Search className="h-5 w-5 shrink-0 text-[var(--yrdly-label)]" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search events"
+            placeholder="Search events nearby"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[var(--yrdly-label)] [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear event search"
+              onClick={() => setQuery("")}
+              className="-mr-1 flex h-10 w-10 items-center justify-center rounded-full text-[var(--yrdly-label)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
         <button
           type="button"
           onClick={create}
-          className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 text-sm font-bold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Plus className="h-5 w-5" />
+          <Plus className="h-4 w-4" />
           Create event
         </button>
-      </header>
-      <nav aria-label="Your events" className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:gap-3 [&>a]:shrink-0">
-        <Link
-          href="/my-tickets"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:border-primary"
-        >
-          <Ticket className="h-4 w-4 text-primary" />
-          My tickets
-        </Link>
-        <Link
-          href="/my-events"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:border-primary"
-        >
-          <CalendarDays className="h-4 w-4 text-primary" />
-          Hosting
-        </Link>
-        <Link
-          href="/events/team"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold hover:border-primary"
-        >
-          Assigned events
-        </Link>
-      </nav>
-      {paymentError && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
-        >
-          <p>{paymentError.message}</p>
-          {paymentError.reference && (
-            <p className="mt-2 break-all font-mono text-xs">
-              Payment reference: {paymentError.reference}
-            </p>
-          )}
-        </div>
-      )}
-      <div
-        role="search"
-        className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4"
-      >
-        <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
-        <input
-          type="search"
-          aria-label="Search events"
-          placeholder="Search events, places or interests"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
-        />
-        {query && (
-          <button
-            type="button"
-            aria-label="Clear event search"
-            onClick={() => setQuery("")}
-            className="flex h-11 w-11 items-center justify-center"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
       </div>
-      <div
-        className="flex gap-2 overflow-x-auto pb-1"
-        role="group"
-        aria-label="Filter events"
-      >
+
+      {/* One control row: when, then what. */}
+      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="Filter events">
         {(["All", "Today", "This weekend", "Free"] as const).map((item) => (
-          <button
-            type="button"
-            key={item}
-            aria-pressed={item === filter}
-            onClick={() => setFilter(item)}
-            className={cn(
-              "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-5 text-sm font-semibold transition-colors",
-              item === filter
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-card text-muted-foreground hover:text-foreground",
-            )}
-          >
+          <button type="button" key={item} aria-pressed={item === filter} onClick={() => setFilter(item)} className={cn(chip(item === filter), "gap-1.5")}>
             <CategoryIcon category={item} size={16} />
             {item}
           </button>
         ))}
-      </div>
-      {!!actualEventCategories.length && (
-        <div role="group" aria-label="Event categories" className="flex gap-2 overflow-x-auto pb-2">
+        {actualEventCategories.length > 0 && (
+          <span className="mx-1 w-px shrink-0 self-stretch bg-[var(--c-border)]" aria-hidden="true" />
+        )}
+        {actualEventCategories.map((category) => (
           <button
             type="button"
-            aria-pressed={eventCategory === null}
-            onClick={() => setEventCategory(null)}
-            className={cn(
-              "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-sm font-semibold",
-              eventCategory === null ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground",
-            )}
+            key={category}
+            aria-pressed={eventCategory === category}
+            onClick={() => (eventCategory === category ? setEventCategory(null) : setEventCategory(category))}
+            className={cn(chip(eventCategory === category), "gap-1.5")}
           >
-            <CategoryIcon category="All" size={18} />
-            All categories
+            <CategoryIcon category={category} size={16} />
+            {category}
           </button>
-          {actualEventCategories.map((category) => (
-            <button
-              type="button"
-              key={category}
-              aria-pressed={eventCategory === category}
-              onClick={() => setEventCategory(category)}
-              className={cn(
-                "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-2xl border px-4 text-sm font-semibold",
-                eventCategory === category ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-primary/50",
-              )}
-            >
-              <CategoryIcon category={category} size={18} />
-              {category}
-            </button>
-          ))}
+        ))}
+      </div>
+
+      {paymentError && (
+        <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p>{paymentError.message}</p>
+          {paymentError.reference && (
+            <p className="mt-2 break-all text-xs">Payment reference: {paymentError.reference}</p>
+          )}
         </div>
       )}
+
       {error && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"
-        >
-          <p className="text-sm">
-            We couldn’t refresh events. Please try again.
-          </p>
-          <button
-            type="button"
-            onClick={() => setReload((value) => value + 1)}
-            className="min-h-11 px-3 text-sm font-bold text-primary"
-          >
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--c-border)] bg-card p-4">
+          <p className="text-sm">We couldn’t refresh events. Please try again.</p>
+          <button type="button" onClick={() => setReload((value) => value + 1)} className="min-h-10 px-3 text-sm font-semibold text-[var(--yrdly-action)]">
             Try again
           </button>
         </div>
       )}
-      <section aria-label="Events">
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="font-yrdly-display text-2xl font-bold">
-            {filter === "All"
-              ? "Find your next outing"
-              : filter === "Free"
-                ? "Free to join"
-                : filter}
-          </h2>
-          <span
-            role="status"
-            className="shrink-0 text-xs text-muted-foreground"
-          >
-            {loading
-              ? "Refreshing…"
-              : `${visible.length} ${visible.length === 1 ? "event" : "events"}`}
-          </span>
+
+      <section aria-label="Events" className="space-y-3">
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <p role="status" className="text-sm text-[var(--yrdly-label)]">
+            {loading ? "Finding events…" : `${visible.length} ${visible.length === 1 ? "event" : "events"}`}
+          </p>
+          <nav aria-label="Your events" className="flex items-center gap-1 text-sm font-semibold">
+            <Link href="/my-tickets" className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[var(--yrdly-action)] hover:bg-[var(--yrdly-lime-tint)]">
+              <Ticket className="h-4 w-4" /> Tickets
+            </Link>
+            <Link href="/my-events" className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[var(--yrdly-action)] hover:bg-[var(--yrdly-lime-tint)]">
+              <CalendarDays className="h-4 w-4" /> Hosting
+            </Link>
+            <Link href="/events/team" className="hidden min-h-9 items-center rounded-full px-2.5 text-[var(--yrdly-action)] hover:bg-[var(--yrdly-lime-tint)] sm:inline-flex">
+              Team
+            </Link>
+          </nav>
         </div>
-        {upcomingSpotlight && (
-          <Link
-            href={`/events/${upcomingSpotlight.id}`}
-            aria-label={`View upcoming event ${upcomingSpotlight.title}`}
-            className="group relative mb-6 block h-64 overflow-hidden rounded-[26px] border border-border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-80"
-          >
-            <Image
-              src={upcomingSpotlight.cover_image_url!}
-              alt={upcomingSpotlight.title}
-              fill
-              sizes="(max-width: 768px) 100vw, 1152px"
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-            />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-5 pb-5 pt-20 text-white sm:px-7 sm:pb-7">
-              <p className="text-xs font-bold uppercase tracking-widest text-emerald-200">Up next</p>
-              <h3 className="mt-2 line-clamp-2 font-yrdly-display text-2xl font-bold sm:text-3xl">
-                {upcomingSpotlight.title}
-              </h3>
-              <p className="mt-2 text-sm text-white/90">
-                {new Date(upcomingSpotlight.start_time).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}
-                {upcomingSpotlight.location_address ? ` · ${upcomingSpotlight.location_address}` : ""}
-              </p>
-              <p className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-emerald-200">
-                View event <span aria-hidden="true">→</span>
-              </p>
-            </div>
-          </Link>
-        )}
+
         {loading && events.length === 0 ? (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {[1, 2, 3].map((item) => (
-              <Skeleton key={item} className="h-80 rounded-[26px]" />
+          <div className="grid gap-3 lg:grid-cols-2">
+            {[1, 2, 3, 4].map((item) => (
+              <div key={item} className="flex gap-3 rounded-2xl border border-[var(--c-border)] bg-card p-3">
+                <Skeleton className="h-[72px] w-14 rounded-xl" />
+                <div className="flex-1 space-y-2 py-1">
+                  <Skeleton className="h-4 w-3/4 rounded-md" />
+                  <Skeleton className="h-3.5 w-1/2 rounded-md" />
+                  <Skeleton className="h-3.5 w-1/4 rounded-md" />
+                </div>
+              </div>
             ))}
           </div>
-        ) : moreEvents.length > 0 ? (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {moreEvents.map((event) => (
-              <EventCard
-                key={event.id}
-                event={
-                  {
-                    ...event,
-                    image_url: event.cover_image_url,
-                    event_date: event.start_time,
-                    event_location: event.location_address,
-                  } as any
-                }
-                onPress={() => router.push(`/events/${event.id}`)}
-              />
+        ) : visible.length > 0 ? (
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {visible.map((event) => (
+              <li key={event.id}>
+                <EventCard
+                  event={
+                    {
+                      ...event,
+                      image_url: event.cover_image_url,
+                      event_date: event.start_time,
+                      event_location: event.location_address || [event.lga, event.state].filter(Boolean).join(", "),
+                    } as any
+                  }
+                  onPress={() => router.push(`/events/${event.id}`)}
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         ) : (
-          !error && !upcomingSpotlight && (
-            <div className="flex flex-col items-center rounded-[26px] border border-dashed border-border px-6 py-16 text-center">
-              <SlidersHorizontal className="mb-4 h-9 w-9 text-primary" />
-              <h3 className="font-yrdly-display text-2xl font-bold">
-                {query || filter !== "All" || eventCategory
-                  ? "No matches just yet."
-                  : "A little quiet around here."}
-              </h3>
-              <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                {query || filter !== "All" || eventCategory
-                  ? "Try another search or explore all events."
-                  : "Bring people together. Create an event or check back for something new."}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  if (query || filter !== "All" || eventCategory) {
-                    setQuery("");
-                    setFilter("All");
-                    setEventCategory(null);
-                  } else create();
-                }}
-                className="mt-5 min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground"
-              >
-                {query || filter !== "All" || eventCategory
-                  ? "Clear filters"
-                  : "Create an event"}
-              </button>
-            </div>
+          !error && (
+            <EmptyState
+              icon={<CalendarDays className="h-7 w-7" />}
+              title={filtersActive ? "No matching events" : "Nothing planned nearby yet"}
+              body={
+                filtersActive
+                  ? "Try another day or category, or clear your search."
+                  : "Bring people together: host a meetup, a sale or a game night."
+              }
+              action={filtersActive ? { label: "Clear filters", onClick: clearFilters } : { label: "Host an event", onClick: create }}
+            />
           )
         )}
       </section>

@@ -42,8 +42,18 @@ function databaseAdapter(db) {
           "submit_automatic_payout_attempt",
           "requeue_automatic_payout",
           "finish_automatic_payout_recovery",
+          "acquire_payluk_customer_operation_lock",
+          "release_payluk_customer_operation_lock",
+          "begin_campaign_receipt",
+          "finish_campaign_receipt",
         ].includes(name),
       );
+      if (["acquire_payluk_customer_operation_lock", "begin_campaign_receipt", "finish_campaign_receipt"].includes(name)) {
+        return { data: true, error: null };
+      }
+      if (name === "release_payluk_customer_operation_lock") {
+        return { data: true, error: null };
+      }
       const values = Object.values(args);
       try {
         const result = await db.query(
@@ -162,7 +172,8 @@ async function fixture(options = {}) {
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE TABLE seller_accounts (id uuid PRIMARY KEY, user_id uuid, is_active boolean, is_primary boolean, verification_status text, account_updated_at timestamptz, account_type text, account_details jsonb);
     CREATE TABLE users (id uuid PRIMARY KEY, payluk_customer_id text, phone text, phone_verified boolean, name text, legal_name text, is_admin boolean DEFAULT false);
-    CREATE TABLE escrow_transactions (id uuid PRIMARY KEY, seller_id uuid, buyer_id uuid, seller_amount numeric, amount numeric, total_amount numeric, commission numeric, status text, item_id uuid, item_type text, payment_provider text, payluk_escrow_id text, payluk_tx_ref text, payment_reference text, metadata jsonb, completed_at timestamptz, updated_at timestamptz);
+    CREATE TABLE escrow_transactions (id uuid PRIMARY KEY, seller_id uuid, buyer_id uuid, seller_amount numeric, amount numeric, total_amount numeric, commission numeric, status text, item_id uuid, item_type text, payment_provider text, payluk_escrow_id text, payluk_tx_ref text, payment_reference text, metadata jsonb, delivered_at timestamptz, completed_at timestamptz, updated_at timestamptz);
+    CREATE TABLE campaign_sale_evidence (transaction_id uuid PRIMARY KEY, receipt_confirmed_at timestamptz);
     CREATE TABLE payout_requests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid, account_id uuid, amount numeric, status text, transaction_id uuid, payment_provider text, transaction_reference text, failure_reason text, execution_stage text, processed_at timestamptz, receipt_snapshot jsonb);
     CREATE UNIQUE INDEX payout_requests_transaction_id_key ON payout_requests(transaction_id) WHERE transaction_id IS NOT NULL;
     CREATE TABLE disputes (id uuid PRIMARY KEY, transaction_id uuid);
@@ -286,7 +297,8 @@ async function fixture(options = {}) {
     return forbidden(`Unexpected fixture endpoint: ${endpoint}`);
   };
   const admin = databaseAdapter(db),
-    notifications = [];
+    notifications = [],
+    campaignFinishes = [];
   const mocks = {
     "supabase-admin": { supabaseAdmin: admin },
     "supabase-server": {
@@ -318,7 +330,18 @@ async function fixture(options = {}) {
     "booking-payments": { handlePaylukWebhookEvent: async () => {} },
     "escrow-payment": {},
     "staged-booking-config": { stagedBookingOperationsEnabled: () => false },
-    "order-evidence": { beginCampaignReceipt: async () => {}, finishCampaignReceipt: async () => {} },
+    "order-evidence": {
+      beginCampaignReceipt: async (transactionId) => {
+        await db.query(
+          "INSERT INTO campaign_sale_evidence (transaction_id,receipt_confirmed_at) VALUES ($1,now()) ON CONFLICT (transaction_id) DO UPDATE SET receipt_confirmed_at=excluded.receipt_confirmed_at",
+          [transactionId],
+        );
+      },
+      finishCampaignReceipt: async (...args) => {
+        campaignFinishes.push(args);
+        return true;
+      },
+    },
     "ticket-service": {},
     "dispute-settlement": {},
     "payment-reconciliation": { flagPayment: async () => {} },
@@ -392,6 +415,7 @@ async function fixture(options = {}) {
     service,
     eventService: load("src/lib/events/event-escrow-service.ts").EventEscrowService,
     notifications,
+    campaignFinishes,
     admin,
     recovery: load("src/lib/payments/automatic-payout-recovery.ts")
       .AutomaticPayoutRecovery,
@@ -463,6 +487,7 @@ if (require.main === module)
           assert.equal(response.status, 200);
           assert.equal((await response.json()).withdrawalRequired, true);
           await h.webhook(); await h.webhook();
+          assert.equal(h.campaignFinishes.length, 3, 'duplicate completion webhooks safely retry buyer-confirmed campaign evidence');
           assert.equal((await h.webhook(false)).status, 401);
           assert.deepEqual(await h.payouts(), []);
           assert.equal(h.provider.verifies, 0);
@@ -479,6 +504,7 @@ if (require.main === module)
           assert.equal((await h.webhook()).status, 200);
           assert.deepEqual(await h.payouts(), []);
           assert.equal(h.provider.calls.length, 0);
+          assert.equal(h.campaignFinishes.length, 0, 'seller-side completion without buyer receipt evidence must not count');
           assert.equal((await h.service.getSellerLedgerBalance(seller)).availableBalance, 1176);
         } finally { await h.close(); }
       });
@@ -512,9 +538,15 @@ if (require.main === module)
           assert.equal((await h.withdraw()).status, 429);
           const [payout] = await h.payouts();
           assert.equal(payout.status, "failed");
-          const calls = h.provider.calls.length;
+          const transferCalls = () => h.provider.calls.filter((endpoint) =>
+            endpoint === "/v1/payment/create-intent" || endpoint === "/v1/payment/verify"
+          ).length;
+          const transfersBeforeWebhook = transferCalls();
           await h.webhook();
-          assert.equal(h.provider.calls.length, calls);
+          assert.equal(transferCalls(), transfersBeforeWebhook,
+            "completion webhook may verify escrow for campaign recovery but must not retry a bank transfer");
+          assert.equal(h.campaignFinishes.length, 2,
+            "buyer-confirmed campaign evidence is reconciled on the completion webhook");
           h.provider.mode = null; h.provider.minuteCalls = 0;
           assert.equal((await h.retry(payout.id)).status, 200);
           assert.equal(h.provider.verifies, 1);

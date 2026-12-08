@@ -1,6 +1,7 @@
 import { captureWebAnalyticsError, trackWebReliability } from "./analytics";
 import * as Sentry from "@sentry/nextjs";
 import { diagnosticMessage } from './diagnostics';
+import { installChunkLoadRecovery } from './chunk-recovery';
 import { configureDiagnostics, resetDiagnostics, recordDiagnostic, sanitizeDiagnosticBreadcrumb, setDiagnosticScreen, setDiagnosticState, diagnosticContext } from './reliability';
 import {
   errorOperations,
@@ -61,9 +62,9 @@ export function initializeWebSentry(runtime: Runtime): void {
       replaysOnErrorSampleRate: 0,
       maxBreadcrumbs: runtime === 'browser' ? 20 : 0,
       beforeBreadcrumb: runtime === 'browser' ? sanitizeDiagnosticBreadcrumb : () => null,
-      beforeSend: (event) => {
+      beforeSend: (event, hint) => {
         if (runtime === 'browser' && isInjectedBrowserError(event)) return null;
-        const safe = sanitizeSentryEvent(event, runtime === 'browser');
+        const safe = sanitizeSentryEvent(event, runtime === 'browser', hint?.originalException);
         const values = safe.exception?.values;
         if (runtime === 'browser' && values?.length) void trackWebReliability('app_error', {
           ...safe.tags,
@@ -116,14 +117,19 @@ export function setWebScreen(pathname: string): void {
 }
 
 export function startWebDiagnostics(): () => void {
-  if (typeof window === 'undefined' || typeof document === 'undefined' || process.env.NEXT_PUBLIC_TELEMETRY_DISABLED === 'true') return () => {};
+  if (typeof window === 'undefined' || typeof document === 'undefined') return () => {};
+  const stopChunkRecovery = installChunkLoadRecovery(window, reportWebRecoveryRequested);
+  if (process.env.NEXT_PUBLIC_TELEMETRY_DISABLED === 'true') return stopChunkRecovery;
   const update = () => {
     const state = setDiagnosticState(document.hidden ? 'hidden' : 'active');
     try { if (Sentry.getClient()) Sentry.setTag('app_state', state); } catch { /* Optional reporting. */ }
   };
   update();
   document.addEventListener('visibilitychange', update);
-  return () => document.removeEventListener('visibilitychange', update);
+  return () => {
+    document.removeEventListener('visibilitychange', update);
+    stopChunkRecovery();
+  };
 }
 
 export function reportWebAppStarted(): void {

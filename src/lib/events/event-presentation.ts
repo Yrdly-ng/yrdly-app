@@ -52,9 +52,10 @@ export function getEventDateInfo(value?: string | null) {
       day: "numeric",
       month: "short",
     }),
-    time: date.toLocaleTimeString("en-GB", {
-      hour: "2-digit",
+    time: date.toLocaleTimeString("en-NG", {
+      hour: "numeric",
       minute: "2-digit",
+      hour12: true,
     }),
   };
 }

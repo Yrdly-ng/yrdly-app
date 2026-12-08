@@ -5,15 +5,16 @@ const vm=require('node:vm');
 const ts=require('typescript');
 const {PGlite}=require('@electric-sql/pglite');
 
-async function fixture(outcome, debit=1176) {
+async function fixture(outcome, debit=1176, status='processing') {
  const db=new PGlite();
  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE TABLE users(id uuid PRIMARY KEY,is_admin boolean,payluk_customer_id text);
  CREATE TABLE payout_requests(id uuid PRIMARY KEY,seller_id uuid,amount numeric,status text,execution_stage text,payment_provider text,transaction_reference text,requested_at timestamptz,processed_at timestamptz,failure_reason text);
  CREATE TABLE notifications(user_id uuid,type text,title text,message text,related_id uuid,related_type text,is_read boolean,data jsonb);
  INSERT INTO users VALUES('00000000-0000-4000-8000-000000000001',false,'customer');
- INSERT INTO payout_requests VALUES('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1176,'processing','submitted','payluk','reference',now()-interval '1 hour',null,null);`);
+ INSERT INTO payout_requests VALUES('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001',1176,'${status}','submitted','payluk','reference',now()-interval '1 hour',now()-interval '1 hour',null);`);
  await db.exec(fs.readFileSync('supabase/migrations/20261022163313_reconcile_delayed_manual_withdrawals.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261202220000_reconcile_recent_completed_payluk_payouts.sql','utf8'));
  let historyReads=0;
  const admin={async rpc(name,args={}) {const values=Object.values(args);const q=await db.query(`SELECT ${name}(${values.map((_,i)=>'$'+(i+1)).join(',')}) AS value`,values);return {data:q.rows[0].value};},from(table){
   let payload, filters=[];const q={select(){return q},eq(k,v){filters.push([k,v]);return q},single(){return q},update(v){payload=v;return q},async then(resolve,reject){try{
@@ -47,6 +48,18 @@ for(const outcome of ['success','failed','error'])test('read-only reconciliation
 });
 test('untrusted provider debit never completes or releases a withdrawal',async()=>{
  const h=await fixture('success',2000);try{await h.run();assert.equal((await h.db.query('SELECT status FROM payout_requests')).rows[0].status,'processing');}finally{await h.close()}
+});
+test('completed payout is reversed to failed only when Payluk history confirms failure',async()=>{
+ const h=await fixture('failed',1176,'completed');try{
+  assert.equal(await h.run(),'failed');
+  assert.equal((await h.db.query('SELECT status FROM payout_requests')).rows[0].status,'failed');
+ }finally{await h.close()}
+});
+test('completed payout remains completed when provider history is pending',async()=>{
+ const h=await fixture('pending',1176,'completed');try{
+  assert.equal(await h.run(),'pending-review');
+  assert.equal((await h.db.query('SELECT status FROM payout_requests')).rows[0].status,'completed');
+ }finally{await h.close()}
 });
 test('manual reference change prevents stale reconciliation and private RPCs reject clients',async()=>{
  const h=await fixture('pending');try{

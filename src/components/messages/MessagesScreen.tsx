@@ -28,10 +28,10 @@ import { ConversationScreen } from "@/components/messages/ConversationScreen";
 
 import { getUserActivityStatus } from "@/lib/activity/online-status";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { getConversationType } from "@/lib/messages/conversation-context";
 
-const GREEN = "#82DB7E";
 
 type ConvType = "friend" | "marketplace" | "briefcase" | "event";
 type FilterTab = "all" | "friends" | "marketplace" | "business" | "events";
@@ -94,9 +94,8 @@ function ConversationItem({
       aria-pressed={isActive}
       onClick={(e) => onSelect(item.id, e)}
       className={cn(
-        "group flex w-full items-center gap-3.5 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring cursor-pointer transition-all hover:bg-white/5 border-l-4 border-transparent relative",
-        isUnread && "bg-[#82DB7E]/[0.03]",
-        isActive && "bg-[#82DB7E]/10 border-l-[#82DB7E]",
+        "group relative flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-container)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        isActive && "bg-[var(--yrdly-lime-tint)] hover:bg-[var(--yrdly-lime-tint)]",
       )}
     >
       {/* Avatar */}
@@ -111,7 +110,7 @@ function ConversationItem({
             unoptimized
           />
         ) : (
-          <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg font-yrdly-display bg-[#82DB7E]/10 text-[#82DB7E]">
+          <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg font-yrdly-display bg-[var(--yrdly-lime-tint)] text-[var(--yrdly-action)]">
             {item.participantName.charAt(0).toUpperCase()}
           </div>
         )}
@@ -120,8 +119,8 @@ function ConversationItem({
             role="img"
             aria-label={activity === "active" ? "Active" : "Away"}
             className={cn(
-              "absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[var(--yrdly-dark)]",
-              activity === "active" ? "bg-[#82DB7E]" : "bg-yellow-400",
+              "absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[var(--c-card)]",
+              activity === "active" ? "bg-[#2E9E55]" : "bg-[#E8A317]",
             )}
           />
         )}
@@ -143,10 +142,10 @@ function ConversationItem({
           </div>
           <span
             className={cn(
-              "text-xs font-mono flex-shrink-0",
+              "text-[13px] tabular-nums flex-shrink-0",
               isUnread
-                ? "text-foreground font-bold"
-                : "text-foreground/75",
+                ? "text-[var(--yrdly-action)] font-semibold"
+                : "text-[var(--yrdly-label)]",
             )}
           >
             {timeLabel(item.timestamp)}
@@ -156,18 +155,18 @@ function ConversationItem({
         <div className="flex items-center justify-between gap-2">
           <p
             className={cn(
-              "text-sm truncate font-yrdly-body",
+              "text-sm truncate",
               isUnread
                 ? "text-foreground font-medium"
-                : "text-foreground/75",
+                : "text-[var(--yrdly-label)]",
             )}
           >
             {item.lastMessage}
           </p>
           {isUnread && (
             <span
-              className="px-1.5 py-0.2 min-w-[18px] h-4 rounded-full text-[10px] font-bold flex items-center justify-center text-black flex-shrink-0"
-              style={{ backgroundColor: GREEN }}
+              aria-label={`${item.unreadCount} unread`}
+              className="flex h-5 min-w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--yrdly-action)] px-1.5 text-[11px] font-bold text-white"
             >
               {item.unreadCount}
             </span>
@@ -175,12 +174,24 @@ function ConversationItem({
         </div>
 
         {item.context?.itemTitle && (
-          <div className="flex items-center gap-1 mt-1 text-xs text-foreground/75">
-            <ShoppingBag size={11} />
+          <div className="mt-1 flex items-center gap-1 text-[13px] text-[var(--yrdly-label)]">
+            <ShoppingBag size={12} className="shrink-0" />
             <span className="truncate">{item.context.itemTitle}</span>
           </div>
         )}
       </div>
+
+      {/* What the chat is about, at a glance */}
+      {item.context?.itemTitle && item.context.itemImage && item.context.itemImage !== item.participantAvatar && (
+        <Image
+          src={item.context.itemImage}
+          alt=""
+          width={44}
+          height={44}
+          className="h-11 w-11 flex-shrink-0 rounded-lg object-cover"
+          unoptimized
+        />
+      )}
     </button>
   );
 }
@@ -205,7 +216,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
 
   const [friends, setFriends] = useState<
-    { id: string; name: string; avatar_url: string }[]
+    { id: string; name: string; username?: string | null; avatar_url: string | null }[]
   >([]);
   const [friendsLoading, setFriendsLoading] = useState(false);
   const [isNewMessageOpen, setIsNewMessageOpen] = useState(false);
@@ -231,99 +242,77 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
         .from("conversations")
         .select("*")
         .contains("participant_ids", [user.id])
-        .neq("type", "group")
         .order("updated_at", { ascending: false });
 
       if (error || !data) return;
+      const conversationIds = data.map((conversation: any) => conversation.id);
 
-      const { data: unreadData } = await supabase
-        .from("messages")
-        .select("conversation_id, read_by, sender_id")
-        .neq("sender_id", user.id)
-        .in(
-          "conversation_id",
-          data.map((c: any) => c.id),
-        );
+      const { data: unreadData } = conversationIds.length
+        ? await supabase.from("messages")
+            .select("conversation_id, read_by, sender_id, message_type, deleted_for_everyone_at")
+            .neq("sender_id", user.id)
+            .in("conversation_id", conversationIds)
+        : { data: [] as any[] };
 
       const unreadCounts = (unreadData || [])
-        .filter((curr: any) => !curr.read_by?.includes(user.id))
+        .filter((curr: any) => curr.message_type !== "system" && !curr.deleted_for_everyone_at && !curr.read_by?.includes(user.id))
         .reduce((acc: Record<string, number>, curr: any) => {
           acc[curr.conversation_id] = (acc[curr.conversation_id] || 0) + 1;
           return acc;
         }, {});
 
-      const otherUserIds = Array.from(
-        new Set(
-          data
-            .map((c: any) =>
-              c.participant_ids?.find((id: string) => id !== user.id),
-            )
-            .filter(Boolean),
-        ),
-      ) as string[];
+      const profileIds = Array.from(new Set(
+        data
+          .map((conversation: any) => conversation.participant_ids?.find((id: string) => id !== user.id))
+          .filter(Boolean),
+      )) as string[];
 
-      let usersMap = new Map();
-      if (otherUserIds.length > 0) {
+      let usersMap = new Map<string, any>();
+      if (profileIds.length > 0) {
         const { data: usersData } = await supabase
           .from("public_profiles")
-          .select(
-            "id, name, username, avatar_url, phone_verified, is_online, last_seen",
-          )
-          .in("id", otherUserIds);
-
-        if (usersData) {
-          usersMap = new Map(usersData.map((u: any) => [u.id, u]));
-        }
+          .select("id, name, username, avatar_url, phone_verified, is_online, last_seen")
+          .in("id", profileIds);
+        if (usersData) usersMap = new Map(usersData.map((profile: any) => [profile.id, profile]));
       }
 
       const formatted: Conversation[] = data
-        .filter(
-          (c: any) =>
-            !c.deleted_by?.includes(user.id) || (unreadCounts[c.id] || 0) > 0,
-        )
-        .map((c: any) => {
-          const otherId = c.participant_ids?.find(
-            (id: string) => id !== user.id,
-          );
-          const otherUser = usersMap.get(otherId);
-
-          const convType = getConversationType(c);
-
-          const isBiz = convType === "briefcase" || !!c.business_id;
+        .filter((conversation: any) => !conversation.deleted_by?.includes(user.id) || (unreadCounts[conversation.id] || 0) > 0)
+        .map((conversation: any) => {
+          const otherId = conversation.participant_ids?.find((id: string) => id !== user.id);
+          const otherUser = otherId ? usersMap.get(otherId) : null;
+          const convType: ConvType = getConversationType(conversation);
+          const isBiz = convType === "briefcase" || !!conversation.business_id;
           const participantName = isBiz
-            ? c.business_name || c.item_title || otherUser?.name || "Business"
-            : otherUser?.name || c.item_title || "Neighbour";
+            ? conversation.business_name || conversation.item_title || otherUser?.name || "Business"
+            : otherUser?.name || conversation.item_title || "Neighbour";
           const participantAvatar =
-            isBiz && (c.business_image || c.item_image)
-              ? c.business_image || c.item_image
-              : otherUser?.avatar_url &&
-                  !otherUser.avatar_url.startsWith("file://")
+            isBiz && (conversation.business_image || conversation.item_image)
+              ? conversation.business_image || conversation.item_image
+              : otherUser?.avatar_url && !otherUser.avatar_url.startsWith("file://")
                 ? otherUser.avatar_url
                 : null;
 
-          const isVerified = !!otherUser?.phone_verified;
-
           return {
-            id: c.id,
+            id: conversation.id,
             type: convType,
             participantId: otherId || "",
             participantName,
             participantAvatar,
-            lastMessage: c.last_message_text || c.last_message || "Tap to chat",
-            timestamp: c.updated_at || c.created_at,
-            unreadCount: unreadCounts[c.id] || 0,
-            isVerified,
+            lastMessage: conversation.last_message_text || conversation.last_message || "Tap to chat",
+            timestamp: conversation.last_message_timestamp || conversation.updated_at || conversation.created_at,
+            unreadCount: unreadCounts[conversation.id] || 0,
+            isVerified: !!otherUser?.phone_verified,
             isOnline: !!otherUser?.is_online,
             lastSeen: otherUser?.last_seen || null,
-            context:
-              c.item_title || c.item_id || c.business_name
-                ? {
-                    itemId: c.item_id,
-                    itemTitle: c.item_title || c.business_name,
-                    itemImage: c.item_image || c.business_image,
-                    itemPrice: c.item_price,
-                  }
-                : undefined,
+            context: (conversation.item_title || conversation.item_id || conversation.business_name)
+              ? {
+                  itemId: conversation.item_id,
+                  itemTitle: conversation.item_title || conversation.business_name,
+                  itemImage: conversation.item_image || conversation.business_image,
+                  itemPrice: conversation.item_price,
+                }
+              : undefined,
           };
         });
 
@@ -416,9 +405,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
     e.stopPropagation();
     if (!user) return;
     if (
-      !confirm(
-        "Are you sure you want to delete this conversation? This action cannot be undone.",
-      )
+      !confirm("Are you sure you want to delete this conversation? This action cannot be undone.")
     )
       return;
 
@@ -428,18 +415,15 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
         .select("deleted_by")
         .eq("id", conversationId)
         .single();
-
       if (error) throw error;
-
       const currentDeletedBy = data.deleted_by || [];
       if (!currentDeletedBy.includes(user.id)) {
-        const newDeletedBy = [...currentDeletedBy, user.id];
         const { error: updateError } = await supabase
           .from("conversations")
-          .update({ deleted_by: newDeletedBy })
+          .update({ deleted_by: [...currentDeletedBy, user.id] })
           .eq("id", conversationId);
-
         if (updateError) throw updateError;
+      }
 
         setConversations((prev) => prev.filter((c) => c.id !== conversationId));
         if (selectedConvId === conversationId) {
@@ -449,7 +433,6 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           }
         }
         toast({ title: "Conversation deleted" });
-      }
     } catch (e) {
       console.error("Failed to delete conversation", e);
       toast({ title: "Failed to delete conversation", variant: "destructive" });
@@ -462,17 +445,20 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
     const loadFriends = async () => {
       setFriendsLoading(true);
       try {
-        const { data: userData } = await supabase
-          .from("users")
-          .select("friends")
-          .eq("id", user.id)
-          .single();
-        const friendIds = userData?.friends || [];
-        if (friendIds.length > 0) {
-          const { data: friendsData } = await supabase
+        const [{ data: following, error: followingError }, { data: followers, error: followersError }] = await Promise.all([
+          supabase.from("followers").select("following_id").eq("follower_id", user.id),
+          supabase.from("followers").select("follower_id").eq("following_id", user.id),
+        ]);
+        if (followingError) throw followingError;
+        if (followersError) throw followersError;
+        const followerIds = new Set((followers || []).map((row: any) => row.follower_id));
+        const mutualIds = (following || []).map((row: any) => row.following_id).filter((id: string) => followerIds.has(id));
+        if (mutualIds.length > 0) {
+          const { data: friendsData, error: friendsError } = await supabase
             .from("public_profiles")
-            .select("id, name, avatar_url")
-            .in("id", friendIds);
+            .select("id, name, username, avatar_url")
+            .in("id", mutualIds);
+          if (friendsError) throw friendsError;
           setFriends(friendsData || []);
         } else {
           setFriends([]);
@@ -558,7 +544,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                   setSearching(false);
                   setSearchQuery("");
                 }}
-                className="text-sm font-semibold text-[#82DB7E] hover:opacity-80"
+                className="text-sm font-semibold text-[var(--yrdly-action)] hover:opacity-80"
               >
                 Cancel
               </button>
@@ -566,14 +552,11 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           ) : (
             <>
               <div className="flex items-center gap-2.5">
-                <h1 className="text-2xl font-extrabold text-foreground font-yrdly-display">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground font-yrdly-display">
                   Messages
                 </h1>
                 {totalUnread > 0 && (
-                  <span
-                    className="px-2 py-0.5 rounded-full text-xs font-bold text-black"
-                    style={{ backgroundColor: GREEN }}
-                  >
+                  <span className="rounded-full bg-[var(--yrdly-action)] px-2 py-0.5 text-xs font-bold text-white">
                     {totalUnread}
                   </span>
                 )}
@@ -584,7 +567,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                   type="button"
                   aria-label="Search messages"
                   onClick={() => setSearching(true)}
-                  className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center text-foreground hover:bg-white/5 transition-all"
+                  className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full flex items-center justify-center text-foreground hover:bg-[var(--surface-container)] transition-all"
                 >
                   <Search className="w-4 h-4" />
                 </button>
@@ -597,8 +580,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                     <button
                       type="button"
                       aria-label="New message"
-                      className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full flex items-center justify-center text-black font-bold transition-all hover:opacity-90"
-                      style={{ backgroundColor: GREEN }}
+                      className="h-11 w-11 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full flex items-center justify-center bg-primary text-primary-foreground transition-all hover:opacity-90"
                     >
                       <Plus className="w-5 h-5" />
                     </button>
@@ -630,7 +612,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                               <AvatarImage
                                 src={friend.avatar_url || "/placeholder.svg"}
                               />
-                              <AvatarFallback className="bg-primary text-black font-bold font-yrdly-display text-xs">
+                              <AvatarFallback className="bg-primary text-primary-foreground font-bold font-yrdly-display text-xs">
                                 {friend.name?.charAt(0) || "?"}
                               </AvatarFallback>
                             </Avatar>
@@ -665,7 +647,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
                     className={cn(
                       "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all border flex-shrink-0",
                       active
-                        ? "bg-[#82DB7E]/10 border-[#82DB7E]/30 text-[#82DB7E] font-bold"
+                        ? "bg-[#82DB7E]/10 border-[#82DB7E]/30 text-[var(--yrdly-action)] font-bold"
                         : "bg-transparent border-[var(--yrdly-glass-border)] text-foreground/75 hover:text-foreground",
                     )}
                   >
@@ -695,27 +677,13 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
               ))}
             </div>
           ) : filteredConversations.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full px-6 text-center gap-4">
-              <div className="w-16 h-16 rounded-3xl bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center">
-                <MessageSquare className="w-8 h-8 text-[#82DB7E]" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold font-yrdly-display text-foreground mb-1">
-                  No messages yet
-                </h3>
-                <p className="text-xs text-muted-foreground max-w-xs">
-                  Say hello to someone in your neighbourhood.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => router.push("/explore")}
-                className="px-5 py-2.5 rounded-full font-bold text-xs text-black transition-opacity hover:opacity-90"
-                style={{ backgroundColor: GREEN }}
-              >
-                Start a Conversation
-              </button>
-            </div>
+            <EmptyState
+              icon={<MessageSquare className="h-6 w-6" />}
+              title="No messages yet"
+              body="Say hello to a neighbour, or message a seller about something you like."
+              action={{ label: "Find neighbours", onClick: () => router.push("/explore") }}
+              className="h-full justify-center"
+            />
           ) : (
             filteredConversations.map((item) => (
               <ConversationItem
@@ -750,7 +718,7 @@ export function MessagesScreen({ initialConvId }: MessagesScreenProps) {
           />
         ) : (
           <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-[var(--yrdly-dark)]">
-            <div className="w-20 h-20 rounded-3xl bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center mb-4 text-[#82DB7E]">
+            <div className="w-20 h-20 rounded-3xl bg-surface border border-[var(--yrdly-glass-border)] flex items-center justify-center mb-4 text-[var(--yrdly-action)]">
               <MessageSquare className="w-10 h-10" />
             </div>
             <h2 className="text-xl font-bold font-yrdly-display text-foreground mb-1">

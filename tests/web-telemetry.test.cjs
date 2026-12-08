@@ -224,6 +224,47 @@ test("PostHog payload scrubbing drops private properties and unexpected events",
   );
 });
 
+test("web vitals are captured with bounded metric fields and normalized route only", async () => {
+  const r = runtime();
+  const a = r.load("analytics");
+  await a.initializeWebAnalytics();
+  assert.equal(r.analyticsOptions.capture_performance.web_vitals, true);
+  assert.equal(r.analyticsOptions.capture_performance.network_timing, false);
+  assert.equal(r.analyticsOptions.capture_performance.web_vitals_attribution, false);
+  const safe = r.analyticsOptions.before_send({
+    event: "$web_vitals",
+    properties: {
+      $pathname: "/businesses/123",
+      $current_url: "https://app.yrdly.ng/businesses/123?gclid=private-click",
+      $web_vitals_metric_name: "LCP",
+      $web_vitals_metric_value: 2800,
+      $web_vitals_metric_rating: "needs-improvement",
+      $web_vitals_metric_delta: 200,
+      $web_vitals_metric_navigation_type: "navigate",
+      $web_vitals_LCP_value: 2800,
+      $web_vitals_LCP_rating: "needs-improvement",
+      $web_vitals_LCP_event: { element: "private DOM" },
+      email: "private@example.com",
+      secret: "private",
+    },
+  });
+  assert.equal(safe.event, "$web_vitals");
+  assert.equal(safe.properties.$pathname, "/businesses/[businessId]");
+  assert.equal(safe.properties.$current_url, "https://app.yrdly.ng/businesses/[businessId]");
+  assert.equal(safe.properties.$web_vitals_metric_name, "LCP");
+  assert.equal(safe.properties.$web_vitals_metric_value, 2800);
+  assert.equal(safe.properties.$web_vitals_metric_rating, "needs-improvement");
+  assert.equal(safe.properties.$web_vitals_LCP_value, 2800);
+  assert.equal(safe.properties.$web_vitals_LCP_event, undefined);
+  assert.equal(safe.properties.email, undefined);
+  assert.equal(safe.properties.secret, undefined);
+  assert.doesNotMatch(JSON.stringify(safe), /private|gclid|123/);
+  assert.equal(r.analyticsOptions.before_send({
+    event: "$web_vitals",
+    properties: { $web_vitals_metric_name: "custom", $web_vitals_metric_value: 3, email: "private" },
+  }), null);
+});
+
 test("ad campaign labels survive pageview scrubbing without raw URLs or click IDs", async () => {
   const r = runtime();
   await r.load("analytics").initializeWebAnalytics();
@@ -345,6 +386,11 @@ test('Sentry preserves safe runtime categories without forwarding the original e
   const r = runtime();
   r.load('sentry').initializeWebSentry('browser');
   const cases = [
+    ['Google Maps script failed to load', 'Google Maps script failed to load'],
+    ['private is not a function', 'Non-callable value invoked'],
+    ['private is not defined', 'JavaScript identifier unavailable'],
+    ["Can't find variable: gtag", 'JavaScript identifier unavailable: gtag'],
+    ['google is not defined', 'JavaScript identifier unavailable: google'],
     ['Maximum call stack size exceeded', 'JavaScript stack overflow'],
     ["Cannot read properties of undefined (reading 'private')", 'Undefined property access'],
     ["Cannot read properties of null (reading 'private')", 'Null property access'],
@@ -361,6 +407,30 @@ test('Sentry preserves safe runtime categories without forwarding the original e
   }
   r.load('sentry').captureWebError({ message: 'Loading chunk 123 failed. https://private.invalid' });
   assert.equal(r.calls.find(([name]) => name === 'exception')[1].message, 'Application chunk unavailable');
+});
+
+test('Sentry explains unknown errors using only allowlisted operation and screen context', () => {
+  const r = runtime();
+  r.load('sentry').initializeWebSentry('browser');
+  const beforeSend = r.sentryOptions.beforeSend;
+  for (const [tags, type, expected] of [
+    [{ operation: 'notification.actor', error_code: '42501' }, 'Error', 'Error in notification.actor: cause unclassified'],
+    [{ operation: 'private', screen: '/map' }, 'TypeError', 'TypeError in /map: cause unclassified'],
+    [{ operation: 'private', screen: '/private' }, 'private', 'Error: cause unclassified'],
+  ]) {
+    const safe = beforeSend({ tags, exception: { values: [{ type, value: 'private.person@example.invalid' }] } });
+    assert.equal(safe.exception.values[0].value, expected);
+    assert.equal(safe.tags.error_code, tags.error_code);
+    assert.equal(beforeSend(safe).exception.values[0].value, expected);
+    assert.doesNotMatch(JSON.stringify(safe), /private/);
+  }
+  const maps = beforeSend({ exception: { values: [{
+    type: 'Error', value: 'private', stacktrace: { frames: [
+      { filename: 'https://maps.googleapis.com/maps/api/js?key=private', lineno: 42 },
+    ] },
+  }] } });
+  assert.equal(maps.exception.values[0].value, 'Error in Google Maps runtime: cause unclassified');
+  assert.doesNotMatch(JSON.stringify(maps), /private/);
 });
 
 test("SDK failures cannot break actions or error handling", async () => {

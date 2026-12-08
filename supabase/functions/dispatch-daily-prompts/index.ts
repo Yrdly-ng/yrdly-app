@@ -85,6 +85,14 @@ serve(async(req:Request)=>{
   if(promptError)return reply({error:'Question lookup failed'},{status:503});
   if(!prompt)return reply({skipped:'no_approved_question'});
 
+  // The shared admin calendar is the source of truth. Never send a Prompt
+  // reminder on a Challenge day (or on a date with no selected activity).
+  const {data:slot,error:slotError}=await admin.from('daily_engagement_schedule')
+    .select('activity_type,prompt_id').eq('engagement_date',now.date).eq('status','scheduled').maybeSingle();
+  if(slotError)return reply({error:'Daily engagement schedule lookup failed'},{status:503});
+  if(slot?.activity_type!=='prompt'||slot.prompt_id!==prompt.id)
+    return reply({skipped:'not_the_selected_daily_activity',date:now.date});
+
   const counters={scanned:0,considered:0,reserved:0,submitted:0,skipped:0,uncertain:0};
   let cursor:string|null=null;
   let hasMore=false;

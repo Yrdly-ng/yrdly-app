@@ -1,3 +1,4 @@
+import { reportGoogleConversion } from '@/lib/attribution/google-measurement';
 import { clientFeedState } from "@/lib/activity/client-feed-state";
 import { authenticatedFetch } from "@/lib/auth/authenticated-fetch";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -13,6 +14,11 @@ import { useToast } from "./use-toast";
 import { reverseGeocode, UNMATCHED_LOCATION } from "@/lib/location/geocoding-service";
 
 import { LocationFilter } from "@/contexts/LocationContext";
+import {
+  mergeFeedPage,
+  toFeedEvent,
+  type FeedEventRow,
+} from "@/lib/feed/feed-events";
 
 const PAGE_SIZE = 10;
 
@@ -89,6 +95,61 @@ export const usePosts = (filter?: LocationFilter | null) => {
     return query;
   }, [filterState, filterLga, filterWard]);
 
+  // Upcoming published events in the same area (online events count everywhere). They are
+  // shown in the feed beside posts, as they are on the phone app.
+  const blockedRef = useRef<string[]>([]);
+  blockedRef.current = profile?.blocked_users ?? [];
+  const fetchEvents = useCallback(
+    async (before: string | null) => {
+      let query = supabase
+        .from("events")
+        .select(
+          `
+          *,
+          organizer:public_profiles!events_organizer_id_fkey(
+            id,
+            name,
+            avatar_url,
+            location,
+            created_at,
+            phone_verified
+          )
+        `,
+        )
+        .eq("status", "PUBLISHED")
+        .eq("is_archived", false)
+        .eq("moderation_status", "approved")
+        .or(
+          `end_time.gte.${new Date().toISOString()},and(end_time.is.null,start_time.gte.${new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()})`,
+        );
+      const clauses: string[] = [];
+      for (const [field, value] of [
+        ["state", filterState],
+        ["lga", filterLga],
+        ["ward", filterWard],
+      ] as const) {
+        if (value) clauses.push(`${field}.eq.${JSON.stringify(value)}`);
+      }
+      if (clauses.length) {
+        query = query.or(`and(${clauses.join(",")}),location_online.eq.true`);
+      }
+      if (before) query = query.lt("created_at", before);
+      const { data, error } = await query
+        .order("created_at", { ascending: false })
+        .limit(PAGE_SIZE);
+      // A failed events lookup must not blank the feed: show posts alone.
+      if (error || !data) return { events: [] as Post[], fetched: 0 };
+      const blocked = blockedRef.current;
+      return {
+        events: (data as FeedEventRow[])
+          .filter((event) => !blocked.includes(event.organizer_id))
+          .map(toFeedEvent),
+        fetched: data.length,
+      };
+    },
+    [filterState, filterLga, filterWard],
+  );
+
   // Manually triggered — call this from a "Load more" button. Does not
   // fire on its own (no scroll listener), so nothing loads until the
   // user asks for it.
@@ -101,32 +162,37 @@ export const usePosts = (filter?: LocationFilter | null) => {
         query = query.lt("timestamp", oldestTimestampRef.current);
       }
 
-      const { data, error } = await query
-        .order("timestamp", { ascending: false })
-        .limit(PAGE_SIZE);
+      const [{ data, error }, eventsPage] = await Promise.all([
+        query.order("timestamp", { ascending: false }).limit(PAGE_SIZE),
+        fetchEvents(oldestTimestampRef.current),
+      ]);
 
       if (error || !data) {
         setLoadingMore(false);
         return;
       }
 
-      if (data.length > 0) {
-        oldestTimestampRef.current = (data[data.length - 1] as Post)
-          .timestamp as unknown as string;
+      const page = mergeFeedPage(
+        data as Post[],
+        eventsPage.events,
+        PAGE_SIZE,
+        data.length,
+        eventsPage.fetched,
+      );
+      if (page.items.length > 0) {
+        if (page.cursor) oldestTimestampRef.current = page.cursor;
         setPosts((prev) => {
           const existingIds = new Set(prev.map((p) => p.id));
-          const deduped = (data as Post[]).filter(
-            (p) => !existingIds.has(p.id),
-          );
+          const deduped = page.items.filter((p) => !existingIds.has(p.id));
           return [...prev, ...deduped];
         });
       }
 
-      setHasMore(data.length === PAGE_SIZE);
+      setHasMore(page.hasMore);
     } finally {
       setLoadingMore(false);
     }
-  }, [buildBaseQuery, hasMore, loadingMore]);
+  }, [buildBaseQuery, fetchEvents, hasMore, loadingMore]);
 
   useEffect(() => {
     // Reset pagination whenever the filter changes (new location = new list)
@@ -145,9 +211,10 @@ export const usePosts = (filter?: LocationFilter | null) => {
       try {
         const query = buildBaseQuery();
 
-        const { data, error } = await query
-          .order("timestamp", { ascending: false })
-          .limit(PAGE_SIZE);
+        const [{ data: postRows, error }, eventsPage] = await Promise.all([
+          query.order("timestamp", { ascending: false }).limit(PAGE_SIZE),
+          fetchEvents(null),
+        ]);
 
         if (error) {
           setLoading(false);
@@ -155,6 +222,14 @@ export const usePosts = (filter?: LocationFilter | null) => {
         }
 
         if (!active) return;
+        const page = mergeFeedPage(
+          (postRows || []) as Post[],
+          eventsPage.events,
+          PAGE_SIZE,
+          postRows?.length || 0,
+          eventsPage.fetched,
+        );
+        const data = page.items;
         setPosts((previous) =>
           snapshot
             ? Array.from(
@@ -172,11 +247,8 @@ export const usePosts = (filter?: LocationFilter | null) => {
               )
             : (data as Post[]),
         );
-        if (!snapshot && data && data.length > 0) {
-          oldestTimestampRef.current = (data[data.length - 1] as Post)
-            .timestamp as unknown as string;
-        }
-        if (!snapshot) setHasMore((data?.length || 0) === PAGE_SIZE);
+        if (!snapshot && page.cursor) oldestTimestampRef.current = page.cursor;
+        if (!snapshot) setHasMore(page.hasMore);
         setLoading(false);
       } catch (error) {
         setLoading(false);
@@ -715,6 +787,7 @@ export const usePosts = (filter?: LocationFilter | null) => {
           if (!createdBusiness)
             throw new Error("Business was saved without returning an ID.");
           savedBusinessId = createdBusiness.id;
+          reportGoogleConversion('business_created', createdBusiness.id);
           void trackWebBusinessProfileCreated(user.id);
           toast({
             title: "Success",

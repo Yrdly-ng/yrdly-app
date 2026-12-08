@@ -8,7 +8,6 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/use-supabase-auth';
 import { PushNotificationManager } from '@/components/notifications/PushNotificationManager';
 import Image from 'next/image';
-import { APIProvider } from '@vis.gl/react-google-maps';
 import { UserProfileDialog } from '@/components/profile/UserProfileDialog';
 import type { User } from '@/types';
 import { ServiceWorkerRegistration } from '@/components/providers/ServiceWorkerRegistration';
@@ -30,19 +29,20 @@ function ProtectedLayout({ children }: { children: React.ReactNode }) {
   useActivityTracking();
 
 
+  const isPublicProfile = /^\/profile\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(pathname);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !user && !isPublicProfile) {
       const next = typeof window === 'undefined' ? pathname : `${pathname}${window.location.search}`;
       router.replace(`/login?next=${encodeURIComponent(next)}`);
     }
-  }, [user, loading, router, pathname]);
+  }, [user, loading, router, pathname, isPublicProfile]);
 
   // Only block on the auth check itself (user), not on profile.
   // Profile is allowed to arrive after first paint so the app shell
   // (Topbar, nav, page skeletons) doesn't sit behind a blank screen
   // waiting on a second/third sequential fetch.
-  if (loading || !user) {
+  if (loading || (!user && !isPublicProfile)) {
     return (
       <div className="flex h-[100dvh] w-screen items-center justify-center bg-background">
         <Image
@@ -56,6 +56,9 @@ function ProtectedLayout({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+
+  // Shared profile pages remain readable without an authenticated session.
+  if (!user && isPublicProfile) return <>{children}</>;
 
   const handleProfileClick = () => {
     if (profile) setProfileUser(profile as User);
@@ -85,17 +88,15 @@ export default function AppLayout({
 }) {
   return (
     <FriendshipProvider>
-      <Script
-        src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7576498244677518"
-        strategy="afterInteractive"
-        crossOrigin="anonymous"
-      />
       <LocationProvider>
-        <APIProvider apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY!} libraries={['places']}>
-          <ProtectedLayout>
-            {children}
-          </ProtectedLayout>
-        </APIProvider>
+        <Script
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7576498244677518"
+          strategy="afterInteractive"
+          crossOrigin="anonymous"
+        />
+        <ProtectedLayout>
+          {children}
+        </ProtectedLayout>
       </LocationProvider>
     </FriendshipProvider>
   );

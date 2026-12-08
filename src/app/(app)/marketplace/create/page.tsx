@@ -1,13 +1,14 @@
 "use client";
 
 import { authenticatedFetch } from '@/lib/auth/authenticated-fetch';
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { usePosts } from "@/hooks/use-posts";
 import { useCategories } from "@/hooks/use-categories";
 import { supabase } from "@/lib/supabase/supabase";
+import { StorageService } from "@/lib/media/storage-service";
 import { ModerationService } from "@/lib/moderation/moderation-service";
 import { LocationInput, StructuredLocation } from "@/components/location/LocationInput";
 import { useToast } from "@/hooks/use-toast";
@@ -32,7 +33,7 @@ import { cn } from "@/lib/shared/utils";
 import { MIN_PAID_PRICE } from "@/lib/shared/constants";
 import { isPaidPrice, MINIMUM_PRICE_MESSAGE } from "@/lib/marketplace/price-policy";
 
-const STEPS = ["Photos", "Details", "Description", "Review"];
+const STEPS = ["Photos", "Details", "About", "Review"];
 const CONDITIONS = ["New", "Used – Like New", "Used – Good", "Fair"];
 
 export default function CreateMarketplaceListingPage() {
@@ -43,6 +44,10 @@ export default function CreateMarketplaceListingPage() {
   const { categories, loading: categoriesLoading } = useCategories("marketplace");
 
   const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   // Form State
   const [listingType, setListingType] = useState<"For Sale" | "Giveaway">("For Sale");
@@ -79,6 +84,13 @@ export default function CreateMarketplaceListingPage() {
   // Image State
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [coverIndex, setCoverIndex] = useState(0);
+  const coverFile = imageFiles[coverIndex] || imageFiles[0];
+  const coverPreviewUrl = useMemo(() => (coverFile ? URL.createObjectURL(coverFile) : null), [coverFile]);
+  useEffect(() => {
+    return () => {
+      if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+    };
+  }, [coverPreviewUrl]);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Submission State
@@ -149,13 +161,12 @@ export default function CreateMarketplaceListingPage() {
         const safeName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9._-]/g, '');
         const path = `${user.id}/${Date.now()}_${i}_${safeName}`;
 
-        const { error: uploadErr } = await supabase.storage
-          .from("post-images")
-          .upload(path, file, { contentType: file.type || "image/jpeg", cacheControl: "604800", upsert: false });
-
+        const { data: uploaded, error: uploadErr } = await StorageService.uploadFile(
+          "post-images", path, file, { cacheControl: "604800" },
+        );
         if (uploadErr) throw uploadErr;
 
-        const { data: pubData } = supabase.storage.from("post-images").getPublicUrl(path);
+        const { data: pubData } = supabase.storage.from("post-images").getPublicUrl(uploaded.path);
         if (pubData?.publicUrl) {
           uploadedImageUrls.push(pubData.publicUrl);
         }
@@ -207,6 +218,8 @@ export default function CreateMarketplaceListingPage() {
       const { data: newPost, error: insertErr } = await authenticatedFetch('/api/posts', { post: postPayload });
 
       if (insertErr) throw insertErr;
+      // The server's moderation result, not the client precheck, determines visibility.
+      modStatus = newPost?.moderation_status === "approved" ? "approved" : "pending";
 
       // 5. Insert into moderation_queue if flagged
 
@@ -217,6 +230,14 @@ export default function CreateMarketplaceListingPage() {
       setPosted(true);
 
       if (refreshPosts) refreshPosts();
+      // Open the new listing so the seller can check and share it at once.
+      if (modStatus === "pending" || !newPost?.id) {
+        toast({ title: "Sent for review", description: "Your listing will appear once a moderator approves it." });
+        router.replace("/marketplace");
+      } else {
+        toast({ title: "Listing published" });
+        router.replace(`/marketplace/${newPost.id}`);
+      }
     } catch (err: any) {
       setPosting(false);
       setUploadProgress(0);
@@ -229,43 +250,10 @@ export default function CreateMarketplaceListingPage() {
     }
   };
 
-  // ── Success State Screen ──────────────────────────────────────────
   if (posted) {
-    if (moderationStatus === "pending") {
-      return (
-        <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
-            <Clock className="w-8 h-8 text-amber-500" />
-          </div>
-          <h1 className="text-2xl font-bold font-sans text-foreground mb-2">Sent for Moderation</h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            Your listing was flagged and sent for admin review. It will appear in the marketplace once approved.
-          </p>
-          <Button
-            onClick={() => router.push("/marketplace")}
-            className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
-          >
-            Back to Marketplace
-          </Button>
-        </div>
-      );
-    }
-
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-        <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4">
-          <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-        </div>
-        <h1 className="text-2xl font-bold font-sans text-foreground mb-2">Listing Published!</h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          Your item is now live in your local neighborhood marketplace.
-        </p>
-        <Button
-          onClick={() => router.push("/marketplace")}
-          className="rounded-full px-8 bg-primary text-foreground font-sans font-bold hover:bg-primary/90"
-        >
-          View Marketplace
-        </Button>
+      <div className="flex min-h-[80vh] items-center justify-center" aria-live="polite">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Opening" />
       </div>
     );
   }
@@ -309,7 +297,7 @@ export default function CreateMarketplaceListingPage() {
                   className={cn(
                     "flex-1 text-center py-2 text-xs font-bold font-sans rounded-xl transition-colors cursor-pointer border",
                     step === idx
-                      ? "bg-primary text-foreground border-primary"
+                      ? "bg-primary text-primary-foreground border-primary"
                       : idx < step
                       ? "bg-secondary text-secondary-foreground border-transparent hover:border-border"
                       : "bg-muted/30 text-muted-foreground border-transparent"
@@ -347,7 +335,7 @@ export default function CreateMarketplaceListingPage() {
                         className="object-cover"
                       />
                       {coverIndex === idx && (
-                        <div className="absolute top-2 left-2 bg-primary text-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                        <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
                           Cover
                         </div>
                       )}
@@ -393,7 +381,7 @@ export default function CreateMarketplaceListingPage() {
                     }
                     setStep(1);
                   }}
-                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                  className="w-full rounded-full py-6 font-sans font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
                 >
                   Continue to Details
                   <ChevronRight className="w-5 h-5 ml-1" />
@@ -416,7 +404,7 @@ export default function CreateMarketplaceListingPage() {
                     onClick={() => setListingType("For Sale")}
                     className={cn(
                       "flex-1 py-2.5 rounded-full text-sm font-bold font-sans transition-all",
-                      listingType === "For Sale" ? "bg-primary text-foreground shadow" : "text-muted-foreground"
+                      listingType === "For Sale" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"
                     )}
                   >
                     For Sale
@@ -487,7 +475,7 @@ export default function CreateMarketplaceListingPage() {
                           className={cn(
                             "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                             subCategory === cat.name
-                              ? "bg-primary text-foreground border-primary"
+                              ? "bg-primary text-primary-foreground border-primary"
                               : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary"
                           )}
                         >
@@ -510,7 +498,7 @@ export default function CreateMarketplaceListingPage() {
                         className={cn(
                           "min-h-11 px-3.5 py-2 rounded-full text-sm font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                           condition === cond
-                            ? "bg-primary text-foreground border-primary"
+                            ? "bg-primary text-primary-foreground border-primary"
                             : "bg-secondary/50 text-secondary-foreground border-border hover:bg-secondary"
                         )}
                       >
@@ -541,7 +529,7 @@ export default function CreateMarketplaceListingPage() {
                       }
                       setStep(2);
                     }}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Continue
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -602,7 +590,7 @@ export default function CreateMarketplaceListingPage() {
                   </Button>
                   <Button
                     onClick={() => setStep(3)}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     Review Listing
                     <ChevronRight className="w-5 h-5 ml-1" />
@@ -619,7 +607,13 @@ export default function CreateMarketplaceListingPage() {
                   <p className="text-sm text-muted-foreground">Review your listing card details before publishing.</p>
                 </div>
 
-                <section aria-label="Listing summary" className="space-y-3 rounded-2xl border border-border bg-card p-4 md:hidden">
+                <section aria-label="Listing summary" className="space-y-3 overflow-hidden rounded-2xl border border-border bg-card md:hidden">
+                  {coverPreviewUrl && (
+                    <div className="relative aspect-[4/3] w-full bg-secondary">
+                      <Image src={coverPreviewUrl} alt="Cover photo" fill unoptimized className="object-cover" />
+                    </div>
+                  )}
+                  <div className="space-y-3 p-4">
                   <h3 className="break-words text-lg font-bold">{title}</h3>
                   <p className="text-lg font-bold text-primary">
                     {listingType === "Giveaway" ? "FREE" : `₦${Number(price).toLocaleString("en-NG")}`}
@@ -627,6 +621,7 @@ export default function CreateMarketplaceListingPage() {
                   <p className="text-sm text-muted-foreground">{condition} · {subCategory || "Other"}</p>
                   {description && <p className="whitespace-pre-wrap break-words text-sm">{description}</p>}
                   <p className="break-words text-sm text-muted-foreground">Location: {locationAddress || "Not specified"}</p>
+                  </div>
                 </section>
 
                 {/* Visibility Selector */}
@@ -638,10 +633,10 @@ export default function CreateMarketplaceListingPage() {
                       onClick={() => setVisibility("public")}
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
-                        visibility === "public" ? "bg-primary text-foreground border-primary" : "bg-background border-border text-muted-foreground"
+                        visibility === "public" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                       )}
                     >
-                      <Globe className="w-4 h-4 text-primary" />
+                      <Globe className={cn("w-4 h-4", visibility === "public" ? "text-primary-foreground" : "text-primary")} />
                       <span>Public (Everyone)</span>
                     </button>
                     <button
@@ -649,10 +644,10 @@ export default function CreateMarketplaceListingPage() {
                       onClick={() => setVisibility("private")}
                       className={cn(
                         "flex-1 p-3 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all",
-                        visibility === "private" ? "bg-primary text-foreground border-primary" : "bg-background border-border text-muted-foreground"
+                        visibility === "private" ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border text-muted-foreground"
                       )}
                     >
-                      <Users className="w-4 h-4 text-amber-500" />
+                      <Users className={cn("w-4 h-4", visibility === "private" ? "text-primary-foreground" : "text-amber-500")} />
                       <span>Friends Only</span>
                     </button>
                   </div>
@@ -683,7 +678,7 @@ export default function CreateMarketplaceListingPage() {
                   <Button
                     disabled={posting}
                     onClick={handleSubmit}
-                    className="flex-1 rounded-full py-6 font-bold bg-primary text-foreground hover:bg-primary/90 text-base"
+                    className="flex-1 rounded-full py-6 font-bold bg-primary text-primary-foreground hover:bg-primary/90 text-base"
                   >
                     {posting ? (
                       <span className="flex items-center gap-2">
@@ -712,7 +707,7 @@ export default function CreateMarketplaceListingPage() {
               <div className="relative aspect-square rounded-2xl overflow-hidden bg-secondary border border-border">
                 {imageFiles.length > 0 ? (
                   <Image
-                    src={URL.createObjectURL(imageFiles[coverIndex] || imageFiles[0])}
+                    src={coverPreviewUrl ?? ""}
                     alt="Preview"
                     fill
                     className="object-cover"

@@ -2,7 +2,7 @@
 
 import type { ComponentType } from "react";
 import Link from "next/link";
-import { Plus } from "@phosphor-icons/react";
+import { PencilSimple } from "@phosphor-icons/react";
 import { cn } from "@/lib/shared/utils";
 
 interface BottomNavItem {
@@ -19,68 +19,75 @@ interface BottomNavProps {
   unreadMessages?: number;
 }
 
+/**
+ * Space a page must leave at its bottom so its last item ends above the floating bar:
+ * the gap under the bar (at least 12px, or the home indicator), the bar's 64px, and 16px.
+ */
+export const BOTTOM_NAV_CLEARANCE = "calc(max(env(safe-area-inset-bottom), 12px) + 80px)";
+
+/**
+ * Phone layout only: a floating pill with Home, Explore, Messages and Profile, and a
+ * separate round Post button, which is the main thing we want neighbours to do. The pill
+ * is solid (no backdrop blur), so labels stay readable over photos and scrolling stays
+ * cheap on low-end phones.
+ */
 export function BottomNav({ navItems, pathname, onCreateMenu, unreadMessages = 0 }: BottomNavProps) {
   const isActive = (item: BottomNavItem) =>
     pathname === item.href ||
     (item.href !== "/home" && pathname.startsWith(item.href)) ||
     item.matchPaths?.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
-  const renderItem = (item: BottomNavItem) => {
-    const active = isActive(item);
-    const { href, label, icon: Icon } = item;
-    const isMessages = href === "/messages";
-
-    return (
-      <Link
-        key={href}
-        href={href}
-        aria-current={active ? "page" : undefined}
-        className={cn(
-          "relative flex min-h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[11px] font-semibold leading-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
-          active ? "text-[var(--primary)]" : "text-[var(--c-text-muted)]"
-        )}
-      >
-        <div className="relative">
-          <Icon size={24} weight={active ? "fill" : "regular"} className="flex-shrink-0" />
-          {isMessages && unreadMessages > 0 && (
-            <span className="absolute -top-1 -right-2.5 min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full bg-[#82DB7E] text-black text-[0.6rem] font-extrabold leading-none shadow-sm">
-              {unreadMessages > 9 ? "9+" : unreadMessages}
-            </span>
-          )}
-        </div>
-        <span className="max-w-full truncate text-center">{label}</span>
-      </Link>
-    );
-  };
-
-  // Center + FAB sits between the 2nd and 3rd tab (mobile pattern)
-  const leftItems = navItems.slice(0, 2);
-  const rightItems = navItems.slice(2);
-
   return (
-    <nav
-      aria-label="Main navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 flex lg:hidden items-center justify-around bg-[var(--c-card)]/95 backdrop-blur-lg border-t border-[var(--c-border)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.10)] [transform:translateZ(0)] [will-change:transform]"
-      style={{
-        WebkitBackfaceVisibility: 'hidden',
-        backfaceVisibility: 'hidden',
-        WebkitTransform: 'translateZ(0)',
-        transform: 'translateZ(0)',
-      }}
-    >
-      {leftItems.map(renderItem)}
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex items-center gap-2.5 px-3.5 pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
+      <nav
+        aria-label="Main navigation"
+        className="pointer-events-auto flex h-16 min-w-0 flex-1 items-stretch rounded-full border border-[var(--c-border)] bg-[var(--c-card)] px-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.14)]"
+      >
+        {navItems.map((item) => {
+          const active = isActive(item);
+          const { href, label, icon: Icon } = item;
+          const badge = href === "/messages" && unreadMessages > 0 ? (unreadMessages > 99 ? "99+" : String(unreadMessages)) : null;
+
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              aria-label={badge ? `${label}, ${badge} unread` : undefined}
+              className={cn(
+                "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-[3px] rounded-full px-0.5 text-[11px] leading-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                active ? "font-semibold text-[var(--yrdly-action)]" : "font-medium text-[var(--c-text-muted)]"
+              )}
+            >
+              <span className="relative">
+                <Icon size={24} weight={active ? "fill" : "regular"} className="flex-shrink-0" />
+                {badge && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-2.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--yrdly-action)] px-1 text-[0.6rem] font-bold leading-none text-white ring-2 ring-[var(--c-card)] dark:text-[#062B12]"
+                  >
+                    {badge}
+                  </span>
+                )}
+              </span>
+              <span className="max-w-full truncate text-center">{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       {onCreateMenu && (
+        // Dark mode uses the light green, so the label is dark: white on it is too faint.
         <button
+          type="button"
           onClick={onCreateMenu}
-          aria-label="Create a post, listing, event or safety alert"
-          className="relative -translate-y-2 flex h-14 w-14 items-center justify-center rounded-[19px] border-4 border-[var(--c-card)] bg-[#82DB7E] text-black font-extrabold shadow-lg shadow-black/20 transition-transform duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          aria-label="Post: create a post, listing, event or safety alert"
+          className="pointer-events-auto flex h-16 w-16 flex-shrink-0 flex-col items-center justify-center gap-0.5 rounded-full bg-[var(--yrdly-action)] text-[11px] font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.22)] transition-transform duration-150 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--yrdly-action)] dark:text-[#062B12] motion-reduce:transition-none"
         >
-          <Plus size={26} weight="bold" />
+          <PencilSimple size={22} weight="bold" aria-hidden="true" />
+          <span>Post</span>
         </button>
       )}
-
-      {rightItems.map(renderItem)}
-    </nav>
+    </div>
   );
 }

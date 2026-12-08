@@ -86,7 +86,9 @@ GRANT EXECUTE ON FUNCTION private.community_is_approved(uuid) TO authenticated,a
 REVOKE EXECUTE ON FUNCTION private.community_is_approved(uuid) FROM PUBLIC;
 DO $$ DECLARE name text; BEGIN
  FOREACH name IN ARRAY ARRAY['community_memberships','community_posts','community_comments','community_invites','community_join_requests'] LOOP
-   EXECUTE format('CREATE POLICY approved_community_only ON public.%I AS RESTRICTIVE FOR ALL TO authenticated,anon USING (private.community_is_approved(community_id)) WITH CHECK (private.community_is_approved(community_id))',name);
+   IF to_regclass(format('public.%I',name)) IS NOT NULL THEN
+     EXECUTE format('CREATE POLICY approved_community_only ON public.%I AS RESTRICTIVE FOR ALL TO authenticated,anon USING (private.community_is_approved(community_id)) WITH CHECK (private.community_is_approved(community_id))',name);
+   END IF;
  END LOOP;
 END $$;
 CREATE POLICY approved_community_only ON public.community_post_likes AS RESTRICTIVE FOR ALL TO authenticated,anon
@@ -127,7 +129,9 @@ END; $$;
 REVOKE ALL ON FUNCTION private.guard_approved_community_write() FROM PUBLIC,anon,authenticated;
 DO $$ DECLARE name text; BEGIN
  FOREACH name IN ARRAY ARRAY['community_memberships','community_posts','community_comments','community_invites','community_join_requests'] LOOP
-   EXECUTE format('CREATE TRIGGER enforce_approved_community BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.guard_approved_community_write()',name);
+   IF to_regclass(format('public.%I',name)) IS NOT NULL THEN
+     EXECUTE format('CREATE TRIGGER enforce_approved_community BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.guard_approved_community_write()',name);
+   END IF;
  END LOOP;
 END $$;
 -- Session checks use existing auth session indexes; chat history paginates on this path.

@@ -27,10 +27,12 @@ import {
   ArrowUp,
 } from "lucide-react";
 import Image from "next/image";
+import { Fragment } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { supabase } from "@/lib/supabase/supabase";
 import { clientFeedState } from "@/lib/activity/client-feed-state";
-import { CampaignBanner } from "@/components/campaigns/CampaignBanner";
 import DailyPromptCard from "@/components/daily-prompts/DailyPromptCard";
+import DailyChallengesCard from '@/components/daily-challenges/DailyChallengesCard';
 
 const GREEN = "#82DB7E";
 
@@ -429,90 +431,83 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
   return (
     <div className="w-full max-w-[680px] lg:max-w-none mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] gap-6 pb-24">
       <div className="w-full max-w-none space-y-4 font-yrdly-body">
-        <CampaignBanner />
-        {/* ── Active Safety Alert Banners (Horizontal Swipe Carousel) ── */}
+        {/* Neighbours first: an active alert (if any), the composer, then the
+            feed. Promotions and daily cards sit inside the feed after real
+            posts instead of stacking above them. */}
         {activeAlerts.length > 0 && (
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 scrollbar-none">
-            {activeAlerts.map((alert) => (
+          <div className="space-y-2">
+            {activeAlerts.slice(0, 1).map((alert) => (
               <div
                 key={alert.id}
-                className="snap-center w-[88%] sm:w-[320px] flex-shrink-0 flex items-start justify-between gap-3 p-4 rounded-2xl border bg-amber-500/10 border-amber-500/30 text-amber-400 backdrop-blur-md"
+                role="status"
+                className="flex items-start gap-3 rounded-xl border border-[#C4161C]/25 bg-[#C4161C]/[0.06] p-3.5"
               >
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-bold font-yrdly-display uppercase tracking-wider truncate">
-                      {alert.title} ·{" "}
-                      <span className="text-[var(--yrdly-label)]">
-                        {alert.area_name}
-                      </span>
-                    </h4>
-                    <p className="text-xs text-foreground mt-0.5 leading-relaxed font-yrdly-body line-clamp-2">
-                      {alert.description}
-                    </p>
-                  </div>
-                </div>
+                <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#C4161C]" />
                 <button
                   type="button"
-                  onClick={() => {
-                    localStorage.setItem(
-                      `yrdly_dismissed_alert_${alert.id}`,
-                      "true",
-                    );
-                    setActiveAlerts((prev) =>
-                      prev.filter((a) => a.id !== alert.id),
-                    );
-                  }}
-                  className="text-[var(--yrdly-label)] hover:text-foreground p-1 flex-shrink-0"
+                  onClick={() => router.push(`/alerts/${alert.id}`)}
+                  className="min-w-0 flex-1 text-left"
                 >
-                  <X className="w-4 h-4" />
+                  <p className="text-sm font-semibold text-foreground line-clamp-1">
+                    {alert.title}
+                    {alert.area_name && (
+                      <span className="font-normal text-[var(--yrdly-label)]"> · {alert.area_name}</span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-sm leading-snug text-[var(--yrdly-label)] line-clamp-2">
+                    {alert.description}
+                  </p>
+                  {activeAlerts.length > 1 && (
+                    <p className="mt-1 text-xs font-semibold text-[#C4161C]">
+                      +{activeAlerts.length - 1} more {activeAlerts.length === 2 ? "alert" : "alerts"} nearby
+                    </p>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss alert"
+                  onClick={() => {
+                    localStorage.setItem(`yrdly_dismissed_alert_${alert.id}`, "true");
+                    setActiveAlerts((prev) => prev.filter((a) => a.id !== alert.id));
+                  }}
+                  className="-m-1 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-[var(--yrdly-label)] hover:bg-black/5 hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             ))}
           </div>
         )}
 
-        {/* ── Quick Post Box (Mobile Parity) ── */}
-        <div
+        {/* ── Composer ── */}
+        <button
+          type="button"
           onClick={() => router.push("/posts/create")}
-          className="flex items-center gap-3 p-3 rounded-3xl border border-[var(--yrdly-glass-border)] bg-card cursor-pointer transition-all hover:bg-white/5"
+          className="flex w-full items-center gap-3 rounded-2xl border border-[var(--c-border)] bg-card p-3 text-left transition-colors hover:bg-[var(--surface-container)]"
         >
-          <div
-            className="w-10 h-10 rounded-full border-2 overflow-hidden flex-shrink-0 flex items-center justify-center"
-            style={{ borderColor: GREEN, backgroundColor: "var(--yrdly-dark)" }}
-          >
+          <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--yrdly-lime-tint)]">
             {profile?.avatar_url ? (
               <Image
                 src={profile.avatar_url}
-                alt={profile.name || "User"}
+                alt=""
                 width={40}
                 height={40}
-                className="w-full h-full object-cover"
+                className="h-full w-full object-cover"
                 unoptimized
               />
             ) : (
-              <span className="text-sm font-bold text-[#82DB7E] font-yrdly-display">
-                {profile?.name?.charAt(0)?.toUpperCase() ||
-                  user?.email?.charAt(0)?.toUpperCase() ||
-                  "?"}
+              <span className="font-yrdly-display text-sm font-bold text-[var(--yrdly-action)]">
+                {profile?.name?.charAt(0)?.toUpperCase() || user?.email?.charAt(0)?.toUpperCase() || "?"}
               </span>
             )}
-          </div>
-
-          <span className="flex-1 text-sm text-[var(--yrdly-label)] truncate font-yrdly-body">
-            What&apos;s happening in your neighbourhood?
           </span>
-
-          <button
-            type="button"
-            className="h-8 px-4 rounded-full font-bold text-xs text-black shrink-0 transition-transform active:scale-95 font-yrdly-display"
-            style={{ backgroundColor: GREEN }}
-          >
+          <span className="flex-1 truncate text-[15px] text-[var(--yrdly-label)]">
+            Share with your neighbours
+          </span>
+          <span className="flex h-9 shrink-0 items-center rounded-full bg-[hsl(var(--primary))] px-4 text-sm font-semibold text-white">
             Post
-          </button>
-        </div>
-
-        <DailyPromptCard />
+          </span>
+        </button>
 
         {/* Onboarding Dialogs */}
         <EventCreatorOnboarding
@@ -528,56 +523,55 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
 
         {/* ── Feed List ── */}
         {loading ? (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {[1, 2, 3].map((i) => (
               <PostSkeleton key={i} />
             ))}
           </div>
         ) : posts.length > 0 ? (
           <div className="space-y-3">
-            {posts.map((post) => (
-              <PostCard
-                key={post.id}
-                post={post}
-                onDelete={deletePost}
-                onCreatePost={createPost}
-              />
+            {posts.map((post, index) => (
+              <Fragment key={post.id}>
+                <PostCard post={post} onDelete={deletePost} onCreatePost={createPost} />
+                {index === 1 && <DailyPromptCard />}
+                {index === 7 && <DailyChallengesCard />}
+              </Fragment>
             ))}
+            {/* Short feeds still get the cards, after the posts. */}
+            {posts.length < 2 && <DailyPromptCard />}
+            {posts.length < 8 && <DailyChallengesCard />}
 
             {hasMore && (
-              <div
-                ref={loadMoreSentinelRef}
-                className="flex justify-center py-4"
-              >
-                {loadingMore && (
-                  <span className="text-sm font-medium text-[var(--yrdly-label)] font-yrdly-body">
-                    Loading more...
-                  </span>
-                )}
+              <div ref={loadMoreSentinelRef} className="flex justify-center py-4">
+                {loadingMore && <PostSkeleton />}
               </div>
             )}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <p className="text-sm text-[var(--yrdly-label)] font-yrdly-body">
-              No posts yet. Be the first to post in your neighbourhood!
-            </p>
-          </div>
+          <>
+            <EmptyState
+              icon={<HandshakeIcon />}
+              title="Your neighbourhood is quiet"
+              body="Say hello, ask for a recommendation or share what's happening nearby."
+              action={{ label: "Write the first post", href: "/posts/create" }}
+            />
+            <DailyPromptCard />
+          </>
         )}
       </div>
 
       {/* ── Right Sidebar (fixed in place, does not move while the feed scrolls) ── */}
       <div className="hidden lg:block relative shrink-0">
         <aside className="sticky top-6 flex min-w-0 w-full max-w-full flex-col gap-4 overflow-x-hidden font-yrdly-body items-start overflow-y-auto max-h-[calc(100dvh-24px)] pb-6 scrollbar-hide">
-          <div className="h-[340px] w-full overflow-hidden rounded-2xl border border-[var(--yrdly-glass-border)] bg-card p-5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md">
+          <div className="w-full overflow-hidden rounded-2xl border border-[var(--c-border)] bg-card p-4">
             <div className="flex items-center gap-3 mb-4">
               <span
                 className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${GREEN}22` }}
+                style={{ backgroundColor: "var(--yrdly-lime-tint)" }}
               >
-                <TrendingUp size={17} style={{ color: GREEN }} />
+                <TrendingUp size={17} className="text-[var(--yrdly-action)]" />
               </span>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--yrdly-label)] font-yrdly-display">
+              <h3 className="font-yrdly-display text-base font-semibold text-foreground">
                 Trending nearby
               </h3>
             </div>
@@ -640,15 +634,15 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
             )}
           </div>
 
-          <div className="h-[340px] w-full overflow-hidden rounded-2xl border border-[var(--yrdly-glass-border)] bg-card p-5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md">
+          <div className="w-full overflow-hidden rounded-2xl border border-[var(--c-border)] bg-card p-4">
             <div className="flex items-center gap-3 mb-4">
               <span
                 className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: "#B24C7A22" }}
+                style={{ backgroundColor: "var(--yrdly-lime-tint)" }}
               >
-                <LayoutGrid size={17} style={{ color: "#B24C7A" }} />
+                <LayoutGrid size={17} className="text-[var(--yrdly-action)]" />
               </span>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--yrdly-label)] font-yrdly-display">
+              <h3 className="font-yrdly-display text-base font-semibold text-foreground">
                 Fresh listings
               </h3>
             </div>
@@ -675,7 +669,7 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
                     <div className="text-[15px] font-bold truncate">
                       {item.title}
                     </div>
-                    <div className="text-sm text-[var(--yrdly-label)]">
+                    <div className="text-sm font-semibold text-foreground">
                       ₦{item.price?.toLocaleString()}
                     </div>
                   </div>

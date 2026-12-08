@@ -1,13 +1,14 @@
 import { MetadataRoute } from 'next';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://app.yrdly.ng';
   return {
     rules: {
       userAgent: '*',
+      // Let crawlers read each route's noindex metadata. Blocking these paths
+      // prevents Google from seeing the noindex directive and can leave stale
+      // app URLs in search results. Keep API and auth endpoints private.
       allow: '/',
-      disallow: ['/api/', '/auth/', '/marketplace', '/events', '/businesses', '/map', '/_next/'],
+      disallow: ['/api/', '/auth/'],
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
   };
 }

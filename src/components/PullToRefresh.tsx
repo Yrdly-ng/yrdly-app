@@ -88,16 +88,16 @@ export function PullToRefresh({ children }: PullToRefreshProps) {
           opacity: pullDistance > 10 || isRefreshing ? 1 : 0,
         }}
       >
-        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--c-card)]/95 border border-[#82DB7E]/40 text-[#82DB7E] shadow-xl backdrop-blur-md">
+        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--c-card)]/95 border border-[#82DB7E]/40 text-[var(--yrdly-action)] shadow-xl backdrop-blur-md">
           {isRefreshing ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin text-[#82DB7E]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--yrdly-action)]" />
               <span className="text-xs font-bold font-yrdly-body text-foreground">Refreshing…</span>
             </>
           ) : (
             <>
               <ArrowDown
-                className={`w-4 h-4 text-[#82DB7E] transition-transform duration-200 ${
+                className={`w-4 h-4 text-[var(--yrdly-action)] transition-transform duration-200 ${
                   pullDistance >= PULL_THRESHOLD ? "rotate-180" : "rotate-0"
                 }`}
               />

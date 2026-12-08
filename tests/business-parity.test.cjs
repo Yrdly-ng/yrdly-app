@@ -242,6 +242,7 @@ test("business discovery shows approved real storefronts and retains cards after
   let failed = false;
   const filters = [],
     channels = [],
+    selectedColumns = [],
     removed = [];
   const records = [
     {
@@ -259,7 +260,8 @@ test("business discovery shows approved real storefronts and retains cards after
     },
   ];
   const query = {
-    select() {
+    select(columns) {
+      selectedColumns.push(columns);
       return this;
     },
     eq(...args) {
@@ -309,7 +311,6 @@ test("business discovery shows approved real storefronts and retains cards after
         React.createElement("button", props, children),
     },
     "@/components/ui/skeleton": { Skeleton: () => null },
-    "@/components/campaigns/CampaignBanner": { CampaignBanner: () => null },
     "@/components/discovery/CategoryIcon": {
       CategoryIcon: ({ category }) => React.createElement("span", { "aria-hidden": true }, category || "Other"),
     },
@@ -338,6 +339,7 @@ test("business discovery shows approved real storefronts and retains cards after
         ([key, value]) => key === "moderation_status" && value === "approved",
       ),
     );
+    assert.ok(selectedColumns.every((columns) => !columns.split(",").map((column) => column.trim()).includes("phone_verified")), "business directory must not request a column absent from public.businesses");
     assert.match(host.textContent, /Ada’s workshop/);
     assert.match(host.textContent, /Products & services/);
     assert.match(host.textContent, /Market Road, Ikeja/);
@@ -353,4 +355,16 @@ test("business discovery shows approved real storefronts and retains cards after
     host.remove();
   }
   assert.equal(removed.length, channels.length);
+});
+
+test("catalog product detail only selects columns present in the live businesses schema", () => {
+  const source = fs.readFileSync(
+    "src/app/(app)/businesses/[businessId]/catalog/[itemId]/page.tsx",
+    "utf8",
+  );
+  const businessProjection = source.match(/\.from\("businesses"\)[\s\S]*?\.select\(\s*"([^"]+)"/);
+  assert.ok(businessProjection, "product detail must have an explicit businesses projection");
+  const columns = businessProjection[1].split(",").map((column) => column.trim());
+  assert.ok(!columns.includes("verified_seller"), "verified_seller is not a businesses column");
+  assert.ok(!columns.includes("is_verified"), "is_verified is not a businesses column");
 });
