@@ -33,11 +33,17 @@ export type Shipment = {
   trackingUrl: string | null;
   courierName: string | null;
   trackingCode: string | null;
+  /** Codes some couriers ask for: the buyer gives the delivery PIN, the seller the pickup PIN. */
+  deliveryPin: string | null;
+  pickupPin: string | null;
   /** What Ship Bubble charged the wallet, when it says. */
   shippingFeeKobo: number | null;
 };
 
 const text = (value: unknown, max = 120) => typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+
+const pin = (value: unknown) =>
+  (typeof value === 'string' || typeof value === 'number') && /^[A-Za-z0-9-]{1,20}$/.test(String(value)) ? String(value) : null;
 
 export function parseShipment(raw: unknown): Shipment | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -51,6 +57,8 @@ export function parseShipment(raw: unknown): Shipment | null {
     trackingUrl: safeTrackingUrl(value.tracking_url),
     courierName: text(value.courier?.name, 80),
     trackingCode: text(value.courier?.tracking_code, 80),
+    deliveryPin: pin(value.courier?.delivery_pin),
+    pickupPin: pin(value.courier?.pickup_pin),
     shippingFeeKobo: Number.isFinite(fee) && fee > 0 ? Math.round(fee * 100) : null,
   };
 }
@@ -102,7 +110,8 @@ export async function getShipments(config: QuoteConfig, orderIds: string[]): Pro
     signal: AbortSignal.timeout(10_000),
   });
   const envelope = response.ok ? await response.json().catch(() => null) : null;
-  const results: unknown = envelope?.data?.results;
+  // The live API returns the list as `data`; the docs show `data.results`. Accept both.
+  const results: unknown = Array.isArray(envelope?.data) ? envelope.data : envelope?.data?.results;
   if (envelope?.status !== 'success' || !Array.isArray(results)) throw new Error('Ship Bubble tracking is unavailable');
   return results.flatMap(raw => {
     const shipment = parseShipment(raw);

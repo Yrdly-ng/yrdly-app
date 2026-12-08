@@ -120,9 +120,24 @@ test('tracking links are shown only for public HTTPS pages', () => {
 test('shipment replies are read defensively', () => {
   const { parseShipment } = services().shipments;
   assert.deepEqual(parseShipment({ order_id: 'SB-6BAD4363F17C', status: 'Picked_Up', tracking_url: 'https://t.example/1', courier: { name: 'Darum NG', tracking_code: '2232' }, payment: { shipping_fee: 630 } }),
-    { orderId: 'SB-6BAD4363F17C', status: 'picked_up', trackingUrl: 'https://t.example/1', courierName: 'Darum NG', trackingCode: '2232', shippingFeeKobo: 63000 });
+    { orderId: 'SB-6BAD4363F17C', status: 'picked_up', trackingUrl: 'https://t.example/1', courierName: 'Darum NG', trackingCode: '2232', deliveryPin: null, pickupPin: null, shippingFeeKobo: 63000 });
+  const pins = parseShipment({ order_id: 'SB-1', status: 'pending', courier: { delivery_pin: 4821, pickup_pin: '0093' } });
+  assert.deepEqual([pins.deliveryPin, pins.pickupPin], ['4821', '0093']);
+  assert.equal(parseShipment({ order_id: 'SB-1', courier: { delivery_pin: '<script>' } }).deliveryPin, null);
   assert.equal(parseShipment({ order_id: '../x', status: 'pending' }), null);
   assert.equal(parseShipment({ order_id: 'SB-1', status: 'lost' }).status, null);
+});
+
+test('shipment lookup reads the live list shape (data is the array) and the documented one', async () => {
+  const row = { order_id: 'SB-871A0B2ACD1E', status: 'pending', tracking_url: 'https://trackshipment.shipbubble.com/shipment/SB-871A0B2ACD1E' };
+  for (const data of [[row], { results: [row] }]) {
+    const urls = [];
+    const fetch = async url => { urls.push(url); return ok(data); };
+    const { shipments } = services({ fetch });
+    const found = await shipments.getShipments({ key: KEY }, ['SB-871A0B2ACD1E', 'SB-871A0B2ACD1E', 'bad id']);
+    assert.equal(found[0].orderId, 'SB-871A0B2ACD1E');
+    assert.deepEqual(urls, ['https://api.shipbubble.com/v1/shipping/labels/list/SB-871A0B2ACD1E']);
+  }
 });
 
 test('webhook signatures are HMAC-SHA512 of the raw body with the API key, hex or base64', () => {
@@ -274,6 +289,10 @@ test('routes: signed webhook, seller-only pickup, buyer or seller refresh, no ma
   assert.match(pickup, /consume_rate_limit/);
   const refresh = read('src/app/api/transactions/[id]/delivery/route.ts');
   assert.match(refresh, /tx\.buyer_id !== user\.id && tx\.seller_id !== user\.id/);
+  assert.match(refresh, /user\.id === tx\.buyer_id \? shipment\.deliveryPin : shipment\.pickupPin/);
+  for (const file of ['src/lib/marketplace/shipbubble-dispatch.ts', 'src/lib/marketplace/shipbubble-tracking.ts']) {
+    assert.doesNotMatch(read(file), /Pin|_pin/, file + ' must not store courier PINs');
+  }
   const status = read('src/app/api/transactions/[id]/status/route.ts');
   assert.match(status, /if \(shipping && initial\.delivery_details\?\.option === 'shipbubble'\)/);
 });

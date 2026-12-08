@@ -6,7 +6,11 @@ import { shipbubbleQuoteConfig } from '@/lib/marketplace/shipbubble-quote';
 import { getShipments } from '@/lib/marketplace/shipbubble-shipments';
 import { syncShipment } from '@/lib/marketplace/shipbubble-tracking';
 
-/** Buyer or seller refreshes courier tracking when a webhook seems late. */
+/**
+ * Buyer or seller refreshes courier tracking when a webhook seems late. Courier PINs are
+ * never stored; each party gets only its own, live: the buyer the delivery PIN, the seller
+ * the pickup PIN.
+ */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const config = shipbubbleQuoteConfig();
   if (!config) return NextResponse.json({ error: 'Delivery tracking is unavailable.' }, { status: 404 });
@@ -25,7 +29,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const shipmentId = tx.delivery_details.shipment_id;
   if (typeof shipmentId !== 'string') return NextResponse.json({ error: 'The courier has not been booked yet.' }, { status: 409 });
-  if (['completed', 'cancelled'].includes(tx.delivery_details.delivery_status)) return NextResponse.json({ ok: true });
 
   const limit = await supabaseAdmin.rpc('consume_rate_limit', {
     p_user_id: user.id, p_endpoint: '/api/transactions/delivery', p_max_requests: 2, p_window_seconds: 60,
@@ -35,7 +38,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   try {
     const [shipment] = await getShipments(config, [shipmentId]);
-    if (shipment && await syncShipment(shipment) !== 'failed') return NextResponse.json({ ok: true });
+    if (shipment && await syncShipment(shipment) !== 'failed') {
+      const pin = user.id === tx.buyer_id ? shipment.deliveryPin : shipment.pickupPin;
+      return NextResponse.json({ ok: true, pin }, { headers: { 'Cache-Control': 'no-store' } });
+    }
   } catch { /* keep the last known status */ }
   return NextResponse.json({ error: 'Could not refresh tracking. The last known status is still shown.' }, { status: 503 });
 }
