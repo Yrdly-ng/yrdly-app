@@ -311,7 +311,6 @@ test("business discovery shows approved real storefronts and retains cards after
         React.createElement("button", props, children),
     },
     "@/components/ui/skeleton": { Skeleton: () => null },
-    "@/components/campaigns/ParticipatingBusinessesShowcase": { ParticipatingBusinessesShowcase: () => null },
     "@/components/discovery/CategoryIcon": {
       CategoryIcon: ({ category }) => React.createElement("span", { "aria-hidden": true }, category || "Other"),
     },

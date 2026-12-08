@@ -31,7 +31,6 @@ import { Fragment } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { supabase } from "@/lib/supabase/supabase";
 import { clientFeedState } from "@/lib/activity/client-feed-state";
-import { ParticipatingBusinessesShowcase } from "@/components/campaigns/ParticipatingBusinessesShowcase";
 import DailyPromptCard from "@/components/daily-prompts/DailyPromptCard";
 import DailyChallengesCard from '@/components/daily-challenges/DailyChallengesCard';
 
@@ -535,13 +534,11 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
               <Fragment key={post.id}>
                 <PostCard post={post} onDelete={deletePost} onCreatePost={createPost} />
                 {index === 1 && <DailyPromptCard />}
-                {index === 4 && <ParticipatingBusinessesShowcase />}
                 {index === 7 && <DailyChallengesCard />}
               </Fragment>
             ))}
             {/* Short feeds still get the cards, after the posts. */}
             {posts.length < 2 && <DailyPromptCard />}
-            {posts.length < 5 && <ParticipatingBusinessesShowcase />}
             {posts.length < 8 && <DailyChallengesCard />}
 
             {hasMore && (
@@ -559,7 +556,6 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
               action={{ label: "Write the first post", href: "/posts/create" }}
             />
             <DailyPromptCard />
-            <ParticipatingBusinessesShowcase />
           </>
         )}
       </div>

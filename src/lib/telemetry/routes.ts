@@ -19,6 +19,7 @@ export const pageRoutes = [
   "/admin/moderation",
   "/admin/requests",
   "/alerts/new",
+  "/auth/handoff",
   "/bookings/create",
   "/events/create",
   "/legal/privacy",

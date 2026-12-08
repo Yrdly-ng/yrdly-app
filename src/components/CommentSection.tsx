@@ -221,6 +221,11 @@ export function CommentSection({
         }
     }, [toast]);
 
+    // Tapping a button blurs the textarea, which lowers the keyboard; the sheet then slides back
+    // down under the finger, so the tap lands on the backdrop and closes the sheet unsent.
+    // Keeping focus on the field while a composer button is pressed avoids that shift.
+    const keepKeyboard = useCallback((e: { preventDefault: () => void }) => e.preventDefault(), []);
+
     const handleSubmit = useCallback((e?: FormEvent) => {
         e?.preventDefault();
         const text = draft.trim();
@@ -457,14 +462,14 @@ export function CommentSection({
             {banner ? (
                 <div className="mb-2 flex items-center justify-between rounded-xl bg-[var(--yrdly-surface)] px-3 py-1.5 text-xs text-[var(--yrdly-muted)]">
                     <span className="truncate">{banner}</span>
-                    <button type="button" aria-label="Cancel" onClick={() => { setReplyingTo(null); if (editing) { setEditing(null); setDraft(''); } }} className="hover:text-foreground">
+                    <button type="button" aria-label="Cancel" onMouseDown={keepKeyboard} onClick={() => { setReplyingTo(null); if (editing) { setEditing(null); setDraft(''); } }} className="hover:text-foreground">
                         <X className="w-3.5 h-3.5" />
                     </button>
                 </div>
             ) : (
                 <div className="mb-2 flex items-center justify-between px-2">
                     {QUICK_REACTIONS.map((emoji) => (
-                        <button key={emoji} type="button" onClick={() => addReaction(emoji)} aria-label={`Add ${emoji}`} className="text-[1.375rem] leading-none transition-transform hover:scale-125 active:scale-90">
+                        <button key={emoji} type="button" onMouseDown={keepKeyboard} onClick={() => addReaction(emoji)} aria-label={`Add ${emoji}`} className="text-[1.375rem] leading-none transition-transform hover:scale-125 active:scale-90">
                             {emoji}
                         </button>
                     ))}
@@ -498,6 +503,7 @@ export function CommentSection({
                         {hasText && (
                             <motion.button
                                 type="submit"
+                                onMouseDown={keepKeyboard}
                                 initial={{ scale: 0, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
                                 exit={{ scale: 0, opacity: 0 }}

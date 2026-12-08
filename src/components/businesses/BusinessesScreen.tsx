@@ -28,7 +28,6 @@ import {
 } from "@/lib/businesses/presentation";
 import type { Business } from "@/types";
 import { CategoryIcon } from "@/components/discovery/CategoryIcon";
-import { ParticipatingBusinessesShowcase } from "@/components/campaigns/ParticipatingBusinessesShowcase";
 
 type PublicBusiness = Omit<Business, "owner_id">;
 
@@ -148,7 +147,6 @@ export function BusinessesScreen({
 
   return (
     <section className="mx-auto max-w-6xl space-y-4 px-1 pb-24 sm:space-y-7 font-yrdly-body text-foreground sm:px-6 sm:py-8">
-      <ParticipatingBusinessesShowcase />
       <header className="space-y-3 sm:space-y-6">
         {backTarget === "/businesses" && (
           <button
