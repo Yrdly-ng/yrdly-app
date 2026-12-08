@@ -1,0 +1,119 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { supabase } from '@/lib/supabase/supabase';
+import { formatKobo } from '@/lib/marketplace/delivery-total';
+
+export type BuyerDeliveryQuote = { feeKobo: number; eta: string | null; kwik: boolean; token: string; expiresAt: number };
+export type Fulfilment = { method: 'meetup' | 'delivery'; quote: BuyerDeliveryQuote | null };
+
+const PHONE = /^(?:\+234|0)[789][01]\d{8}$/;
+const field = 'mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground';
+
+/** Lets the buyer choose meet-up or YRDLY delivery and, for delivery, get a live Lagos quote. */
+export function DeliveryOptions({ itemId, disabled, onChange }: {
+  itemId: string;
+  disabled?: boolean;
+  onChange: (value: Fulfilment) => void;
+}) {
+  const [method, setMethod] = useState<Fulfilment['method']>('meetup');
+  const [quote, setQuote] = useState<BuyerDeliveryQuote | null>(null);
+  const [form, setForm] = useState({ name: '', phone: '', address: '' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => { onChange({ method, quote }); }, [method, quote, onChange]);
+
+  // A quote is only good for a few minutes, so never let an old one stay payable.
+  useEffect(() => {
+    if (!quote) return;
+    const timer = setTimeout(() => {
+      setQuote(null);
+      setError('Your delivery quote expired. Get a new one.');
+    }, Math.max(0, quote.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [quote]);
+
+  const edit = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    setForm(current => ({ ...current, [key]: event.target.value }));
+    setQuote(null);
+    setError('');
+  };
+
+  async function requestQuote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+    if (!PHONE.test(form.phone.trim())) {
+      setError('Enter a valid Nigerian mobile number.');
+      return;
+    }
+    setQuote(null);
+    setError('');
+    setLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Sign in to get a delivery quote.');
+      const response = await fetch('/api/marketplace/delivery-quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ itemId, name: form.name, phone: form.phone, address: form.address }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Delivery quotes are temporarily unavailable.');
+      setQuote(result);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Delivery quotes are temporarily unavailable.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <fieldset disabled={disabled} className="space-y-3">
+      <legend className="mb-2 text-sm font-semibold text-foreground">How will you receive the item?</legend>
+      {([
+        ['meetup', 'Meet in person', 'Agree a safe public meeting point with the seller.'],
+        ['delivery', 'YRDLY delivery (Lagos)', 'A courier collects from the seller and brings it to you.'],
+      ] as const).map(([value, title, hint]) => (
+        <label key={value} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 text-sm">
+          <input type="radio" name={`fulfilment-${itemId}`} className="mt-1" checked={method === value}
+            onChange={() => { setMethod(value); setError(''); }} />
+          <span>
+            <span className="block font-medium text-foreground">{title}</span>
+            <span className="block text-xs text-muted-foreground">{hint}</span>
+          </span>
+        </label>
+      ))}
+
+      {method === 'delivery' && (
+        <form onSubmit={requestQuote} className="space-y-3 rounded-2xl border border-border/60 p-4">
+          <p className="text-xs text-muted-foreground">
+            We share these details with our delivery partner to get a quote and deliver your order.
+          </p>
+          <label className="block text-xs text-foreground">
+            Recipient name
+            <input value={form.name} onChange={edit('name')} required minLength={3} maxLength={100} autoComplete="name" className={field} />
+          </label>
+          <label className="block text-xs text-foreground">
+            Recipient phone
+            <input value={form.phone} onChange={edit('phone')} required type="tel" inputMode="tel" maxLength={14} autoComplete="tel" className={field} />
+          </label>
+          <label className="block text-xs text-foreground">
+            Lagos delivery address
+            <input value={form.address} onChange={edit('address')} required minLength={12} maxLength={300} autoComplete="street-address" className={field} />
+          </label>
+          <button type="submit" disabled={loading}
+            className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
+            {loading ? 'Getting quote…' : quote ? 'Refresh quote' : 'Get delivery quote'}
+          </button>
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+          {quote && (
+            <p role="status" className="text-sm text-foreground">
+              Delivery {formatKobo(quote.feeKobo)}{quote.eta && ' · ' + quote.eta}
+            </p>
+          )}
+        </form>
+      )}
+    </fieldset>
+  );
+}

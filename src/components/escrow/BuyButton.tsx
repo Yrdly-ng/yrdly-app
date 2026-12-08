@@ -10,7 +10,10 @@ import { useRouter } from "next/navigation";
 import { googleTagManagerEnabled, googleMeasurementConsent, reportVerifiedMarketplacePurchase } from '@/lib/attribution/google-measurement';
 import { MARKETPLACE_CONSTANTS } from "@/lib/shared/constants";
 import { supabase } from "@/lib/supabase/supabase";
+import { DeliveryOptions, type Fulfilment } from "./DeliveryOptions";
+import { formatKobo, totalWithDelivery } from "@/lib/marketplace/delivery-total";
 
+const MEETUP: Fulfilment = { method: 'meetup', quote: null };
 
 import { GlassCard } from "@/components/ui/glass-card";
 
@@ -100,11 +103,22 @@ export function BuyButton({
     } finally { setCheckingPending(false); }
   };
 
+  const [fulfilment, setFulfilment] = useState<Fulfilment>(MEETUP);
+  useEffect(() => { if (!open) setFulfilment(MEETUP); }, [open]);
+  const deliveryAvailable = process.env.NEXT_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED === 'true' &&
+    itemType === 'catalog_item' && Boolean(user) && user?.id !== sellerId && !pendingTransactionId;
+  const deliverySelected = deliveryAvailable && fulfilment.method === 'delivery';
+  const deliveryFeeKobo = deliverySelected ? fulfilment.quote?.feeKobo ?? 0 : 0;
+  // Delivery payment is not open yet: the server does not accept a delivery fee, so
+  // never let a buyer pay while delivery is selected.
+  const paymentBlocked = deliverySelected;
+
   const commission = Math.round(price * MARKETPLACE_CONSTANTS.COMMISSION_RATE * 100) / 100;
   // Native commission is charged to the seller, not added to the buyer's total.
-  const totalPay = price;
+  const totalPay = totalWithDelivery(price, deliveryFeeKobo);
 
   const handleBuy = async (method: 'checkout' | 'wallet' = 'checkout') => {
+    if (paymentBlocked) return;
     if (!user) {
       toast({ title: "Sign in required", description: "Please log in to purchase items.", variant: "destructive" });
       return;
@@ -422,6 +436,10 @@ export function BuyButton({
                 </div>
               </div>
 
+              {deliveryAvailable && (
+                <DeliveryOptions itemId={itemId} disabled={loading} onChange={setFulfilment} />
+              )}
+
               {/* Price breakdown */}
               <div className="p-5 rounded-2xl bg-gradient-to-b from-card/80 to-card/40 border border-border/60 backdrop-blur-md flex flex-col gap-3.5 shadow-sm">
                 <div className="flex justify-between items-center text-sm">
@@ -437,6 +455,14 @@ export function BuyButton({
                   </div>
                   <span className="font-semibold text-muted-foreground">₦{commission.toLocaleString()} (seller pays)</span>
                 </div>
+                {deliverySelected && (
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-muted-foreground font-medium">Delivery</span>
+                    <span className="font-semibold text-foreground">
+                      {fulfilment.quote ? formatKobo(fulfilment.quote.feeKobo) : 'Get a quote'}
+                    </span>
+                  </div>
+                )}
 
                 <div className="h-px w-full bg-border/50 my-0.5" />
 
@@ -471,7 +497,7 @@ export function BuyButton({
               <div className="pt-2 flex flex-col items-center gap-3">
                 <button
                   onClick={() => handleBuy('checkout')}
-                  disabled={loading}
+                  disabled={loading || paymentBlocked}
                   className="w-full h-13 py-3.5 bg-primary text-primary-foreground rounded-2xl font-bold text-sm shadow-[0_4px_24px_rgba(0,210,106,0.25)] hover:shadow-[0_6px_28px_rgba(0,210,106,0.35)] active:scale-[0.98] transition-all flex items-center justify-center disabled:opacity-60"
                 >
                   {loading ? (
@@ -482,13 +508,20 @@ export function BuyButton({
                       </svg>
                       Processing Payment...
                     </span>
+                  ) : paymentBlocked ? (
+                    'Paying for delivery is not open yet'
                   ) : (
                     `Pay ₦${totalPay.toLocaleString()} Securely`
                   )}
                 </button>
+                {paymentBlocked && (
+                  <p className="text-xs text-muted-foreground text-center">
+                    You can preview the delivery fee now. Choose &quot;Meet in person&quot; to pay for the item today.
+                  </p>
+                )}
                 {walletRecoveryAvailable && (
                 <>
-                <button type="button" onClick={() => handleBuy('wallet')} disabled={loading}
+                <button type="button" onClick={() => handleBuy('wallet')} disabled={loading || paymentBlocked}
                   className="w-full rounded-2xl border border-border px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50">
                   {loading ? 'Processing...' : 'Pay from my Payluk wallet'}
                 </button>
