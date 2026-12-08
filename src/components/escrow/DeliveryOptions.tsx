@@ -42,10 +42,13 @@ export function DeliveryOptions({ itemId, cartId, resetKey, disabled, onChange }
 
   useEffect(() => { onChange({ method, quote }); }, [method, quote, onChange]);
 
-  useEffect(() => {
+  // The cart changed: its old quote no longer matches what checkout will charge.
+  const [quotedFor, setQuotedFor] = useState(resetKey);
+  if (quotedFor !== resetKey) {
+    setQuotedFor(resetKey);
     setQuote(null);
     setCouriers([]);
-  }, [resetKey]);
+  }
 
   // A quote is only good for a few minutes, so never let an old one stay payable.
   useEffect(() => {

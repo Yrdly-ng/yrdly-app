@@ -54,7 +54,7 @@ test('the delivery form refreshes expired or edited quotes and sends only what t
 test('the business cart offers delivery, drops a quote when the cart changes, and pays with the sealed quote', () => {
   const options = read('src/components/escrow/DeliveryOptions.tsx');
   assert.match(options, /cartId \? '\/api\/business-cart\/delivery-quote' : '\/api\/marketplace\/delivery-quote'/);
-  assert.match(options, /useEffect\(\(\) => \{\s*setQuote\(null\);\s*setCouriers\(\[\]\);\s*\}, \[resetKey\]\);/);
+  assert.match(options, /if \(quotedFor !== resetKey\) \{\s*setQuotedFor\(resetKey\);\s*setQuote\(null\);\s*setCouriers\(\[\]\);/);
   const screen = read('src/components/businesses/BusinessDetailScreen.tsx');
   assert.match(screen, /<DeliveryOptions cartId=\{businessCart\.cartId\} resetKey=\{cartContents\}/);
   assert.match(screen, /const cartPaymentBlocked = cartDelivery && \(!deliveryPaymentOpen \|\| !cartFulfilment\.quote\);/);
@@ -71,4 +71,10 @@ test('the buyer picks one of the quoted couriers, cheapest selected first', () =
   assert.match(options, /option\.cheapest && 'Cheapest'/);
   assert.match(options, /option\.fastest && 'Fastest'/);
   assert.doesNotMatch(options, /kwik/i);
+});
+
+test('the seller books a courier for a cart order on the order page instead of marking it sent', () => {
+  const panel = read('src/components/businesses/BusinessOrdersPanel.tsx');
+  assert.match(panel, /order\.status === "paid" && order\.delivery_details\?\.option !== "shipbubble" && \(/);
+  assert.match(panel, /href=\{`\/transactions\/\$\{order\.escrow_transaction_id\}`\}/);
 });

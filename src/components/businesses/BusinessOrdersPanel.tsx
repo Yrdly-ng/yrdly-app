@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { PackageCheck, Truck } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/supabase/supabase";
 import { useToast } from "@/hooks/use-toast";
@@ -77,7 +78,13 @@ export function BusinessOrdersPanel({ businessId }: { businessId: string }) {
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {order.business_order_items?.map((line) => <li key={line.id}>{line.product_title} × {line.quantity}</li>)}
               </ul>
-              {order.status === "paid" && (
+              {order.status === "paid" && order.delivery_details?.option === "shipbubble" && order.escrow_transaction_id && (
+                // Courier orders become "sent" when the courier delivers; the seller books pickup on the order page.
+                <Button asChild size="sm" className="mt-3">
+                  <Link href={`/transactions/${order.escrow_transaction_id}`}><Truck className="mr-2 h-4 w-4" /> Arrange courier pickup</Link>
+                </Button>
+              )}
+              {order.status === "paid" && order.delivery_details?.option !== "shipbubble" && (
                 <Button size="sm" className="mt-3" disabled={busyId === order.id} onClick={() => void markShipped(order)}>
                   <Truck className="mr-2 h-4 w-4" /> {busyId === order.id ? "Updating…" : "Mark sent / handed over"}
                 </Button>
