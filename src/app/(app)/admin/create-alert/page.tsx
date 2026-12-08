@@ -63,7 +63,8 @@ export default function AdminCreateAlertPage() {
       await authenticatedFetch('/api/safety-alerts', {
         title, description: desc, severity, type, area_name: area, action, publish: true,
       });
-      setPublished(true);
+      toast({ title: "Alert published", description: "Neighbours in that area can see it now." });
+      router.replace("/alerts");
     } catch (err: any) {
       console.error(err);
       toast({
@@ -76,107 +77,6 @@ export default function AdminCreateAlertPage() {
     }
   };
 
-  if (published) {
-    return (
-      <div className="min-h-screen bg-[var(--yrdly-dark)] flex flex-col items-center justify-center p-6 text-center text-foreground font-yrdly-body space-y-4">
-        <div className="w-18 h-18 rounded-3xl bg-[#82DB7E]/10 border border-[#82DB7E]/25 flex items-center justify-center p-4">
-          <Check className="w-10 h-10 text-[var(--yrdly-action)]" />
-        </div>
-        <h1 className="text-2xl font-bold font-yrdly-display">Alert Submitted</h1>
-        <p className="text-sm text-[var(--yrdly-label)] max-w-sm">
-          The alert has been submitted to admins for review. It will be live once approved.
-        </p>
-        <button
-          onClick={() => router.push("/explore")}
-          className="px-8 py-3.5 rounded-2xl bg-[#82DB7E] text-black font-extrabold text-sm hover:opacity-90 transition-opacity"
-        >
-          Back to Explore
-        </button>
-        <button
-          onClick={() => router.push("/")}
-          className="text-sm text-[var(--yrdly-label)] hover:text-foreground transition-colors"
-        >
-          Back to Feed
-        </button>
-      </div>
-    );
-  }
-
-  const c = SEVERITY_COLORS[severity];
-
-  if (step === "preview") {
-    return (
-      <div className="min-h-screen bg-[var(--yrdly-dark)] text-foreground font-yrdly-body flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--yrdly-glass-border)]">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setStep("form")}
-              className="w-9 h-9 rounded-xl bg-card border border-[var(--yrdly-glass-border)] flex items-center justify-center hover:opacity-70 transition-opacity"
-            >
-              <ArrowLeft className="w-5 h-5 text-foreground" />
-            </button>
-            <h1 className="text-lg font-bold font-yrdly-display">Preview Alert</h1>
-          </div>
-          <button
-            onClick={handlePublish}
-            disabled={isSubmitting}
-            className="px-5 py-2 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-500 transition-colors disabled:opacity-50"
-          >
-            {isSubmitting ? "Submitting..." : "Publish Alert"}
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 max-w-2xl mx-auto w-full space-y-6 flex-1">
-          <div>
-            <h2 className="text-xs font-bold text-[var(--yrdly-label)] uppercase tracking-wider mb-2">
-              Home Feed Banner
-            </h2>
-            <div
-              className="flex items-start gap-3 p-4 rounded-2xl border"
-              style={{ backgroundColor: c.bg, borderColor: c.border }}
-            >
-              <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: c.icon }} />
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs font-bold" style={{ color: c.text }}>
-                    {TYPE_LABELS[type]}
-                  </span>
-                  <span className="text-xs text-[var(--yrdly-label)]">
-                    · {area || "Your Area"} · Now
-                  </span>
-                </div>
-                <p className="text-sm leading-relaxed">{desc || "Alert description will appear here."}</p>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-xs font-bold text-[var(--yrdly-label)] uppercase tracking-wider mb-2">
-              Alert Detail Preview
-            </h2>
-            <div
-              className="p-5 rounded-3xl border space-y-2"
-              style={{ backgroundColor: c.bg, borderColor: c.border }}
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className="px-2 py-0.5 rounded text-[11px] font-bold"
-                  style={{ backgroundColor: `${c.icon}22`, color: c.text }}
-                >
-                  {TYPE_LABELS[type]}
-                </span>
-                <span className="text-xs text-[var(--yrdly-label)]">Now</span>
-              </div>
-              <h3 className="text-xl font-bold font-yrdly-display">{title || "Alert title"}</h3>
-              <p className="text-xs text-[var(--yrdly-label)]">📍 {area || "Affected area"}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[var(--yrdly-dark)] text-foreground font-yrdly-body flex flex-col">

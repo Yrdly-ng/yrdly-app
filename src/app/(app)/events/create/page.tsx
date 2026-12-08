@@ -458,6 +458,14 @@ export default function CreateEventPage() {
       setUploadProgress(100);
       setModerationStatus(modStatus);
       setSubmitted(true);
+      // Open the new event so the host can check it and share the link.
+      if (modStatus === "pending" || !resData.eventId) {
+        toast({ title: "Sent for review", description: "Your event will be published once a moderator approves it." });
+        router.replace("/events");
+      } else {
+        toast({ title: "Event published" });
+        router.replace(`/events/${resData.eventId}`);
+      }
     } catch (err: any) {
       setSubmitting(false);
       setUploadProgress(0);
@@ -471,49 +479,10 @@ export default function CreateEventPage() {
     }
   };
 
-  // ── Success State Screen ──────────────────────────────────────────
   if (submitted) {
-    if (moderationStatus === "pending") {
-      return (
-        <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
-            <Clock className="w-8 h-8 text-amber-500" />
-          </div>
-          <h1 className="text-2xl font-bold font-sans text-foreground mb-2">
-            Sent for Moderation
-          </h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            Your event details were flagged and sent for admin review. It will
-            be published once approved.
-          </p>
-          <Button
-            onClick={() => router.push("/events")}
-            className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
-          >
-            Back to Events
-          </Button>
-        </div>
-      );
-    }
-
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-        <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4">
-          <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-        </div>
-        <h1 className="text-2xl font-bold font-sans text-foreground mb-2">
-          Event Published!
-        </h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          Your event is live and available for ticket bookings in your
-          community.
-        </p>
-        <Button
-          onClick={() => router.push("/events")}
-          className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
-        >
-          Explore Events
-        </Button>
+      <div className="flex min-h-[80vh] items-center justify-center" aria-live="polite">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Opening" />
       </div>
     );
   }

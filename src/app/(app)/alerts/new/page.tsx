@@ -61,47 +61,9 @@ export default function CreateAlertPage() {
       return;
     }
 
-    setPublished(true);
+    toast({ title: "Alert sent for review", description: "It goes live once a moderator approves it." });
+    router.replace("/alerts");
   };
-
-  if (published) {
-    return (
-      <div className="flex flex-col items-center justify-center py-28 text-center px-6">
-        <div
-          className="flex items-center justify-center w-[72px] h-[72px] rounded-3xl mb-5"
-          style={{
-            background: "rgba(56,142,60,0.12)",
-            border: "1px solid rgba(56,142,60,0.25)",
-          }}
-        >
-          <Check size={34} weight="bold" style={{ color: "hsl(var(--primary))" }} />
-        </div>
-        <h2 className="text-[1.375rem] font-bold text-foreground mb-2" style={{ fontFamily: FONT }}>
-          Alert Submitted
-        </h2>
-        <p
-          className="text-sm text-[var(--c-text-muted)] max-w-xs mb-6"
-          style={{ fontFamily: FONT }}
-        >
-          The alert has been submitted to admins for review. It will be live once approved.
-        </p>
-        <button
-          onClick={() => router.replace("/alerts")}
-          className="h-12 px-8 rounded-full text-sm font-bold text-primary-foreground transition-all active:scale-95"
-          style={{ background: "hsl(var(--primary))", fontFamily: FONT }}
-        >
-          Back to Alerts
-        </button>
-        <button
-          onClick={() => router.replace("/home")}
-          className="mt-3 text-sm hover:underline"
-          style={{ color: "var(--c-text-muted)", fontFamily: FONT }}
-        >
-          Back to Feed
-        </button>
-      </div>
-    );
-  }
 
   return (
     <div className="pb-6">

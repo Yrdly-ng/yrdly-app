@@ -230,6 +230,14 @@ export default function CreateMarketplaceListingPage() {
       setPosted(true);
 
       if (refreshPosts) refreshPosts();
+      // Open the new listing so the seller can check and share it at once.
+      if (modStatus === "pending" || !newPost?.id) {
+        toast({ title: "Sent for review", description: "Your listing will appear once a moderator approves it." });
+        router.replace("/marketplace");
+      } else {
+        toast({ title: "Listing published" });
+        router.replace(`/marketplace/${newPost.id}`);
+      }
     } catch (err: any) {
       setPosting(false);
       setUploadProgress(0);
@@ -242,43 +250,10 @@ export default function CreateMarketplaceListingPage() {
     }
   };
 
-  // ── Success State Screen ──────────────────────────────────────────
   if (posted) {
-    if (moderationStatus === "pending") {
-      return (
-        <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-          <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4">
-            <Clock className="w-8 h-8 text-amber-500" />
-          </div>
-          <h1 className="text-2xl font-bold font-sans text-foreground mb-2">Sent for Moderation</h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            Your listing was flagged and sent for admin review. It will appear in the marketplace once approved.
-          </p>
-          <Button
-            onClick={() => router.push("/marketplace")}
-            className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
-          >
-            Back to Marketplace
-          </Button>
-        </div>
-      );
-    }
-
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 text-center max-w-lg mx-auto">
-        <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4">
-          <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-        </div>
-        <h1 className="text-2xl font-bold font-sans text-foreground mb-2">Listing Published!</h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          Your item is now live in your local neighborhood marketplace.
-        </p>
-        <Button
-          onClick={() => router.push("/marketplace")}
-          className="rounded-full px-8 bg-primary text-primary-foreground font-sans font-bold hover:bg-primary/90"
-        >
-          View Marketplace
-        </Button>
+      <div className="flex min-h-[80vh] items-center justify-center" aria-live="polite">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Opening" />
       </div>
     );
   }

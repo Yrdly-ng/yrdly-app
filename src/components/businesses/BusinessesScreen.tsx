@@ -313,7 +313,11 @@ export function BusinessesScreen({
       <CreateBusinessDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={() => void fetchBusinesses()}
+        onCreated={(businessId) => {
+          // Open the new business page straight away.
+          if (businessId) router.push(`/businesses/${businessId}`);
+          else void fetchBusinesses();
+        }}
       />
     </section>
   );
