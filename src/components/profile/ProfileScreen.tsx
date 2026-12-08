@@ -635,7 +635,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
         </section>
 
         {/* ── Stats Bar (3-Column, hidden on lg+) ── */}
-        <div className="flex lg:hidden items-center justify-between py-4 mb-6 border-y border-[var(--yrdly-glass-border)]">
+        <div className="flex lg:hidden items-center justify-between py-3 mb-5 border-y border-[var(--yrdly-glass-border)]">
           <div className="flex-1 text-center">
             <p className="text-xl font-extrabold text-foreground font-yrdly-display">
               {userPosts.length}
@@ -672,8 +672,9 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
 
         {/* ── Quick Access (hidden on min-[1440px] where RightRail has it) ── */}
         {actualIsOwnProfile && (
-          <div className="mb-6 min-[1440px]:hidden">
+          <div className="mb-5 min-[1440px]:hidden">
             <ProfileQuickAccess
+              variant="chips"
               hasBusiness={hasBusiness}
               onOpenStore={() => {
                 if (hasBusiness && userBusinessId) {

@@ -7,6 +7,11 @@ import { CalendarCheck, CalendarDays, ChevronRight, Receipt, Store, Tag, Ticket 
 interface ProfileQuickAccessProps {
   onOpenStore?: () => void;
   hasBusiness?: boolean;
+  /**
+   * "chips": one swipeable row of labelled chips, used on the profile so your posts
+   * come first (like Instagram's highlights row). "list": the roomier side-rail list.
+   */
+  variant?: "list" | "chips";
 }
 
 type ActivityItem = {
@@ -21,7 +26,7 @@ type ActivityItem = {
  * "Your activity": one calm list instead of a row of rainbow circles. Every
  * row says what it holds, so nothing depends on recognising an icon colour.
  */
-export function ProfileQuickAccess({ onOpenStore, hasBusiness }: ProfileQuickAccessProps) {
+export function ProfileQuickAccess({ onOpenStore, hasBusiness, variant = "list" }: ProfileQuickAccessProps) {
   const items: ActivityItem[] = [
     { label: "Your listings", hint: "Things you're selling or giving away", icon: Tag, href: "/my-listings" },
     { label: "Tickets", hint: "Events you're going to", icon: Ticket, href: "/my-tickets" },
@@ -35,6 +40,45 @@ export function ProfileQuickAccess({ onOpenStore, hasBusiness }: ProfileQuickAcc
       onClick: onOpenStore,
     },
   ];
+
+  if (variant === "chips") {
+    const chipClass =
+      "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--c-border)] bg-card px-3.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-[var(--surface-container)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    const shortLabel: Record<string, string> = {
+      "Your listings": "Listings",
+      "Orders & payments": "Orders",
+      "Your business": "Business",
+      "Add your business": "Add business",
+    };
+    return (
+      <nav aria-label="Your activity" className="-mx-4 overflow-x-auto scrollbar-hide">
+        <ul className="flex gap-2 px-4">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const content = (
+              <>
+                <Icon className="h-4 w-4 text-[var(--yrdly-action)]" />
+                {shortLabel[item.label] || item.label}
+              </>
+            );
+            return (
+              <li key={item.label}>
+                {item.href ? (
+                  <Link href={item.href} className={chipClass} title={item.hint}>
+                    {content}
+                  </Link>
+                ) : (
+                  <button type="button" onClick={item.onClick} className={chipClass} title={item.hint}>
+                    {content}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    );
+  }
 
   const row = (item: ActivityItem) => {
     const Icon = item.icon;
