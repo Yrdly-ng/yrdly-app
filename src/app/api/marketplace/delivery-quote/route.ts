@@ -4,7 +4,8 @@ import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import {
   DELIVERY_QUOTE_TTL_MS,
-  getShipbubblePickupQuote,
+  getShipbubblePickupOptions,
+  getShipbubbleWalletKobo,
   sealDeliveryQuote,
   ShipbubbleQuoteError,
   shipbubbleQuoteConfig,
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   if (!withinLimit) return NextResponse.json({ error: 'Wait a minute before requesting another quote.' }, { status: 429 });
 
   const { data: item, error: itemError } = await supabaseAdmin.from('catalog_items')
-    .select('title, price, in_stock, moderation_status, delivery_package_size, businesses!inner(owner_id, name, phone, email, location, is_active)')
+    .select('title, price, category, in_stock, moderation_status, delivery_package_size, businesses!inner(owner_id, name, phone, email, location, is_active)')
     .eq('id', itemId).maybeSingle();
   if (itemError) return NextResponse.json({ error: 'Delivery quotes are temporarily unavailable.' }, { status: 503 });
   const business = Array.isArray(item?.businesses) ? item.businesses[0] : item?.businesses;
@@ -64,18 +65,31 @@ export async function POST(request: Request) {
   const sender = { name: business.name, email: business.email, phone: business.phone, address: sellerAddress };
 
   try {
-    const quote = await getShipbubblePickupQuote(config, sender, { ...recipient, email: user.email },
-      { name: item.title, price: Number(item.price), size });
-    if (!quote?.provider || quote.feeKobo <= 0) {
-      return NextResponse.json({ error: 'No courier pickup quote is available for this address.' }, { status: 422 });
+    const [options, walletKobo] = await Promise.all([
+      getShipbubblePickupOptions(config, sender, { ...recipient, email: user.email },
+        { name: item.title, price: Number(item.price), size, category: item.category }),
+      getShipbubbleWalletKobo(config),
+    ]);
+    // Only offer couriers the shipping wallet can pay for now, keeping the configured reserve.
+    const affordable = options.filter(option => option.feeKobo + config.walletReserveKobo <= walletKobo);
+    if (!options.length) {
+      return NextResponse.json({ error: 'No courier can collect from this seller to your address.' }, { status: 422 });
     }
-    const { provider, ...publicQuote } = quote;
+    if (!affordable.length) {
+      return NextResponse.json({ error: 'Delivery is temporarily unavailable.' }, { status: 503 });
+    }
     const expiresAt = Date.now() + DELIVERY_QUOTE_TTL_MS;
-    const token = sealDeliveryQuote(config, {
-      buyerId: user.id, itemId, priceKobo: Math.round(Number(item.price) * 100),
-      feeKobo: quote.feeKobo, expiresAt, provider,
-    });
-    return NextResponse.json({ ...publicQuote, token, expiresAt }, { headers: noStore });
+    const priceKobo = Math.round(Number(item.price) * 100);
+    return NextResponse.json({
+      expiresAt,
+      options: affordable.map(({ provider, ...option }) => ({
+        ...option,
+        token: sealDeliveryQuote(config, {
+          buyerId: user.id, itemId, priceKobo, feeKobo: option.feeKobo,
+          courierName: option.courierName, expiresAt, provider,
+        }),
+      })),
+    }, { headers: noStore });
   } catch (error) {
     if (error instanceof ShipbubbleQuoteError && error.reason === 'invalid_address') {
       return NextResponse.json({ error: 'Enter a verifiable Lagos delivery address.' }, { status: 422 });
