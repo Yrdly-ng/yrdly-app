@@ -125,38 +125,6 @@ export class NotificationTriggers {
     }
   }
 
-  static async onGroupMessageSent(conversationId: string, messageId: string) {
-    // The endpoint is idempotent per persisted message; retry once for transient network/server failures.
-    let lastError: unknown;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        await NotificationService.createGroupMessageNotifications(conversationId, messageId);
-        return;
-      } catch (error) {
-        lastError = error;
-        if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 350));
-      }
-    }
-    throw lastError;
-  }
-
-  static async onGroupEvent(conversationId: string, action: string) {
-    try {
-      await NotificationService.createGroupEventNotifications(conversationId, action);
-    } catch (error) {
-      console.error('Error creating group event notifications:', error);
-    }
-  }
-
-  static async onGroupMembersAdded(conversationId: string, _memberIds: string[], _senderId: string) {
-    try {
-      // Recipient selection and authorization are derived from the persisted audit event on the server.
-      await NotificationService.createGroupEventNotifications(conversationId, 'members_added');
-    } catch (error) {
-      console.error('Error creating group invitation notifications:', error);
-    }
-  }
-
   /**
    * Trigger notification when a post is liked
    */

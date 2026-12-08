@@ -35,7 +35,6 @@ const SAFE_PUSH_DATA_KEYS = [
   "action",
   "targetUserId",
   "role",
-  "groupName",
   "postId",
   "post_id",
   "eventId",
@@ -63,7 +62,6 @@ const SAFE_PUSH_DATA_KEYS = [
   "buyerName",
   "itemTitle",
   "actor_count",
-  "groupCount",
   "messageCount",
   "promptId",
   "prompt_id",
@@ -115,10 +113,8 @@ function pushExpiry(
   }
   const shortLived = [
     "message",
-    "group_message",
     "message_reaction",
     "marketplace_message",
-    "group_mention",
     "post_comment",
     "post_like",
     "mention",
@@ -324,12 +320,8 @@ serve(async (req) => {
       const preferenceMap: Record<string, string> = {
         daily_prompt: "dailyPrompts",
         message: "messages",
-        group_message: "messages",
         message_reaction: "messages",
         marketplace_message: "messages",
-        group_invite: "messages",
-        group_update: "messages",
-        group_mention: "messages",
         catalog_item_inquiry: "messages",
         marketplace_item_interest: "marketplaceUpdates",
         marketplace_item_sold: "orderUpdates",
@@ -409,8 +401,6 @@ serve(async (req) => {
     }
 
     const safeData = safePushData(payload.data, type, payload.url);
-    const isGroupMention = type === "group_mention";
-    const isGroupMessage = type === "group_message";
     const isPrivateMessage = [
       "message",
       "message_reaction",
@@ -476,30 +466,18 @@ serve(async (req) => {
           : ""
     ).trim().slice(0, 80);
     const messageCount = Number(
-      safeData.messageCount ?? safeData.groupCount ?? 0,
+      safeData.messageCount ?? 0,
     );
     const socialCount = Number(
-      safeData.actor_count ?? safeData.groupCount ?? 0,
+      safeData.actor_count ?? 0,
     );
     const isInquiry = type === "catalog_item_inquiry";
-    const pushTitle = isGroupMention
-      ? "You were mentioned"
-      : isGroupMessage
-        ? "New message in " + (typeof safeData.groupName === "string" ? safeData.groupName : "group chat")
-        : isPrivateMessage
+    const pushTitle = isPrivateMessage
         ? isInquiry ? "Item inquiry" : "New message"
         : isPrivateAccountUpdate
         ? privateCopy.title
         : payload.title;
-    let pushBody = isGroupMention
-      ? fromUserName
-        ? `${fromUserName} mentioned you in a group chat.`
-        : "You were mentioned in a group chat."
-      : isGroupMessage
-        ? fromUserName
-          ? `${fromUserName} sent a message in ${typeof safeData.groupName === "string" ? safeData.groupName : "a group chat"}.`
-          : `There is a new message in ${typeof safeData.groupName === "string" ? safeData.groupName : "a group chat"}.`
-        : isPrivateMessage
+    let pushBody = isPrivateMessage
         ? fromUserName
           ? isInquiry
             ? `${fromUserName} asked about an item.`
@@ -550,7 +528,6 @@ serve(async (req) => {
         "message",
         "message_reaction",
         "marketplace_message",
-        "group_mention",
         "post_comment",
         "post_like",
         "mention",
@@ -704,7 +681,7 @@ serve(async (req) => {
       try {
         webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
         const webTTL = type === "push_test" ? 120
-          : ["message", "group_message", "message_reaction", "marketplace_message"].includes(type ?? "")
+          : ["message", "message_reaction", "marketplace_message"].includes(type ?? "")
           ? 3600 : 86400;
         const results = await Promise.allSettled(
           eligibleWebSubscriptions.map(async (row) => {

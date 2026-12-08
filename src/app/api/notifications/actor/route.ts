@@ -42,19 +42,6 @@ async function performNotificationAction(request: NextRequest) {
     const { data: message } = await supabaseAdmin.from('messages').select('id').eq('conversation_id', body.relatedId).eq('sender_id', user.id).limit(1);
     authorized = conversation?.participant_ids?.includes(user.id) && conversation.participant_ids.includes(body.userId) && !!message?.length;
     title = 'New Message'; action = 'sent you a message.'; relatedType = 'conversation';
-  } else if (body.type === 'group_invite') {
-    const { data: conversation } = await supabaseAdmin.from('conversations')
-      .select('type,participant_ids,title').eq('id', body.relatedId).maybeSingle();
-    const { data: membership } = await supabaseAdmin.from('conversation_members')
-      .select('status,added_by').eq('conversation_id', body.relatedId).eq('user_id', body.userId).maybeSingle();
-    authorized = conversation?.type === 'group'
-      && conversation.participant_ids?.includes(user.id)
-      && conversation.participant_ids?.includes(body.userId)
-      && membership?.status === 'active'
-      && membership?.added_by === user.id;
-    title = 'Added to a Group';
-    action = `added you to ${conversation?.title || 'a group chat'}.`;
-    relatedType = 'conversation';
   } else if (['post_like', 'post_comment', 'post_share', 'mention'].includes(body.type)) {
     const { data: post } = await supabaseAdmin.from('posts').select('user_id,liked_by,text,moderation_status').eq('id', body.relatedId).maybeSingle();
     if (post?.moderation_status === 'approved') {

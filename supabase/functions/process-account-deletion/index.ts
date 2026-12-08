@@ -133,16 +133,6 @@ async function redactConversationReferences(admin: any, userId: string) {
   failIf(removedByError, "Could not anonymise conversation removal attribution");
   const { error: membersError } = await admin.from("conversation_members").delete().eq("user_id", userId);
   failIf(membersError, "Could not remove conversation membership");
-  const { error: auditError } = await admin.from("group_chat_audit_log").update({
-    actor_id: null,
-    target_user_id: null,
-    metadata: {},
-  }).or("actor_id.eq." + userId + ",target_user_id.eq." + userId);
-  failIf(auditError, "Could not anonymise group-chat audit attribution");
-  const { error: inviteError } = await admin.from("group_chat_invites").update({
-    revoked_at: new Date().toISOString(),
-  }).eq("created_by", userId);
-  failIf(inviteError, "Could not revoke account-created group invitations");
 }
 
 async function erasePersonalData(admin: any, userId: string, paylukCustomerId: string | null) {

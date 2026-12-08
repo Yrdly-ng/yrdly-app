@@ -16,10 +16,6 @@ type Delivery = {
 const preferenceMap: Record<string, string> = {
   daily_prompt: "dailyPrompts",
   message: "messages",
-  group_message: "messages",
-  group_mention: "messages",
-  group_invite: "messages",
-  group_update: "messages",
   message_reaction: "messages",
   marketplace_message: "messages",
   catalog_item_inquiry: "messages",

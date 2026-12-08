@@ -35,11 +35,8 @@ export class NotificationService extends BrowserNotificationService {
       // supplied payload. Only social messages need a visible lock-screen actor.
       const shouldNameSender = [
         "message",
-        "group_message",
         "message_reaction",
         "marketplace_message",
-        "group_update",
-        "group_mention",
         "catalog_item_inquiry",
       ].includes(params.type);
       const { data: senderProfile } =
@@ -69,15 +66,14 @@ export class NotificationService extends BrowserNotificationService {
             : `${notificationId}:${crypto.randomUUID()}`;
       const conversationId = resolvedConversationId;
       const messageCount =
-        (params.type === "message" || params.type === "group_message" || params.type === "marketplace_message") &&
+        (params.type === "message" || params.type === "marketplace_message") &&
         typeof conversationId === "string" &&
         params.senderId
           ? await supabaseAdmin
               .from("messages")
               .select("read_by")
               .eq("conversation_id", conversationId)
-              // The preview names this sender, so their count must not include
-              // unread messages from other participants in a group chat.
+              // The preview names this sender, so only their messages are counted.
               .eq("sender_id", params.senderId)
               .gte("created_at", new Date(Date.now() - 60_000).toISOString())
               .then(({ data: messages }) =>
