@@ -80,27 +80,6 @@ function fmt(n: number) {
   return String(n);
 }
 
-/* ─── Category tag chips ──────────────────────────────────────── */
-function CategoryTag({ category }: { category: string }) {
-  const label = category || "General";
-  const styles: Record<string, string> = {
-    General:
-      "bg-[#E0F2FE] text-[#0284C7] border-[#BAE6FD] dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-900/60",
-    Event:
-      "bg-[#F3E8FF] text-[#7E22CE] border-[#E9D5FF] dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-900/60",
-    "For Sale":
-      "bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/60",
-  };
-  const style = styles[label] || styles.General;
-  return (
-    <span
-      className={`px-3 py-1 rounded-full font-yrdly-body font-semibold text-[0.75rem] leading-[14px] border ${style}`}
-    >
-      {label}
-    </span>
-  );
-}
-
 export interface MediaItem {
   type: "image" | "video";
   url: string;
@@ -1387,7 +1366,6 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
 
   const PostHeaderActions = (
     <div className="flex items-center gap-2 flex-shrink-0">
-      <CategoryTag category={post.category} />
       {currentUser && currentUser.id !== post.user_id && (
         <>
           <DropdownMenu>
