@@ -68,7 +68,7 @@ test('validates both Lagos addresses and prefers Kwik over cheaper pickup quotes
   const service = load(fetch);
   const quote = await service.getShipbubblePickupQuote(service.shipbubbleQuoteConfig(), sender, recipient, item);
   assert.deepEqual(quote, {
-    feeKobo: 152035, eta: 'Same day', kwik: true,
+    feeKobo: 180000, eta: 'Same day', kwik: true,
     provider: { requestToken: 'token-1', serviceCode: 'kwik', courierId: 'c-2' },
   });
   const validations = requests.filter(request => request.path === 'address/validate');
@@ -90,6 +90,20 @@ test('quotes the box and top weight of the size the seller chose', async () => {
     const rates = requests.find(request => request.path === 'fetch_rates').body;
     assert.equal(rates.package_items[0].unit_weight, weight);
     assert.deepEqual(rates.package_dimension, sizes.PACKAGE_SIZES[size].dimension);
+  }
+});
+
+test('charges the higher of rate card and total so the wallet is never short', async () => {
+  for (const [courier, kobo] of [
+    [{ rate_card_amount: 931, total: 976 }, 97600],
+    [{ rate_card_amount: '1500', total: 1200 }, 150000],
+    [{ total: 800 }, 80000],
+    [{ rate_card_amount: 700, total: '' }, 70000],
+  ]) {
+    const { fetch } = provider([{ service_type: 'pickup', service_code: 'a', courier_id: 'c', currency: 'NGN', ...courier }]);
+    const service = load(fetch);
+    const quote = await service.getShipbubblePickupQuote(service.shipbubbleQuoteConfig(), sender, recipient, item);
+    assert.equal(quote.feeKobo, kobo);
   }
 });
 

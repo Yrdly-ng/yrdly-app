@@ -84,11 +84,13 @@ export async function getShipbubblePickupQuote(config: QuoteConfig, sender: Part
   });
 
   const quotes = (rates.couriers ?? []).flatMap(quote => {
-    const amount = quote.rate_card_amount ?? quote.total;
+    // Charge the higher of the rate card and the total, so the buyer never pays less than our wallet.
+    const amounts = [quote.rate_card_amount, quote.total].flatMap(value =>
+      (typeof value === 'number' || typeof value === 'string') && String(value).trim() !== '' &&
+      Number.isFinite(Number(value)) ? [Number(value)] : []);
+    const amount = amounts.length ? Math.max(...amounts) : NaN;
     if (quote.service_type !== 'pickup' || quote.currency !== 'NGN' ||
-      (typeof amount !== 'number' && typeof amount !== 'string') ||
-      String(amount).trim() === '' || !Number.isFinite(Number(amount)) ||
-      Number(amount) < 0 || Number(amount) > Number.MAX_SAFE_INTEGER / 100) return [];
+      !Number.isFinite(amount) || amount < 0 || amount > Number.MAX_SAFE_INTEGER / 100) return [];
     return [{
       feeKobo: Math.round(Number(amount) * 100),
       eta: typeof quote.delivery_eta === 'string' ? quote.delivery_eta.slice(0, 140) : null,
