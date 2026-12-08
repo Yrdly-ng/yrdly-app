@@ -5,6 +5,7 @@ import {
   DELIVERY_QUOTE_TTL_MS, getShipbubbleWalletKobo, readDeliveryQuote, shipbubbleQuoteConfig,
 } from './shipbubble-quote';
 import { bookShipment, ShipbubbleBookingError } from './shipbubble-shipments';
+import { deliveryItemKey } from './business-cart-delivery';
 
 /** Ship Bubble's request token lasts 7 days from the quote; book well inside that. */
 export const BOOKING_WINDOW_MS = 6.5 * 24 * 60 * 60_000;
@@ -22,7 +23,7 @@ export async function requestCourierPickup(id: string, sellerId: string): Promis
 
   const table = supabaseAdmin.from('escrow_transactions');
   const { data: tx, error } = await table
-    .select('id,buyer_id,seller_id,item_id,status,amount,commission,metadata,delivery_details,payluk_escrow_id,payluk_tx_ref')
+    .select('id,buyer_id,seller_id,item_id,item_type,status,amount,commission,metadata,delivery_details,payluk_escrow_id,payluk_tx_ref')
     .eq('id', id).eq('seller_id', sellerId).maybeSingle();
   if (error) return { status: 503, error: 'Could not load the order.' };
   if (!tx || tx.delivery_details?.option !== 'shipbubble') return { status: 404, error: 'Delivery order not found.' };
@@ -40,7 +41,7 @@ export async function requestCourierPickup(id: string, sellerId: string): Promis
   };
 
   const quote = typeof details.quote === 'string' ? readDeliveryQuote(config, details.quote) : null;
-  if (!quote || quote.buyerId !== tx.buyer_id || quote.itemId !== tx.item_id ||
+  if (!quote || quote.buyerId !== tx.buyer_id || quote.itemId !== deliveryItemKey(tx) ||
     quote.feeKobo !== tx.metadata?.delivery_fee_kobo) {
     await holdForSupport('quote_invalid');
     return { status: 409, error: 'This delivery needs a check by YRDLY support. We will contact you.' };

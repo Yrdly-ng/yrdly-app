@@ -46,8 +46,21 @@ test('the delivery form refreshes expired or edited quotes and sends only what t
   const options = read('src/components/escrow/DeliveryOptions.tsx');
   assert.match(options, /quote\.expiresAt - Date\.now\(\)/);
   assert.match(options, /setQuote\(null\);\s*\n\s*setCouriers\(\[\]\);\s*\n\s*setError\(''\);\s*\n\s*\};/);
-  assert.match(options, /body: JSON\.stringify\(\{ itemId, name: form\.name, phone: form\.phone, address: form\.address \}\)/);
+  assert.match(options, /const recipient = \{ name: form\.name, phone: form\.phone, address: form\.address \};/);
+  assert.match(options, /body: JSON\.stringify\(cartId \? \{ cartId, \.\.\.recipient \} : \{ itemId, \.\.\.recipient \}\)/);
   assert.doesNotMatch(options, /feeKobo\s*[:=]\s*\d/);
+});
+
+test('the business cart offers delivery, drops a quote when the cart changes, and pays with the sealed quote', () => {
+  const options = read('src/components/escrow/DeliveryOptions.tsx');
+  assert.match(options, /cartId \? '\/api\/business-cart\/delivery-quote' : '\/api\/marketplace\/delivery-quote'/);
+  assert.match(options, /useEffect\(\(\) => \{\s*setQuote\(null\);\s*setCouriers\(\[\]\);\s*\}, \[resetKey\]\);/);
+  const screen = read('src/components/businesses/BusinessDetailScreen.tsx');
+  assert.match(screen, /<DeliveryOptions cartId=\{businessCart\.cartId\} resetKey=\{cartContents\}/);
+  assert.match(screen, /const cartPaymentBlocked = cartDelivery && \(!deliveryPaymentOpen \|\| !cartFulfilment\.quote\);/);
+  assert.match(screen, /disabled=\{businessCart\.checkingOut \|\| !businessCart\.cartId \|\| cartPaymentBlocked\}/);
+  assert.match(screen, /\.\.\.\(deliveryQuoteToken \? \{ deliveryQuoteToken \} : \{\}\)/);
+  assert.doesNotMatch(screen, /feeKobo\s*[:=]\s*\d/);
 });
 
 test('the buyer picks one of the quoted couriers, cheapest selected first', () => {

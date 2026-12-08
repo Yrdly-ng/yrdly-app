@@ -2,14 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
-import {
-  DELIVERY_QUOTE_TTL_MS,
-  getShipbubblePickupOptions,
-  getShipbubbleWalletKobo,
-  sealDeliveryQuote,
-  ShipbubbleQuoteError,
-  shipbubbleQuoteConfig,
-} from '@/lib/marketplace/shipbubble-quote';
+import { shipbubbleQuoteConfig } from '@/lib/marketplace/shipbubble-quote';
+import { deliveryQuoteResponse } from '@/lib/marketplace/delivery-quote-response';
+import { senderFor } from '@/lib/marketplace/business-cart-delivery';
 import { isPackageSize } from '@/lib/marketplace/package-sizes';
 
 const quoteRequest = z.object({
@@ -18,8 +13,6 @@ const quoteRequest = z.object({
   phone: z.string().trim().regex(/^(?:\+234|0)[789][01]\d{8}$/),
   address: z.string().trim().min(12).max(300),
 });
-
-const noStore = { 'Cache-Control': 'no-store' };
 
 export async function POST(request: Request) {
   const config = shipbubbleQuoteConfig();
@@ -58,46 +51,12 @@ export async function POST(request: Request) {
   }
   const size = item.delivery_package_size;
 
-  const sellerAddress = typeof business.location?.address === 'string' ? business.location.address : '';
-  if (!business.phone || !business.email || !sellerAddress) {
-    return NextResponse.json({ error: 'This seller cannot offer delivery yet.' }, { status: 422 });
-  }
-  const sender = { name: business.name, email: business.email, phone: business.phone, address: sellerAddress };
+  const sender = senderFor(business);
+  if (!sender) return NextResponse.json({ error: 'This seller cannot offer delivery yet.' }, { status: 422 });
 
-  try {
-    const receiver = { ...recipient, email: user.email };
-    const [options, walletKobo] = await Promise.all([
-      getShipbubblePickupOptions(config, sender, receiver,
-        { name: item.title, price: Number(item.price), size, category: item.category }),
-      getShipbubbleWalletKobo(config),
-    ]);
-    // Only offer couriers the shipping wallet can pay for now, keeping the configured reserve.
-    const affordable = options.filter(option => option.feeKobo + config.walletReserveKobo <= walletKobo);
-    if (!options.length) {
-      return NextResponse.json({ error: 'No courier can collect from this seller to your address.' }, { status: 422 });
-    }
-    if (!affordable.length) {
-      return NextResponse.json({ error: 'Delivery is temporarily unavailable.' }, { status: 503 });
-    }
-    const expiresAt = Date.now() + DELIVERY_QUOTE_TTL_MS;
-    const priceKobo = Math.round(Number(item.price) * 100);
-    return NextResponse.json({
-      expiresAt,
-      options: affordable.map(({ provider, ...option }) => ({
-        ...option,
-        token: sealDeliveryQuote(config, {
-          buyerId: user.id, itemId, priceKobo, feeKobo: option.feeKobo,
-          courierName: option.courierName, expiresAt, provider, recipient: receiver,
-        }),
-      })),
-    }, { headers: noStore });
-  } catch (error) {
-    if (error instanceof ShipbubbleQuoteError && error.reason === 'invalid_address') {
-      return NextResponse.json({ error: 'Enter a verifiable Lagos delivery address.' }, { status: 422 });
-    }
-    if (error instanceof ShipbubbleQuoteError && error.reason === 'seller_address') {
-      return NextResponse.json({ error: 'This seller cannot offer delivery yet.' }, { status: 422 });
-    }
-    return NextResponse.json({ error: 'Delivery quotes are temporarily unavailable.' }, { status: 503 });
-  }
+  return deliveryQuoteResponse(config, {
+    buyerId: user.id, itemId, priceKobo: Math.round(Number(item.price) * 100), sender,
+    receiver: { ...recipient, email: user.email },
+    parcel: { name: item.title, price: Number(item.price), size, category: item.category },
+  });
 }

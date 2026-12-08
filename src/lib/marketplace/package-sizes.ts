@@ -17,6 +17,19 @@ export function isPackageSize(value: unknown): value is PackageSize {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(PACKAGE_SIZES, value);
 }
 
+/**
+ * One parcel for several items: the smallest size that holds their combined weight and
+ * is at least as big as the largest item. Null when the parcel would exceed the largest size.
+ */
+export function combinedPackageSize(lines: { size: PackageSize; quantity: number }[]): PackageSize | null {
+  if (!lines.length || lines.some(line => !isPackageSize(line.size) || !Number.isInteger(line.quantity) || line.quantity < 1)) {
+    return null;
+  }
+  const weight = lines.reduce((sum, line) => sum + PACKAGE_SIZES[line.size].weightKg * line.quantity, 0);
+  const largest = Math.max(...lines.map(line => PACKAGE_SIZE_KEYS.indexOf(line.size)));
+  return PACKAGE_SIZE_KEYS.find((size, index) => index >= largest && PACKAGE_SIZES[size].weightKg >= weight) ?? null;
+}
+
 /** Delivery on the client. The column only exists once its migration is applied, so read it only when on. */
 export const deliveryEnabledClient = process.env.NEXT_PUBLIC_SHIPBUBBLE_DELIVERY_ENABLED === 'true';
 

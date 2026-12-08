@@ -63,6 +63,7 @@ function services({ fetch = () => assert.fail('unexpected provider call'), db, e
   const state = {};
   new Function('exports', transpile('src/lib/payments/payment-state.ts'))(state);
   const admin = { supabaseAdmin: db?.client };
+  const cart = load('src/lib/marketplace/business-cart-delivery.ts', { '@/lib/supabase/supabase-admin': admin, './package-sizes': sizes });
   const tracking = load('src/lib/marketplace/shipbubble-tracking.ts', {
     '@/lib/supabase/supabase-admin': admin,
     '@/lib/notifications/server-notification-service': { NotificationService: { createNotification: async n => { notes.push(n); } } },
@@ -74,8 +75,9 @@ function services({ fetch = () => assert.fail('unexpected provider call'), db, e
     '@/lib/payments/payment-state': state,
     './shipbubble-quote': quote,
     './shipbubble-shipments': shipments,
+    './business-cart-delivery': cart,
   });
-  return { quote, shipments, tracking, dispatch, notes };
+  return { quote, shipments, tracking, dispatch, cart, notes };
 }
 
 const ok = data => new Response(JSON.stringify({ status: 'success', data }));
@@ -213,6 +215,26 @@ test('a tampered or stale quote goes to support instead of booking', async () =>
   assert.equal(stale.state.row.delivery_details.review_reason, 'quote_expired');
 });
 
+test('a business order books from a quote for the exact cart version it was paid with', async () => {
+  const booking = () => ok({ order_id: 'SB-9', status: 'pending', payment: { shipping_fee: 4000 } });
+  const base = services();
+  const order = quote => paidOrder(base.quote, { quote: { itemId: quote }, row: {
+    item_id: 'order-1', item_type: 'business_order',
+    metadata: { payluk_fee_mode: 'native_commission_delivery_v1', delivery_fee_kobo: 400_000, cart_id: 'cart-1', cart_version: 'v2' },
+  } });
+  assert.equal(base.cart.deliveryItemKey(order('x')), 'cart:cart-1:v2');
+  assert.equal(base.cart.deliveryItemKey({ item_id: 'item', item_type: 'catalog_item' }), 'item');
+  assert.equal(base.cart.deliveryItemKey({ item_id: 'o', item_type: 'business_order', metadata: {} }), 'order:o');
+
+  for (const [itemId, status] of [['cart:cart-1:v1', 409], ['order-1', 409], ['cart:cart-1:v2', 200]]) {
+    const sb = shipbubble({ booking });
+    const db = fakeDb(order(itemId));
+    const { dispatch } = services({ fetch: sb.fetch, db, escrow: fundedEscrow });
+    assert.equal((await dispatch.requestCourierPickup('tx-1', 'seller')).status, status, itemId);
+    assert.equal(sb.calls.filter(c => c.path === 'labels').length, status === 200 ? 1 : 0);
+  }
+});
+
 test('a short wallet pauses booking without locking the order', async () => {
   const sb = shipbubble({ wallet: 3999, booking: () => assert.fail('must not book') });
   const base = services({ fetch: sb.fetch });
@@ -332,10 +354,11 @@ test('the order page shows the courier card and hides manual hand-over for couri
 });
 
 function supportModule(fetch, db) {
-  const { quote, shipments } = services({ fetch });
+  const { quote, shipments, cart } = services({ fetch, db });
   return load('src/lib/marketplace/shipbubble-support.ts', {
     '@/lib/supabase/supabase-admin': { supabaseAdmin: db?.client },
     './package-sizes': sizes, './shipbubble-quote': quote, './shipbubble-shipments': shipments,
+    './business-cart-delivery': cart,
   });
 }
 
@@ -420,7 +443,7 @@ test('a rebooking needs the sealed delivery address; old quotes without it ask s
   const result = await supportModule(undefined, db).requote(config, 'tx-1');
   assert.equal(result.status, 409);
   assert.match(result.error, /address is not on record/);
-  assert.match(read('src/app/api/marketplace/delivery-quote/route.ts'), /expiresAt, provider, recipient: receiver,/);
+  assert.match(read('src/lib/marketplace/delivery-quote-response.ts'), /expiresAt, provider, recipient: request.receiver,/);
 });
 
 test('admin delivery tools are admin-only, listed on the dashboard and counted', () => {
@@ -430,4 +453,22 @@ test('admin delivery tools are admin-only, listed on the dashboard and counted',
   assert.match(read('src/lib/admin/admin-sections.ts'), /href: "\/admin\/deliveries"[^}]*countKey: "deliveries"/);
   assert.match(read('src/app/api/admin/overview/route.ts'), /count\("escrow_transactions"/);
   assert.match(read('src/app/(app)/admin/deliveries/page.tsx'), /The buyer is not charged again/);
+});
+
+test('cart checkout charges the sealed cart quote as a Payluk additional fee, and only for that cart', () => {
+  const route = read('src/app/api/business-cart/checkout/route.ts');
+  assert.match(route, /delivery\.itemId !== cartQuoteKey\(cartId, cart\.cart_version\)/);
+  assert.match(route, /delivery\.buyerId !== user\.id/);
+  assert.match(route, /if \(delivery && delivery\.expiresAt <= Date\.now\(\)\) return newQuote\(\);/);
+  // The seller-visible order row never gets the sealed quote.
+  assert.match(route, /p_delivery_details: publicDelivery/);
+  assert.doesNotMatch(route.slice(route.indexOf('const publicDelivery'), route.indexOf('} : { option: \'face_to_face\' };')), /quote:/);
+  assert.match(route, /escrow_transactions_shipbubble_quote_id/);
+  assert.match(route, /if \(subtotalKobo !== delivery\.priceKobo\) \{[\s\S]*?abandon_checkout_reservation/);
+  assert.match(route, /payluk_fee_mode: DELIVERY_FEE_MODE, delivery_fee_kobo: delivery\.feeKobo/);
+  assert.match(route, /addAdditionalFee\(escrow\.paymentToken, delivery\.feeKobo \/ 100/);
+  assert.match(route, /verifyEscrow\(escrow\.paymentToken[\s\S]*?paylukAmountsMatch/);
+  assert.match(route, /delivery_fee: delivery\.feeKobo \/ 100, total_amount: totalAmount/);
+  // A started checkout cannot switch delivery terms.
+  assert.match(route, /different delivery choice/);
 });

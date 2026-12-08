@@ -20,12 +20,19 @@ export type Fulfilment = { method: 'meetup' | 'delivery'; quote: BuyerDeliveryQu
 const PHONE = /^(?:\+234|0)[789][01]\d{8}$/;
 const field = 'mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground';
 
-/** Lets the buyer choose meet-up or YRDLY delivery and, for delivery, get a live Lagos quote. */
-export function DeliveryOptions({ itemId, disabled, onChange }: {
-  itemId: string;
+/**
+ * Lets the buyer choose meet-up or YRDLY delivery and, for delivery, get a live Lagos quote:
+ * for one catalog item (itemId) or a whole business cart sent as one parcel (cartId).
+ */
+export function DeliveryOptions({ itemId, cartId, resetKey, disabled, onChange }: {
+  itemId?: string;
+  cartId?: string;
+  /** Changes when the cart's contents change, so a quote for the old cart is dropped. */
+  resetKey?: string;
   disabled?: boolean;
   onChange: (value: Fulfilment) => void;
 }) {
+  const target = itemId ?? cartId ?? '';
   const [method, setMethod] = useState<Fulfilment['method']>('meetup');
   const [couriers, setCouriers] = useState<BuyerDeliveryQuote[]>([]);
   const [quote, setQuote] = useState<BuyerDeliveryQuote | null>(null);
@@ -34,6 +41,11 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => { onChange({ method, quote }); }, [method, quote, onChange]);
+
+  useEffect(() => {
+    setQuote(null);
+    setCouriers([]);
+  }, [resetKey]);
 
   // A quote is only good for a few minutes, so never let an old one stay payable.
   useEffect(() => {
@@ -67,10 +79,11 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Sign in to get a delivery quote.');
-      const response = await fetch('/api/marketplace/delivery-quote', {
+      const recipient = { name: form.name, phone: form.phone, address: form.address };
+      const response = await fetch(cartId ? '/api/business-cart/delivery-quote' : '/api/marketplace/delivery-quote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-        body: JSON.stringify({ itemId, name: form.name, phone: form.phone, address: form.address }),
+        body: JSON.stringify(cartId ? { cartId, ...recipient } : { itemId, ...recipient }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Delivery quotes are temporarily unavailable.');
@@ -88,13 +101,13 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
 
   return (
     <fieldset disabled={disabled} className="space-y-3">
-      <legend className="mb-2 text-sm font-semibold text-foreground">How will you receive the item?</legend>
+      <legend className="mb-2 text-sm font-semibold text-foreground">How will you receive {cartId ? 'your order' : 'the item'}?</legend>
       {([
         ['meetup', 'Meet in person', 'Agree a safe public meeting point with the seller.'],
         ['delivery', 'YRDLY delivery (Lagos)', 'A courier collects from the seller and brings it to you.'],
       ] as const).map(([value, title, hint]) => (
         <label key={value} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 text-sm">
-          <input type="radio" name={`fulfilment-${itemId}`} className="mt-1" checked={method === value}
+          <input type="radio" name={`fulfilment-${target}`} className="mt-1" checked={method === value}
             onChange={() => { setMethod(value); setError(''); }} />
           <span>
             <span className="block font-medium text-foreground">{title}</span>
@@ -129,7 +142,7 @@ export function DeliveryOptions({ itemId, disabled, onChange }: {
             <div role="radiogroup" aria-label="Choose a courier" className="space-y-2">
               {couriers.map(option => (
                 <label key={option.token} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 text-sm">
-                  <input type="radio" name={`courier-${itemId}`} className="mt-1" checked={quote?.token === option.token}
+                  <input type="radio" name={`courier-${target}`} className="mt-1" checked={quote?.token === option.token}
                     onChange={() => setQuote(option)} />
                   <span className="flex-1">
                     <span className="flex items-center justify-between gap-2">

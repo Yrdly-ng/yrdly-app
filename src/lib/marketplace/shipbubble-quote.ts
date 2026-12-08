@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { PACKAGE_SIZES, type PackageSize } from './package-sizes';
+import { combinedPackageSize, PACKAGE_SIZES, type PackageSize } from './package-sizes';
 import { resolveCategoryId, type ShipbubbleCategory } from './shipbubble-categories';
 
 const SHIPPING_URL = 'https://api.shipbubble.com/v1/shipping/';
@@ -39,8 +39,11 @@ export function deliveryPaymentEnabled(config: QuoteConfig | null): config is Qu
 
 export type Party = { name: string; email: string; phone: string; address: string };
 type PackageItem = { name: string; price: number; size: PackageSize; category?: string | null };
+/** One line of a multi-item parcel, e.g. a business cart. */
+export type ParcelLine = PackageItem & { quantity: number };
+type Parcel = PackageItem | { lines: ParcelLine[] };
 
-export type QuoteFailure = 'invalid_address' | 'seller_address' | 'unavailable';
+export type QuoteFailure = 'invalid_address' | 'seller_address' | 'too_heavy' | 'unavailable';
 
 export class ShipbubbleQuoteError extends Error {
   constructor(public readonly reason: QuoteFailure) {
@@ -123,20 +126,26 @@ function feeKobo(courier: RawCourier): number | null {
 
 /** Bookable pickup couriers for the parcel, cheapest first, at most MAX_COURIER_OPTIONS. */
 export async function getShipbubblePickupOptions(
-  config: QuoteConfig, sender: Party, recipient: Party, item: PackageItem,
+  config: QuoteConfig, sender: Party, recipient: Party, item: Parcel,
 ): Promise<CourierOption[]> {
+  const lines: ParcelLine[] = 'lines' in item ? item.lines : [{ ...item, quantity: 1 }];
+  const size = combinedPackageSize(lines);
+  if (!size) throw new ShipbubbleQuoteError('too_heavy');
+  // The heaviest line decides the category, which decides which couriers may carry it.
+  const main = lines.reduce((a, b) => PACKAGE_SIZES[b.size].weightKg * b.quantity > PACKAGE_SIZES[a.size].weightKg * a.quantity ? b : a);
+
   const [senderAddressCode, receiverAddressCode, categories] = await Promise.all([
     validateLagosAddress(config, sender, 'seller_address'),
     validateLagosAddress(config, recipient, 'invalid_address'),
     getShipbubbleCategories(config),
   ]);
-  const categoryId = resolveCategoryId(categories, item.category);
+  const categoryId = resolveCategoryId(categories, main.category);
   if (!categoryId) throw new ShipbubbleQuoteError('unavailable');
 
   const pickupDate = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format();
-  const parcel = PACKAGE_SIZES[item.size];
+  const parcel = PACKAGE_SIZES[size];
   const rates = await call<{
     couriers?: RawCourier[]; request_token?: unknown; cheapest_courier?: RawCourier; fastest_courier?: RawCourier;
   }>(config.key, 'fetch_rates', {
@@ -145,7 +154,10 @@ export async function getShipbubblePickupOptions(
     pickup_date: pickupDate,
     category_id: categoryId,
     service_type: 'pickup',
-    package_items: [{ name: item.name, description: 'YRDLY parcel', unit_weight: String(parcel.weightKg), unit_amount: String(item.price), quantity: '1' }],
+    package_items: lines.map(line => ({
+      name: line.name.slice(0, 100), description: 'YRDLY parcel', unit_weight: String(PACKAGE_SIZES[line.size].weightKg),
+      unit_amount: String(line.price), quantity: String(line.quantity),
+    })),
     package_dimension: parcel.dimension,
   });
   const requestToken = typeof rates.request_token === 'string' && rates.request_token ? rates.request_token : null;

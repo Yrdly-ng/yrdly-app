@@ -68,6 +68,11 @@ import { GetDirectionsLink } from "@/components/location/GetDirectionsLink";
 import { BOTTOM_NAV_CLEARANCE } from "@/components/layout/BottomNav";
 import { useBusinessCart } from "@/hooks/use-business-cart";
 import { BusinessOrdersPanel } from "@/components/businesses/BusinessOrdersPanel";
+import { DeliveryOptions, type Fulfilment } from "@/components/escrow/DeliveryOptions";
+import { deliveryEnabledClient } from "@/lib/marketplace/package-sizes";
+import { formatKobo } from "@/lib/marketplace/delivery-total";
+
+const deliveryPaymentOpen = process.env.NEXT_PUBLIC_SHIPBUBBLE_DELIVERY_PAYMENT_ENABLED === "true";
 
 interface BusinessDetailScreenProps {
   business: Business;
@@ -114,6 +119,10 @@ export function BusinessDetailScreen({
   const { toast } = useToast();
   const businessCart = useBusinessCart(business.id);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartFulfilment, setCartFulfilment] = useState<Fulfilment>({ method: "meetup", quote: null });
+  const cartDelivery = deliveryEnabledClient && cartFulfilment.method === "delivery";
+  const cartPaymentBlocked = cartDelivery && (!deliveryPaymentOpen || !cartFulfilment.quote);
+  const cartContents = businessCart.items.map((entry) => `${entry.catalog_item_id}:${entry.quantity}`).join(",");
   const isOwner = user?.id === business.owner_id;
   const reviewCount = reviews.length;
   const averageRating =
@@ -416,7 +425,8 @@ export function BusinessDetailScreen({
       toast({ title: "Sign in required", description: "Log in to check out." });
       return;
     }
-    if (!businessCart.cartId || !businessCart.count || businessCart.checkingOut) return;
+    if (!businessCart.cartId || !businessCart.count || businessCart.checkingOut || cartPaymentBlocked) return;
+    const deliveryQuoteToken = cartDelivery ? cartFulfilment.quote?.token : undefined;
     businessCart.setCheckingOut(true);
     let checkoutWidgetOpened = false;
     try {
@@ -425,7 +435,7 @@ export function BusinessDetailScreen({
       const response = await fetch("/api/business-cart/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ cartId: businessCart.cartId, deliveryDetails: { option: "face_to_face" } }),
+        body: JSON.stringify({ cartId: businessCart.cartId, ...(deliveryQuoteToken ? { deliveryQuoteToken } : {}) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not start checkout.");
@@ -935,7 +945,17 @@ export function BusinessDetailScreen({
                         </div>
                       </div>
                     ))}
-                        <p className="text-xs text-muted-foreground">In-person handover; delivery is arranged separately.</p>
+                        {deliveryEnabledClient && businessCart.cartId ? (
+                          <div className="pt-2">
+                            <DeliveryOptions cartId={businessCart.cartId} resetKey={cartContents}
+                              disabled={businessCart.checkingOut} onChange={setCartFulfilment} />
+                            {cartDelivery && !deliveryPaymentOpen && (
+                              <p className="mt-2 text-xs text-muted-foreground">Paying for delivery is not open yet. Choose meet in person to check out now.</p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">In-person handover; delivery is arranged separately.</p>
+                        )}
                       </div>
                     )}
                     <div className="flex items-center justify-between gap-3 p-3">
@@ -948,10 +968,15 @@ export function BusinessDetailScreen({
                         <p className="flex items-center gap-2 font-semibold">
                           <ShoppingCart className="h-4 w-4" /> {businessCart.count} item{businessCart.count === 1 ? "" : "s"} · ₦{businessCart.subtotal.toLocaleString()}
                         </p>
+                        {cartDelivery && cartFulfilment.quote && (
+                          <p className="text-xs text-foreground">
+                            + {formatKobo(cartFulfilment.quote.feeKobo)} delivery = {formatKobo(Math.round(businessCart.subtotal * 100) + cartFulfilment.quote.feeKobo)}
+                          </p>
+                        )}
                         <p className="text-xs text-muted-foreground">{cartOpen ? "Hide items" : "View cart"} · this business only</p>
                       </button>
-                      <Button onClick={() => void handleBusinessCartCheckout()} disabled={businessCart.checkingOut || !businessCart.cartId}>
-                        {businessCart.checkingOut ? "Starting..." : "Checkout"}
+                      <Button onClick={() => void handleBusinessCartCheckout()} disabled={businessCart.checkingOut || !businessCart.cartId || cartPaymentBlocked}>
+                        {businessCart.checkingOut ? "Starting..." : cartPaymentBlocked && deliveryPaymentOpen ? "Get a quote" : "Checkout"}
                       </Button>
                     </div>
                   </div>

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
+import { deliveryItemKey, loadOrderParcel, senderFor } from './business-cart-delivery';
 import { isPackageSize } from './package-sizes';
 import {
   DELIVERY_QUOTE_TTL_MS, deliveryQuoteId, getShipbubblePickupOptions, getShipbubbleWalletKobo,
@@ -12,7 +13,7 @@ import { bookShipment, getShipments, isShipmentOrderId, ShipbubbleBookingError }
  */
 
 export const SUPPORT_COLUMNS =
-  'id,status,buyer_id,seller_id,item_id,amount,metadata,delivery_details,created_at,updated_at';
+  'id,status,buyer_id,seller_id,item_id,item_type,amount,metadata,delivery_details,created_at,updated_at';
 
 /** Reasons where nothing is booked, so a fresh courier can be booked. */
 const REBOOKABLE = new Set(['booking_rejected', 'quote_expired', 'quote_invalid', 'courier_cancelled', 'confirmed_not_booked']);
@@ -24,7 +25,7 @@ const FLAG_ONLY = new Set(['charged_more_than_quote']);
 export const STALLED_BOOKING_MS = 5 * 60_000;
 
 type SupportTx = {
-  id: string; status: string; buyer_id: string; seller_id: string; item_id: string; amount: number | string;
+  id: string; status: string; buyer_id: string; seller_id: string; item_id: string; item_type: string | null; amount: number | string;
   metadata: Record<string, unknown> | null; delivery_details: Record<string, any>;
 };
 
@@ -114,6 +115,20 @@ export async function clearFlag(id: string, adminId: string): Promise<SupportRes
   return ok ? { status: 200 } : changed;
 }
 
+async function loadItemParcel(itemId: string, price: number) {
+  const { data: item, error } = await supabaseAdmin.from('catalog_items')
+    .select('title, category, delivery_package_size, businesses!inner(owner_id, name, phone, email, location)')
+    .eq('id', itemId).maybeSingle();
+  if (error) throw error;
+  const business = Array.isArray(item?.businesses) ? item.businesses[0] : item?.businesses;
+  const sender = senderFor(business);
+  if (!item || !business || !sender || !isPackageSize(item.delivery_package_size)) return null;
+  return {
+    sender, ownerId: business.owner_id,
+    lines: [{ name: item.title, price, size: item.delivery_package_size, category: item.category, quantity: 1 }],
+  };
+}
+
 /** Fresh courier options for the same parcel, seller and recipient, as sealed quotes. */
 export async function requote(config: QuoteConfig, id: string): Promise<SupportResult> {
   const tx = await loadTx(id);
@@ -121,21 +136,14 @@ export async function requote(config: QuoteConfig, id: string): Promise<SupportR
   const original = typeof tx.delivery_details.quote === 'string' ? readDeliveryQuote(config, tx.delivery_details.quote) : null;
   if (!original?.recipient) return { status: 409, error: 'The delivery address is not on record. Contact the buyer to rebook.' };
 
-  const { data: item, error } = await supabaseAdmin.from('catalog_items')
-    .select('title, price, category, delivery_package_size, businesses!inner(owner_id, name, phone, email, location)')
-    .eq('id', tx.item_id).maybeSingle();
-  if (error) throw error;
-  const business = Array.isArray(item?.businesses) ? item.businesses[0] : item?.businesses;
-  const address = typeof business?.location?.address === 'string' ? business.location.address : '';
-  if (!item || !business || business.owner_id !== tx.seller_id || !isPackageSize(item.delivery_package_size) ||
-    !business.phone || !business.email || !address) {
+  const parcel = tx.item_type === 'business_order' ? await loadOrderParcel(tx.item_id) : await loadItemParcel(tx.item_id, Number(tx.amount));
+  if (!parcel || parcel.ownerId !== tx.seller_id) {
     return { status: 409, error: 'The seller or item details needed for a courier are missing.' };
   }
 
   try {
     const [options, walletKobo] = await Promise.all([
-      getShipbubblePickupOptions(config, { name: business.name, email: business.email, phone: business.phone, address },
-        original.recipient, { name: item.title, price: Number(tx.amount), size: item.delivery_package_size, category: item.category }),
+      getShipbubblePickupOptions(config, parcel.sender, original.recipient, { lines: parcel.lines }),
       getShipbubbleWalletKobo(config),
     ]);
     const expiresAt = Date.now() + DELIVERY_QUOTE_TTL_MS;
@@ -148,7 +156,7 @@ export async function requote(config: QuoteConfig, id: string): Promise<SupportR
           ...option,
           affordable: option.feeKobo <= walletKobo,
           token: sealDeliveryQuote(config, {
-            buyerId: tx.buyer_id, itemId: tx.item_id, priceKobo: original.priceKobo, feeKobo: option.feeKobo,
+            buyerId: tx.buyer_id, itemId: deliveryItemKey(tx), priceKobo: original.priceKobo, feeKobo: option.feeKobo,
             courierName: option.courierName, expiresAt, provider, recipient: original.recipient,
           }),
         })),
@@ -167,7 +175,7 @@ export async function rebook(config: QuoteConfig, id: string, token: string, adm
   const tx = await loadTx(id);
   if (!tx || !supportActions(tx).rebook) return { status: 409, error: 'This delivery cannot be rebooked now.' };
   const quote = readDeliveryQuote(config, token);
-  if (!quote || quote.buyerId !== tx.buyer_id || quote.itemId !== tx.item_id || quote.expiresAt <= Date.now()) {
+  if (!quote || quote.buyerId !== tx.buyer_id || quote.itemId !== deliveryItemKey(tx) || quote.expiresAt <= Date.now()) {
     return { status: 409, error: 'Those courier options expired. Fetch them again.' };
   }
   const previous = tx.delivery_details;

@@ -220,7 +220,52 @@ test('the quote route is authenticated, rate limited, wallet-checked and never t
   assert.match(route, /consume_rate_limit/);
   assert.match(route, /business\.owner_id === user\.id/);
   assert.match(route, /if \(!isPackageSize\(item\.delivery_package_size\)\)/);
-  assert.match(route, /option\.feeKobo \+ config\.walletReserveKobo <= walletKobo/);
-  assert.match(route, /token: sealDeliveryQuote\(config, \{/);
+  assert.match(route, /deliveryQuoteResponse\(config, \{\s*buyerId: user\.id, itemId, priceKobo: Math\.round\(Number\(item\.price\) \* 100\)/);
   assert.doesNotMatch(route, /parsed\.data\.(fee|price|sender|courier)/);
+  const response = readFileSync('src/lib/marketplace/delivery-quote-response.ts', 'utf8');
+  assert.match(response, /option\.feeKobo \+ config\.walletReserveKobo <= walletKobo/);
+  assert.match(response, /token: sealDeliveryQuote\(config, \{/);
+});
+
+test('a cart ships as one parcel: the smallest box that holds the largest item and the total weight', () => {
+  const size = sizes.combinedPackageSize;
+  assert.equal(size([{ size: 'small', quantity: 1 }]), 'small');
+  assert.equal(size([{ size: 'small', quantity: 2 }]), 'medium', '4 kg needs the 5 kg box');
+  assert.equal(size([{ size: 'large', quantity: 1 }, { size: 'small', quantity: 1 }]), 'extra_large', '17 kg needs the 30 kg box');
+  assert.equal(size([{ size: 'medium', quantity: 3 }]), 'large');
+  assert.equal(size([{ size: 'large', quantity: 2 }]), 'extra_large');
+  assert.equal(size([{ size: 'extra_large', quantity: 2 }]), null, 'over 30 kg is not one parcel');
+  for (const bad of [[], [{ size: 'huge', quantity: 1 }], [{ size: 'small', quantity: 0 }], [{ size: 'small', quantity: 1.5 }]]) {
+    assert.equal(size(bad), null);
+  }
+});
+
+test('cart quotes list every line with its quantity, in the combined box, under the heaviest line\'s category', async () => {
+  const p = provider([courier('a', 100)]);
+  const service = load(p.fetch);
+  await service.getShipbubblePickupOptions(service.shipbubbleQuoteConfig(), sender, recipient, { lines: [
+    { name: 'Phone case', price: 2000, size: 'small', category: 'Fashion', quantity: 2 },
+    { name: 'Laptop', price: 450000, size: 'medium', category: 'Laptops', quantity: 1 },
+  ] });
+  const rates = p.requests.find(request => request.path === 'fetch_rates').body;
+  assert.deepEqual(rates.package_items.map(line => [line.name, line.unit_weight, line.unit_amount, line.quantity]),
+    [['Phone case', '2', '2000', '2'], ['Laptop', '5', '450000', '1']]);
+  assert.deepEqual(rates.package_dimension, sizes.PACKAGE_SIZES.large.dimension, '9 kg needs the 15 kg box');
+  assert.equal(rates.category_id, accountCategories.find(c => /electronics/i.test(c.category)).category_id);
+
+  const heavy = load(provider([courier('a', 100)]).fetch);
+  await assert.rejects(heavy.getShipbubblePickupOptions(heavy.shipbubbleQuoteConfig(), sender, recipient,
+    { lines: [{ name: 'Fridge', price: 1, size: 'extra_large', category: null, quantity: 2 }] }), { reason: 'too_heavy' });
+});
+
+test('the cart quote route quotes the whole cart from the database, bound to the cart version', () => {
+  const route = readFileSync('src/app/api/business-cart/delivery-quote/route.ts', 'utf8');
+  assert.match(route, /getAuthenticatedUser\(request\)/);
+  assert.match(route, /consume_rate_limit/);
+  assert.match(route, /loadCartParcel\(cartId, user\.id\)/);
+  assert.match(route, /itemId: cartQuoteKey\(cartId, parcel\.cartVersion\), priceKobo: parcel\.subtotalKobo/);
+  assert.doesNotMatch(route, /parsed\.data\.(fee|price|sender|courier|lines)/);
+  const cart = readFileSync('src/lib/marketplace/business-cart-delivery.ts', 'utf8');
+  assert.match(cart, /\.eq\('id', cartId\)\.eq\('buyer_id', buyerId\)/);
+  assert.match(cart, /business\.owner_id === buyerId/);
 });
