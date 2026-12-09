@@ -183,9 +183,9 @@ export function SettingsScreen({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--yrdly-dark)] text-foreground font-yrdly-body pb-32">
+    <div className="min-h-[100dvh] bg-transparent text-foreground font-yrdly-body pb-32">
       {/* ── Header ── */}
-      <header className="sticky top-0 z-40 flex items-center justify-between px-4 py-3.5 border-b border-[var(--yrdly-glass-border)] bg-[var(--yrdly-dark)]/80 backdrop-blur-md">
+      <header className="sticky top-0 z-40 flex items-center justify-between px-4 py-3.5 border-b border-[var(--yrdly-glass-border)] bg-[var(--c-bg)]/80 -mx-4 md:-mx-6 lg:mx-0 backdrop-blur-md">
         <button
           aria-label="Back"
           onClick={() => (onBack ? onBack() : router.back())}

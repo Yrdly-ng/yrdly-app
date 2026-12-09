@@ -81,7 +81,7 @@ export default function BlockedUsersPage() {
   };
 
   return (
-    <div className="container max-w-2xl py-6 space-y-6 min-h-[100dvh] bg-[var(--yrdly-dark)] text-[var(--yrdly-text-primary)] font-yrdly-body">
+    <div className="container max-w-2xl py-6 space-y-6 min-h-[100dvh] bg-transparent text-[var(--yrdly-text-primary)] font-yrdly-body">
       <div className="flex items-center space-x-3">
         <Button aria-label="Back" variant="ghost" size="icon" onClick={() => router.back()}>
           <ArrowLeft className="h-5 w-5" />

@@ -82,7 +82,7 @@ export function AlertsScreen() {
   const activeCount = alerts.filter((a) => a.status !== "resolved").length;
 
   return (
-    <div className="pb-6 min-h-[100dvh] bg-[var(--yrdly-dark)] text-foreground font-yrdly-body px-yrdly-md pt-4">
+    <div className="pb-6 min-h-[100dvh] bg-transparent text-foreground font-yrdly-body px-yrdly-md pt-4">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 pt-1 pb-4">
         <div className="min-w-0">
