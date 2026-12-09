@@ -12,6 +12,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid alert' }, { status: 400 });
   }
   const { data: admin } = await supabaseAdmin.from('users').select('is_admin').eq('id', user.id).single();
+  if (!admin?.is_admin) {
+    // Stop double taps and alert floods before they reach the review queue.
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { data: recent } = await supabaseAdmin.from('safety_alerts')
+      .select('title, created_at').eq('user_id', user.id).gte('created_at', since);
+    const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
+    const title = body.title.trim().toLowerCase();
+    if (recent?.some(a => String(a.title).trim().toLowerCase() === title && Date.parse(a.created_at) > tenMinutesAgo))
+      return NextResponse.json({ error: 'You sent this alert a moment ago. It is waiting for review.' }, { status: 429 });
+    if ((recent?.length ?? 0) >= 5)
+      return NextResponse.json({ error: 'You have sent several alerts in the last hour. Please try again later.' }, { status: 429 });
+  }
   const fields = Object.fromEntries(['title', 'description', 'severity', 'type', 'area_name', 'state', 'lga', 'ward', 'action']
     .filter(key => typeof body[key] === 'string').map(key => [key, body[key]]));
   const { data, error: insertError } = await supabaseAdmin.from('safety_alerts')

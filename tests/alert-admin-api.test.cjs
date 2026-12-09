@@ -24,3 +24,12 @@ test('legacy alert resolution is authenticated and authorized server-side', () =
   assert.match(endpoint, /\.from\('alerts'\)[\s\S]*?\.update/);
   assert.match(endpoint, /status: 403/);
 });
+
+test('alert creation blocks duplicate and flood submissions for non-admins', () => {
+  const endpoint = fs.readFileSync('src/app/api/safety-alerts/route.ts', 'utf8');
+  assert.match(endpoint, /if \(!admin\?\.is_admin\)/);
+  assert.match(endpoint, /\.eq\('user_id', user\.id\)\.gte\('created_at', since\)/);
+  assert.match(endpoint, /sent this alert a moment ago[\s\S]*?status: 429/);
+  assert.match(endpoint, />= 5\)[\s\S]*?status: 429/);
+  assert.ok(endpoint.indexOf('status: 429') < endpoint.indexOf(".insert({ ...fields"));
+});
