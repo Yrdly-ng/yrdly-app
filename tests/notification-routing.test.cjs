@@ -147,10 +147,18 @@ const cases = [
   [
     'community_update',
     { communityId: 'community', postId: 'post' },
-    '/communities/community/posts/post',
-    '/communities/community/posts/post',
-    'community_posts',
+    '/posts/post',
+    '/posts/post',
+    'posts',
     'post',
+  ],
+  [
+    'group_update',
+    { groupId: 'group' },
+    '/groups/group',
+    '/groups/group',
+    'groups',
+    'group',
   ],
   ...['welcome', 'system_announcement', 'unknown'].map((type) => [
     type,
@@ -281,16 +289,16 @@ test('legacy catalog chat URLs resolve to an existing screen and validate the it
   assert.equal(r.getNotificationTarget(input).id, 'item');
 });
 
-test('missing community posts only fall back to a community the user can still access', async () => {
+test('missing group posts only fall back to a group the user can still see', async () => {
   const input = { type: 'community_update', communityId: 'community', postId: 'post' };
   const publicParent = await r.resolveNotificationNavigation(input, async (table) => ({
-    found: table === 'communities',
+    found: table === 'groups',
   }));
-  assert.equal(publicParent.destination, '/communities/community');
+  assert.equal(publicParent.destination, '/groups/community');
   const privateParent = await r.resolveNotificationNavigation(input, async () => ({
     found: false,
   }));
-  assert.equal(privateParent.destination, '/communities');
+  assert.equal(privateParent.destination, '/explore?tab=groups');
   assert.equal(privateParent.unavailable, true);
 });
 test('a partial alert lookup outage does not falsely report that an existing alert was deleted', async () => {

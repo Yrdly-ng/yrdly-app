@@ -24,7 +24,7 @@ test('every admin route lights up exactly one dashboard tab', () => {
   assert.equal(tab('/admin/daily-challenges/payouts'), 'daily');
   assert.equal(tab('/admin/daily-engagement'), 'daily');
   assert.equal(tab('/admin/campaigns/small-businesses'), 'campaigns');
-  assert.equal(tab('/admin/community-review'), 'clubs');
+  assert.equal(tab('/admin/community-review'), 'overview');
 });
 
 test('every admin page sits under a dashboard tab', () => {
@@ -35,7 +35,7 @@ test('every admin page sits under a dashboard tab', () => {
 });
 
 test('pending totals only add counts we actually have', () => {
-  assert.equal(sections.pendingTotal({ reports: 3, disputes: null, appeals: 0, clubs: 2 }), 5);
+  assert.equal(sections.pendingTotal({ reports: 3, disputes: null, appeals: 0, safetyAlerts: 2 }), 5);
   assert.equal(sections.pendingTotal({}), 0);
 });
 

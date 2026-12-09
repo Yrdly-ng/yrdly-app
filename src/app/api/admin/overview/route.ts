@@ -28,11 +28,10 @@ export async function GET(request: NextRequest) {
     Object.values(reportTables).map((t) => count(t, (q) => q.eq("status", "open"))),
   );
   const stalledBefore = new Date(Date.now() - 5 * 60_000).toISOString();
-  const [disputes, appeals, safetyAlerts, clubs, deletionRequests, deliveries] = await Promise.all([
+  const [disputes, appeals, safetyAlerts, deletionRequests, deliveries] = await Promise.all([
     count("disputes", (q) => q.in("status", ["open", "under_review"])),
     count("strike_appeals", (q) => q.eq("status", "pending")),
     count("safety_alerts", (q) => q.eq("status", "pending")),
-    count("communities", (q) => q.eq("approval_status", "pending").eq("type", "interest")),
     count("account_deletion_audit", (q) => q.in("status", ["pending", "blocked", "processing", "failed"])),
     count("escrow_transactions", (q) => q.eq("delivery_details->>option", "shipbubble")
       .or(`delivery_details->>review_reason.not.is.null,and(delivery_details->>delivery_status.eq.booking,delivery_details->>booking_started_at.lt.${stalledBefore})`)),
@@ -45,7 +44,6 @@ export async function GET(request: NextRequest) {
     disputes,
     appeals,
     safetyAlerts,
-    clubs,
     deletionRequests,
     deliveries,
   };

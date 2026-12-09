@@ -59,6 +59,10 @@ function runtime({ sessionUser = "owner", fetchResult, status = 200 } = {}) {
               },
             },
           };
+        if (id === "@/components/icons/ShareIcon")
+          return {
+            ShareIcon: (props) => React.createElement("svg", props),
+          };
         if (id === "@/components/ui/avatar")
           return {
             Avatar: ({ children, ...props }) =>

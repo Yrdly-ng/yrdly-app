@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/hooks/use-supabase-auth";
 import { supabase } from "@/lib/supabase/supabase";
 import { StorageService } from "@/lib/media/storage-service";
+import { GroupService } from "@/lib/groups/group-service";
 import { UserActivityService } from "@/lib/activity/user-activity-service";
 import { trackWebBusinessProfileCreated } from "@/lib/telemetry/analytics";
 
@@ -64,6 +65,9 @@ export const usePosts = (filter?: LocationFilter | null) => {
     return () => window.removeEventListener("yrdly:post-update", update);
   }, []);
 
+  // Groups the person belongs to: their posts join the home feed wherever the
+  // group is. Other groups' posts stay in the group until someone joins.
+  const myGroupIdsRef = useRef<string[]>([]);
   const buildBaseQuery = useCallback(() => {
     let query = supabase.from("posts").select(`
         *,
@@ -74,18 +78,22 @@ export const usePosts = (filter?: LocationFilter | null) => {
           created_at,
           verified_seller,
           phone_verified
-        )
+        ),
+        group:groups(id, name)
       `);
 
-    if (filterState) {
-      query = query.eq("state", filterState);
+    const area: string[] = ["group_id.is.null"];
+    for (const [field, value] of [
+      ["state", filterState],
+      ["lga", filterLga],
+      ["ward", filterWard],
+    ] as const) {
+      if (value) area.push(`${field}.eq.${JSON.stringify(value)}`);
     }
-    if (filterLga) {
-      query = query.eq("lga", filterLga);
-    }
-    if (filterWard) {
-      query = query.eq("ward", filterWard);
-    }
+    const groupIds = myGroupIdsRef.current;
+    query = groupIds.length
+      ? query.or(`and(${area.join(",")}),group_id.in.(${groupIds.join(",")})`)
+      : query.or(`and(${area.join(",")})`);
 
     // Hide sold marketplace items from the feed
     query = query
@@ -209,6 +217,7 @@ export const usePosts = (filter?: LocationFilter | null) => {
     }
     const fetchPosts = async () => {
       try {
+        myGroupIdsRef.current = user?.id ? await GroupService.myGroupIds(user.id) : [];
         const query = buildBaseQuery();
 
         const [{ data: postRows, error }, eventsPage] = await Promise.all([
@@ -290,6 +299,8 @@ export const usePosts = (filter?: LocationFilter | null) => {
               return;
             // Don't show sold items in the feed
             if (newPost.category === "For Sale" && newPost.is_sold) return;
+            // Group posts appear only for the group's members.
+            if (newPost.group_id && !myGroupIdsRef.current.includes(newPost.group_id)) return;
 
             // Check if post already exists in state
             setPosts((currentPosts) => {

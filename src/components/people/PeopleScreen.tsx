@@ -6,7 +6,6 @@ import {
   useCallback,
   useMemo,
   useRef,
-  type ReactNode,
 } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,7 +28,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 
 const GREEN = "hsl(var(--primary))";
 
-export type PeopleMode = "nearby" | "communities" | "circle";
+export type PeopleMode = "nearby" | "circle";
 
 // Helper component for user action buttons with real-time friendship status
 function UserActionButton({
@@ -94,19 +93,16 @@ function UserActionButton({
   }
 }
 
-export function CommunityScreen({
+/** Explore → People: neighbours nearby and your connections. */
+export function PeopleScreen({
   className,
   mode,
   onModeChange,
-  communitiesContent,
-  showCommunitiesMode = true,
   showModeToggle = true,
 }: {
   className?: string;
   mode?: PeopleMode;
   onModeChange?: (mode: PeopleMode) => void;
-  communitiesContent?: ReactNode;
-  showCommunitiesMode?: boolean;
   showModeToggle?: boolean;
 }) {
   const { user: currentUser, profile, loading: authLoading, updateProfile } = useAuth();
@@ -115,12 +111,6 @@ export function CommunityScreen({
   const { activeFilter } = useLocation();
   const [localMode, setLocalMode] = useState<PeopleMode>("nearby");
   const activeMode = mode ?? localMode;
-  const [visitedCommunities, setVisitedCommunities] = useState(
-    activeMode === "communities",
-  );
-  useEffect(() => {
-    if (activeMode === "communities") setVisitedCommunities(true);
-  }, [activeMode]);
   const setMode = (next: PeopleMode) => {
     setLocalMode(next);
     onModeChange?.(next);
@@ -354,7 +344,7 @@ export function CommunityScreen({
     if (!currentUser) return;
 
     const channel = supabase
-      .channel(`community-requests:${currentUser.id}`)
+      .channel(`people-requests:${currentUser.id}`)
       .on(
         "postgres_changes",
         {
@@ -469,15 +459,6 @@ export function CommunityScreen({
           >
             Discover
           </button>
-          {showCommunitiesMode && (
-            <button
-              onClick={() => setMode("communities")}
-              aria-pressed={activeMode === "communities"}
-              className={`min-h-11 flex-1 flex items-center justify-center gap-2 py-2.5 rounded-full text-xs font-semibold font-yrdly-display transition-all ${activeMode === "communities" ? "bg-[#82DB7E] text-black shadow-sm" : "text-[var(--yrdly-text-secondary)] hover:text-foreground font-medium"}`}
-            >
-              Communities
-            </button>
-          )}
           <button
             onClick={() => setMode("circle")}
             aria-pressed={activeMode === "circle"}
@@ -536,10 +517,7 @@ export function CommunityScreen({
         )}
 
         {/* ── Content Body ── */}
-        {(visitedCommunities || activeMode === "communities") && (
-          <div hidden={activeMode !== "communities"}>{communitiesContent}</div>
-        )}
-        {activeMode === "communities" ? null : !authLoading && !currentUser ? (
+        {!authLoading && !currentUser ? (
           <p className="py-8 text-center text-sm">
             Sign in to discover people nearby.
           </p>

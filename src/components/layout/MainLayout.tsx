@@ -34,7 +34,7 @@ const navItems = [
     href: "/explore",
     label: "Explore",
     icon: Compass,
-    matchPaths: ["/explore", "/marketplace", "/events", "/businesses", "/communities", "/campaigns"],
+    matchPaths: ["/explore", "/marketplace", "/events", "/businesses", "/communities", "/groups", "/campaigns"],
   },
   { href: "/map", label: "Map", icon: MapPin },
   { href: "/messages", label: "Messages", icon: ChatCircle },

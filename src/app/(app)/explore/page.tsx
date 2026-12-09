@@ -2,26 +2,26 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CommunityHub } from "@/components/communities/CommunityHub";
-import { CommunityScreen, type PeopleMode } from "@/components/communities/CommunityScreen";
+import { PeopleScreen, type PeopleMode } from "@/components/people/PeopleScreen";
+import { GroupsDirectory } from "@/components/groups/GroupsDirectory";
 import { MarketplaceScreen } from "@/components/marketplace/MarketplaceScreen";
 import { EventsScreen } from "@/components/events/EventsScreen";
 import { BusinessesScreen } from "@/components/businesses/BusinessesScreen";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMarketplaceActions } from "@/hooks/use-marketplace-actions";
 import { AlertService } from "@/lib/notifications/alert-service";
-import { Compass, ShoppingBag, Calendar, Briefcase } from "lucide-react";
+import { Compass, ShoppingBag, Calendar, Briefcase, Users } from "lucide-react";
 
-type ExploreTab = "discover" | "marketplace" | "events" | "businesses";
+type ExploreTab = "discover" | "groups" | "marketplace" | "events" | "businesses";
 
 const DISCOVER_MODES: { key: PeopleMode; label: string }[] = [
-  { key: "nearby", label: "Discover" },
-  { key: "communities", label: "Communities" },
+  { key: "nearby", label: "Nearby" },
   { key: "circle", label: "My Connections" },
 ];
 
 const TABS: { key: ExploreTab; label: string; icon: any }[] = [
-  { key: "discover", label: "Discover", icon: Compass },
+  { key: "discover", label: "People", icon: Compass },
+  { key: "groups", label: "Groups", icon: Users },
   { key: "marketplace", label: "Marketplace", icon: ShoppingBag },
   { key: "events", label: "Events", icon: Calendar },
   { key: "businesses", label: "Business", icon: Briefcase },
@@ -42,12 +42,14 @@ function ExploreContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab") as ExploreTab | null;
-  const activeTab: ExploreTab =
+  const requestedTab: ExploreTab =
     tabParam && TABS.some((t) => t.key === tabParam) ? tabParam : "discover";
 
   const [activeAlerts, setActiveAlerts] = useState(0);
   const requestedMode = searchParams.get("mode");
-  const discoverMode: PeopleMode = requestedMode === "communities" || requestedMode === "circle" ? requestedMode : "nearby";
+  // Old links to the communities mode now open Groups.
+  const activeTab: ExploreTab = requestedTab === "discover" && requestedMode === "communities" ? "groups" : requestedTab;
+  const discoverMode: PeopleMode = requestedMode === "circle" ? "circle" : "nearby";
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +66,7 @@ function ExploreContent() {
   const selectTab = (tab: ExploreTab) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", tab);
+    params.delete("mode");
     router.push(`/explore?${params}`, { scroll: false });
   };
 
@@ -76,6 +79,8 @@ function ExploreContent() {
 
   const tabContent = useMemo(() => {
     switch (activeTab) {
+      case "groups":
+        return <GroupsDirectory />;
       case "marketplace":
         return <MarketplaceTab />;
       case "events":
@@ -95,11 +100,7 @@ function ExploreContent() {
           </Suspense>
         );
       default:
-        return discoverMode === "communities" ? (
-          <CommunityHub showHeader={false} />
-        ) : (
-          <CommunityScreen mode={discoverMode} showCommunitiesMode={false} showModeToggle={false} />
-        );
+        return <PeopleScreen mode={discoverMode} showModeToggle={false} />;
     }
   }, [activeTab, discoverMode]);
 

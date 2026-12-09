@@ -4,7 +4,7 @@ const APP_ORIGIN = 'https://app.yrdly.ng';
 const CONTAINER_ID = 'GTM-M9WNM5GG';
 const CONSENT_COOKIE = 'yrdly_cookie_consent';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const publicPaths = new Set(['/', '/login', '/home', '/marketplace', '/businesses', '/events', '/communities', '/explore']);
+const publicPaths = new Set(['/', '/login', '/home', '/marketplace', '/businesses', '/events', '/communities', '/groups', '/explore']);
 const publishedEvents = new Set(['sign_up', 'listing_published', 'business_created'] as const);
 type Conversion = 'sign_up' | 'listing_published' | 'business_created';
 

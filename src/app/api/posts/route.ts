@@ -99,7 +99,20 @@ async function save(request: NextRequest, editing: boolean) {
       already_submitted:true,post_id:priorEntry.post_id??null,
     },{status:409});
   }
-  let category = input.category;
+  // A group post is a general, public-to-the-group post by an active member.
+  let groupId: string | null = null;
+  if (input.group_id !== undefined && input.group_id !== null) {
+    if (editing || typeof input.group_id !== 'string' || !UUID_PATTERN.test(input.group_id) ||
+        promptId || challengeId || (input.category ?? 'General') !== 'General') {
+      return NextResponse.json({ error: 'Invalid group post' }, { status: 400 });
+    }
+    const { data: membership, error: membershipError } = await supabaseAdmin.from('group_members')
+      .select('status').eq('group_id', input.group_id).eq('user_id', user.id).maybeSingle();
+    if (membershipError) return NextResponse.json({ error: 'Could not verify group membership' }, { status: 503 });
+    if (membership?.status !== 'active') return NextResponse.json({ error: 'Join the group to post in it' }, { status: 403 });
+    groupId = input.group_id;
+  }
+  let category = groupId ? 'General' : input.category;
   let price = input.price;
   if (editing) {
     const { data: existing } = await supabaseAdmin.from('posts').select('user_id,category,price').eq('id', body.id).maybeSingle();
@@ -130,6 +143,7 @@ async function save(request: NextRequest, editing: boolean) {
       ward: promptId ? profile.home_ward : (input.ward ?? profile.home_ward),
       ...(promptId ? { daily_prompt_id: promptId } : {}),
       ...(challengeId ? { daily_challenge_id: challengeId } : {}),
+      ...(groupId ? { group_id: groupId, category: 'General', visibility: 'public' } : {}),
     } : { is_edited: true }) };
   const query = editing ? supabaseAdmin.from('posts').update(payload).eq('id', body.id).eq('user_id', user.id)
     : supabaseAdmin.from('posts').insert(clientPostId ? { ...payload, id: clientPostId } : payload);

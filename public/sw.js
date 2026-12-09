@@ -1,6 +1,6 @@
 // Yrdly Service Worker
 // Version is injected at build time by scripts/inject-sw-version.js
-const CACHE_VERSION = 'local-1792348104987';
+const CACHE_VERSION = 'local-1796776893083';
 if (typeof importScripts === 'function') importScripts(`/notification-routing.js?v=${CACHE_VERSION}`);
 const CACHE_NAME = `yrdly-v${CACHE_VERSION}`;
 

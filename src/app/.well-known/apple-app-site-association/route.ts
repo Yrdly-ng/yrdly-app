@@ -12,6 +12,7 @@ export function GET() {
               "/events/*",
               "/businesses/*",
               "/communities/*",
+              "/groups/*",
             ],
           },
         ]

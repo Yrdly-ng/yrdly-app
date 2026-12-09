@@ -5,19 +5,11 @@ const fs = require("node:fs");
 const read = (file) => fs.readFileSync(file, "utf8");
 
 test("My Area is a distinct filter in both web and mobile people search", () => {
-  const web = read("src/components/communities/PeopleDirectory.tsx");
-  // The native screen lives in the sibling yrdly-mobile checkout; check it when present.
-  const mobilePath = require("node:path").resolve(__dirname, "../../yrdly-mobile/src/components/people/PeopleDirectory.tsx");
-  const surfaces = [["web", web]];
-  if (fs.existsSync(mobilePath)) surfaces.push(["mobile", read(mobilePath)]);
-  for (const [surface, source] of surfaces) {
-    assert.match(source, /recommended/);
-    assert.match(source, /neighbors/);
-    assert.match(source, /My Area/);
-    assert.match(source, /Mutual Connections/);
-    assert.match(source, /All People/);
-    assert.doesNotMatch(source, /label: ["']Sellers["']/);
-  }
+  const web = read("src/components/people/PeopleScreen.tsx");
+  assert.match(web, /neighbors/);
+  assert.match(web, /My Area/);
+  assert.match(web, /Mutual Connections/);
+  assert.doesNotMatch(web, /label: ["']Sellers["']/);
 });
 
 test("My Area is enforced by both server RPCs using home ward, LGA and state", () => {

@@ -1,4 +1,6 @@
-'use client';
-import {useParams} from 'next/navigation';
-import {CommunityWorkspace} from '@/components/communities/CommunityWorkspace';
-export default function CommunityPostPage(){const {id,postId}=useParams<{id:string;postId:string}>();return <CommunityWorkspace id={id} postId={postId}/>;}
+import { redirect } from "next/navigation";
+
+// Community posts kept their IDs when they became ordinary posts.
+export default async function CommunityPostPage({ params }: { params: Promise<{ postId: string }> }) {
+  redirect(`/posts/${(await params).postId}`);
+}

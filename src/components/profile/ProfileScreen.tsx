@@ -288,7 +288,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
       if (userData) setProfileData(userData);
 
       const [postsRes, followersRes, followingRes] = await Promise.all([
-        supabase.from("posts").select("*").eq("user_id", targetUser.id).order("timestamp", { ascending: false }).limit(40),
+        supabase.from("posts").select("*, group:groups(id, name)").eq("user_id", targetUser.id).order("timestamp", { ascending: false }).limit(40),
         supabase.from("followers").select("id", { count: "exact", head: true }).eq("following_id", targetUser.id),
         supabase.from("followers").select("id", { count: "exact", head: true }).eq("follower_id", targetUser.id),
       ]);

@@ -1,4 +1,6 @@
-'use client';
-import {useParams} from 'next/navigation';
-import {CommunityWorkspace} from '@/components/communities/CommunityWorkspace';
-export default function CommunityPage(){const {id}=useParams<{id:string}>();return <CommunityWorkspace id={id}/>;}
+import { redirect } from "next/navigation";
+
+// Clubs kept their IDs when they became groups.
+export default async function CommunityPage({ params }: { params: Promise<{ id: string }> }) {
+  redirect(`/groups/${(await params).id}`);
+}

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+// Communities became Groups.
 export default function CommunitiesPage() {
-  redirect("/explore?tab=discover&mode=communities");
+  redirect("/explore?tab=groups");
 }

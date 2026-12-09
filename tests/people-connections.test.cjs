@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const read = (file) => fs.readFileSync(file, "utf8");
 
 test("My Connections separates incoming, sent and mutual follower relationships", () => {
-  const screen = read("src/components/communities/CommunityScreen.tsx");
+  const screen = read("src/components/people/PeopleScreen.tsx");
   assert.match(screen, /const \[pendingRequests, setPendingRequests\]/);
   assert.match(screen, /const \[sentRequests, setSentRequests\]/);
   assert.match(screen, /const friends = following\.data\.flatMap/);
@@ -18,12 +18,10 @@ test("My Connections separates incoming, sent and mutual follower relationships"
   assert.match(screen, /\.eq\("following_id", targetId\)/);
 });
 
-test("Explore uses Discover and My Connections labels without changing route keys", () => {
+test("Explore uses Nearby and My Connections labels without changing route keys", () => {
   const explore = read("src/app/(app)/explore/page.tsx");
-  assert.match(explore, /key: "nearby", label: "Discover"/);
+  assert.match(explore, /key: "discover", label: "People"/);
+  assert.match(explore, /key: "nearby", label: "Nearby"/);
   assert.match(explore, /key: "circle", label: "My Connections"/);
   assert.match(explore, /requestedMode === "circle"/);
-  const directory = read("src/components/communities/PeopleDirectory.tsx");
-  assert.match(directory, /useState<PeopleFilter>\("recommended"\)/);
-  assert.match(directory, /supabase\.rpc\("recommended_people"/);
 });

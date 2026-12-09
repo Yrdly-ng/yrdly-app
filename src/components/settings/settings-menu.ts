@@ -174,7 +174,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         key: "admin-dashboard",
         label: "Admin dashboard",
-        sub: "Reports, disputes, safety alerts, clubs, daily content and campaigns",
+        sub: "Reports, disputes, safety alerts, daily content and campaigns",
         href: "/admin",
         icon: ShieldCheck,
       },

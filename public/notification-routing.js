@@ -35,7 +35,7 @@ function getNotificationDestination(input) {
         case "friend_request_declined":
         case "new_follower": {
             const profileId = firstId(data?.fromUserId, data?.from_user_id, relatedId);
-            return profileId ? `/profile/${profileId}` : "/community";
+            return profileId ? `/profile/${profileId}` : "/explore";
         }
         case "message":
         case "message_reaction": {
@@ -156,14 +156,15 @@ function getNotificationDestination(input) {
             const alertId = firstId(data?.alertId, data?.alert_id, relatedId, data?.id);
             return alertId ? `/alerts/${alertId}` : "/alerts";
         }
+        // Clubs became groups and their posts became ordinary posts, keeping IDs.
         case "community_update": {
             const cid = firstId(data?.communityId, data?.community_id, relatedId);
             const pid = firstId(data?.postId, data?.post_id);
-            return cid
-                ? pid
-                    ? `/communities/${cid}/posts/${pid}`
-                    : `/communities/${cid}`
-                : "/communities";
+            return pid ? `/posts/${pid}` : cid ? `/groups/${cid}` : "/explore?tab=groups";
+        }
+        case "group_update": {
+            const gid = firstId(data?.groupId, data?.group_id, relatedId);
+            return gid ? `/groups/${gid}` : "/explore?tab=groups";
         }
         case "profile_view": {
             const id = firstId(data.fromUserId, relatedId);
@@ -214,15 +215,17 @@ function getNotificationTarget(data) {
     if (type === "community_update") {
         const communityId = firstId(data.communityId, data.community_id, data.relatedId);
         const postId = firstId(data.postId, data.post_id);
-        if (!communityId)
+        if (!communityId && !postId)
             return data.url ? getNotificationTarget({ url: data.url }) : null;
         return postId
-            ? {
-                table: "community_posts",
-                id: postId,
-                fallback: `/communities/${communityId}`,
-            }
-            : { table: "communities", id: communityId, fallback: "/communities" };
+            ? { table: "posts", id: postId, fallback: communityId ? `/groups/${communityId}` : "/explore?tab=groups" }
+            : { table: "groups", id: communityId, fallback: "/explore?tab=groups" };
+    }
+    if (type === "group_update") {
+        const groupId = firstId(data.groupId, data.group_id, data.relatedId);
+        if (!groupId)
+            return data.url ? getNotificationTarget({ url: data.url }) : null;
+        return { table: "groups", id: groupId, fallback: "/explore?tab=groups" };
     }
     if (["message", "message_reaction", "marketplace_message"].includes(type) ||
         (type === "catalog_item_inquiry" &&
@@ -244,7 +247,7 @@ function getNotificationTarget(data) {
         const id = firstId(data.fromUserId, data.from_user_id, data.relatedId);
         if (!id)
             return data.url ? getNotificationTarget({ url: data.url }) : null;
-        return { table: "public_profiles", id, fallback: "/community" };
+        return { table: "public_profiles", id, fallback: "/explore" };
     }
     if (["post_like", "post_comment", "post_share", "mention"].includes(type)) {
         const id = firstId(data.postId, data.post_id, data.relatedId);
@@ -352,6 +355,7 @@ function getNotificationTarget(data) {
                 alerts: "alert",
                 alert: "alert",
                 communities: "community_update",
+                groups: "group_update",
             };
             if (parts[0] === "businesses" && parts[1]) {
                 if (parts[2] === "catalog" && parts[3])
@@ -424,6 +428,7 @@ function getPushNotificationDestination(input) {
             "/disputes",
             "/alerts",
             "/communities",
+            "/groups",
             "/notifications",
             "/profile/payout-settings",
             "/profile/payouts",
@@ -432,7 +437,7 @@ function getPushNotificationDestination(input) {
             /^\/messages\/marketplace\/[^/]+$/.test(path) ||
             /^\/businesses\/[^/]+(?:\/catalog\/[^/]+)?\/chat$/.test(path) ||
             list.includes(path) ||
-            /^\/(?:messages|posts|profile|events|businesses|bookings|marketplace|transactions|disputes|alerts|communities)\/[^/]+$/.test(path) ||
+            /^\/(?:messages|posts|profile|events|businesses|bookings|marketplace|transactions|disputes|alerts|communities|groups)\/[^/]+$/.test(path) ||
             /^\/communities\/[^/]+\/posts\/[^/]+$/.test(path) ||
             /^\/businesses\/[^/]+\/catalog\/[^/]+$/.test(path))
             return path + url.search;
@@ -467,15 +472,16 @@ async function resolveNotificationNavigation(input, lookup) {
             uncertain = true;
         }
     }
-    if (succeeded && !uncertain && target.table === "community_posts") {
-        const communityId = target.fallback.split("/")[2];
+    // A missing group post falls back to its group only while the group is visible.
+    if (succeeded && !uncertain && target.table === "posts" && target.fallback.startsWith("/groups/")) {
+        const groupId = target.fallback.split("/")[2];
         try {
-            const parent = await lookup("communities", communityId);
+            const parent = await lookup("groups", groupId);
             if (parent.error)
                 return { destination, unavailable: false, failed: true };
             if (!parent.found)
                 return {
-                    destination: "/communities",
+                    destination: "/explore?tab=groups",
                     unavailable: true,
                     failed: false,
                 };

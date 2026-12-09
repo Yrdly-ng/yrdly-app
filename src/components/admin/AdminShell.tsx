@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   Trash2,
   Truck,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import { authenticatedFetch } from "@/lib/auth/authenticated-fetch";
@@ -31,7 +30,6 @@ export const ADMIN_ICONS: Record<string, LucideIcon> = {
   deliveries: Truck,
   appeals: Gavel,
   safety: ShieldAlert,
-  clubs: Users,
   requests: Trash2,
   daily: CalendarDays,
   campaigns: Megaphone,

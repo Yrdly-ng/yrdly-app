@@ -10,6 +10,7 @@ import {
   MessageCircleMore,
   Bookmark,
   MapPin,
+  Users,
   Calendar,
   MoreHorizontal,
   Trash2,
@@ -676,6 +677,8 @@ interface PostCardProps {
     postId?: string,
     imageFiles?: FileList,
   ) => Promise<void>;
+  /** Inside the group's own page the "in <group>" label is redundant. */
+  hideGroupLabel?: boolean;
 }
 
 function useVisualViewportKeyboard(active: boolean) {
@@ -716,7 +719,7 @@ function useVisualViewportKeyboard(active: boolean) {
   return keyboardHeight;
 }
 
-export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
+export function PostCard({ post, onDelete, onCreatePost, hideGroupLabel = false }: PostCardProps) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
   const [reportOpen, setReportOpen] = useState(false);
@@ -1628,7 +1631,19 @@ export function PostCard({ post, onDelete, onCreatePost }: PostCardProps) {
               <span className="flex-shrink-0">
                 {timeAgo(post.timestamp ? new Date(post.timestamp) : null)}
               </span>
-              {showUserLocationOnPost && postLocationLabel && (
+              {post.group && !hideGroupLabel ? (
+                <>
+                  <span aria-hidden className="flex-shrink-0">·</span>
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/groups/${post.group!.id}`)}
+                    className="flex min-w-0 items-center gap-0.5 text-left hover:underline"
+                  >
+                    <Users className="h-3 w-3 flex-shrink-0 text-primary" aria-hidden />
+                    <span className="truncate">in {post.group.name}</span>
+                  </button>
+                </>
+              ) : showUserLocationOnPost && postLocationLabel && (
                 <>
                   <span aria-hidden className="flex-shrink-0">·</span>
                   <span className="flex min-w-0 items-center gap-0.5">

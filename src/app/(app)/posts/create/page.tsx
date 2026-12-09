@@ -80,6 +80,16 @@ export default function CreatePostPage() {
     return () => {active=false;};
   }, []);
   const [visibility, setVisibility] = useState<"public" | "private">("public");
+  // Posting into a group: /posts/create?group=<id>
+  const [group, setGroup] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('group');
+    if (!id) return;
+    let active = true;
+    void supabase.from('groups').select('id,name').eq('id', id).maybeSingle()
+      .then(({ data }) => { if (active && data) { setGroup(data); setVisibility('public'); } });
+    return () => { active = false; };
+  }, []);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [videoFiles, setVideoFiles] = useState<File[]>([]);
   const { editVideo, videoEditor, isEditingVideo } = useVideoEditor();
@@ -312,6 +322,7 @@ export default function CreatePostPage() {
         timestamp: new Date().toISOString(),
       };
 
+      if (group) postPayload.group_id = group.id;
       if (dailyPrompt) postPayload.daily_prompt_id = dailyPrompt.id;
       if (dailyChallenge) postPayload.daily_challenge_id = dailyChallenge.id;
       if (uploadedVideoUrls.length > 0) {
@@ -348,8 +359,8 @@ export default function CreatePostPage() {
       // Go straight back to the feed, where the new post sits on top.
       toast(modStatus === "pending"
         ? { title: "Sent for review", description: "Your post will appear once a moderator approves it." }
-        : { title: "Posted", description: "Your neighbours can see it now." });
-      router.replace("/home");
+        : { title: "Posted", description: group ? `Shared in ${group.name}.` : "Your neighbours can see it now." });
+      router.replace(group ? `/groups/${group.id}` : "/home");
     } catch (err: any) {
       setPosting(false);
       setUploadProgress(0);
@@ -399,7 +410,7 @@ export default function CreatePostPage() {
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <h1 className="text-lg font-bold font-sans text-foreground">
-              {dailyChallenge ? 'Challenge entry' : dailyPrompt ? 'Answer daily question' : 'Create Post'}
+              {dailyChallenge ? 'Challenge entry' : dailyPrompt ? 'Answer daily question' : group ? `Post in ${group.name}` : 'Create Post'}
             </h1>
           </div>
 
@@ -454,7 +465,13 @@ export default function CreatePostPage() {
                 {profile?.name || "Neighbor"}
               </p>
               <div className="flex items-center gap-2 mt-0.5">
-                {/* Visibility Toggle */}
+                {/* Visibility Toggle (a group post goes to the group) */}
+                {group ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary text-secondary-foreground">
+                    <Users className="w-3 h-3 text-primary" />
+                    <span className="max-w-[12rem] truncate">{group.name}</span>
+                  </span>
+                ) : (
                 <button
                   type="button"
                   onClick={() => setVisibility((v) => (v === "public" ? "private" : "public"))}
@@ -472,6 +489,7 @@ export default function CreatePostPage() {
                     </>
                   )}
                 </button>
+                )}
 
                 {/* Category Badge (Locked to General) */}
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
@@ -509,7 +527,7 @@ export default function CreatePostPage() {
           {/* Main Text Input */}
           <Textarea
             aria-label="Post content"
-            placeholder="What's happening in your neighbourhood?"
+            placeholder={group ? `Write something to ${group.name}` : "What's happening in your neighbourhood?"}
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={2000}

@@ -174,6 +174,7 @@ export function HomeScreen({ onViewProfile }: HomeScreenProps) {
         let query = supabase
           .from("posts")
           .select("id, category, title, text, image_url, image_urls, liked_by")
+          .is("group_id", null)
           .gte("created_at", since);
 
         if (activeFilter?.state) {

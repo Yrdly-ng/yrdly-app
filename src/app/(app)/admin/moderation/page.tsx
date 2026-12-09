@@ -163,9 +163,6 @@ export default function ModerationPage() {
         <Link className={button} href="/admin/disputes">
           Payment disputes
         </Link>
-        <Link className={button} href="/community-review">
-          Community reviews
-        </Link>
       </nav>
       <div className="grid gap-3 sm:grid-cols-3">
         <label>
