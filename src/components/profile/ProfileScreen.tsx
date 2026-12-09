@@ -410,7 +410,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
 
   if (loading) {
     return (
-      <div className="p-4 space-y-5 max-w-2xl mx-auto min-h-[100dvh] bg-[var(--yrdly-dark)]">
+      <div className="p-4 space-y-5 max-w-2xl mx-auto min-h-[100dvh] bg-transparent">
         <Skeleton className="h-64 w-full rounded-[11px]" />
         <Skeleton className="h-20 w-full rounded-[11px]" />
       </div>
@@ -435,7 +435,7 @@ export function ProfileScreen({ onBack, user, isOwnProfile = true, targetUserId,
   const viewerLga = (currentProfile as any)?.home_lga || (currentUser as any)?.user_metadata?.home_lga || null;
 
   return (
-    <div className="pb-28 max-w-2xl lg:max-w-4xl min-[1440px]:max-w-7xl mx-auto px-yrdly-md pt-4 min-h-[100dvh] bg-[var(--yrdly-dark)] text-foreground font-yrdly-body min-[1440px]:grid min-[1440px]:grid-cols-[minmax(0,1fr)_340px] min-[1440px]:gap-6 items-start">
+    <div className="pb-28 max-w-2xl lg:max-w-4xl min-[1440px]:max-w-7xl mx-auto px-yrdly-md pt-4 min-h-[100dvh] bg-transparent text-foreground font-yrdly-body min-[1440px]:grid min-[1440px]:grid-cols-[minmax(0,1fr)_340px] min-[1440px]:gap-6 items-start">
       <div className="min-w-0">
         {/* ── Top Header ── */}
         <div className="flex items-center justify-between py-2 mb-4">

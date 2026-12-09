@@ -289,7 +289,7 @@ export default function AdminDisputeReviewPage() {
 
   if (loading) {
     return (
-      <div className="min-h-[100dvh] bg-[var(--yrdly-dark)] font-yrdly-body flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-transparent font-yrdly-body flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-[var(--yrdly-label)]">Loading dispute details...</p>
@@ -300,7 +300,7 @@ export default function AdminDisputeReviewPage() {
 
   if (!dispute) {
     return (
-      <div className="min-h-[100dvh] bg-[var(--yrdly-dark)] font-yrdly-body flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-transparent font-yrdly-body flex items-center justify-center p-4">
         <Card className="w-full max-w-md border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] backdrop-blur-xl shadow-lg">
           <CardContent className="text-center p-6">
             <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
@@ -326,7 +326,7 @@ export default function AdminDisputeReviewPage() {
 
   if (!transaction) {
     return (
-      <div className="min-h-[100dvh] bg-[var(--yrdly-dark)] font-yrdly-body flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-transparent font-yrdly-body flex items-center justify-center p-4">
         <Card className="w-full max-w-md border border-[var(--yrdly-glass-border)] bg-[var(--yrdly-glass-bg)] backdrop-blur-xl shadow-lg">
           <CardContent className="text-center p-6">
             <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
@@ -344,7 +344,7 @@ export default function AdminDisputeReviewPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--yrdly-dark)] font-yrdly-body text-foreground">
+    <div className="min-h-[100dvh] bg-transparent font-yrdly-body text-foreground">
       <AppHeader 
         title="Dispute Review" 
         onBack={() => {

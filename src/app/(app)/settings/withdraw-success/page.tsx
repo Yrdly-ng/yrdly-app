@@ -28,7 +28,7 @@ export default function WithdrawSuccessPage() {
   }, [user]);
 
   return (
-    <div className="min-h-screen bg-[var(--yrdly-dark)] text-foreground flex flex-col items-center justify-center p-6 text-center font-yrdly-body">
+    <div className="min-h-screen bg-transparent text-foreground flex flex-col items-center justify-center p-6 text-center font-yrdly-body">
       <div className="max-w-md w-full p-8 rounded-3xl bg-[var(--yrdly-glass-bg)] border border-[var(--yrdly-glass-border)] backdrop-blur-xl space-y-6 shadow-2xl">
         <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-10 h-10" />

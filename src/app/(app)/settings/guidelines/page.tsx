@@ -38,8 +38,8 @@ export default function GuidelinesPage() {
   const router = useRouter();
 
   return (
-    <div className="min-h-screen bg-[var(--yrdly-dark)] text-foreground pb-20 font-yrdly-body">
-      <header className="lg:hidden sticky top-0 z-30 bg-[var(--yrdly-dark)]/80 backdrop-blur-md border-b border-[var(--yrdly-glass-border)] px-4 py-3 flex items-center gap-3">
+    <div className="min-h-screen bg-transparent text-foreground pb-20 font-yrdly-body">
+      <header className="lg:hidden sticky top-0 z-30 bg-[var(--c-bg)]/80 -mx-4 md:-mx-6 lg:mx-0 backdrop-blur-md border-b border-[var(--yrdly-glass-border)] px-4 py-3 flex items-center gap-3">
         <button
           onClick={() => router.back()}
           className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-card transition-colors"
