@@ -185,7 +185,7 @@ export function CreateMenuOverlay({
             initial={reducedMotion ? { opacity: 0 } : { y: "100%", opacity: 0.92 }}
             animate={{ y: 0, opacity: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { y: "100%", opacity: 0.92 }}
-            transition={reducedMotion ? { duration: 0.1 } : { type: "spring", damping: 31, stiffness: 380 }}
+            transition={reducedMotion ? { duration: 0.1 } : { type: "tween", duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-menu-title"
