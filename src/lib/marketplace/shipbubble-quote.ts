@@ -120,8 +120,9 @@ function feeKobo(courier: RawCourier): number | null {
     (typeof value === 'number' || typeof value === 'string') && String(value).trim() !== '' &&
     Number.isFinite(Number(value)) ? [Number(value)] : []);
   if (!amounts.length) return null;
-  const amount = Math.max(...amounts);
-  return amount > 0 && amount <= Number.MAX_SAFE_INTEGER / 100 ? Math.round(amount * 100) : null;
+  // Payluk's additionalFee takes whole naira only, so round up; the buyer never pays less than the wallet is debited.
+  const amount = Math.ceil(Math.round(Math.max(...amounts) * 100) / 100);
+  return amount > 0 && amount <= Number.MAX_SAFE_INTEGER / 100 ? amount * 100 : null;
 }
 
 /** Bookable pickup couriers for the parcel, cheapest first, at most MAX_COURIER_OPTIONS. */

@@ -114,6 +114,8 @@ test('charges the higher of rate card and total so the wallet is never short', a
     [{ rate_card_amount: '1500', total: 1200 }, 150000],
     [{ total: 800 }, 80000],
     [{ rate_card_amount: 700, total: '' }, 70000],
+    [{ total: 2345.5 }, 234600],
+    [{ rate_card_amount: 1000.01, total: 900 }, 100100],
   ]) {
     const { result: list } = await options([{ ...courier('a', undefined), ...amounts }]);
     assert.equal(list[0].feeKobo, kobo);
