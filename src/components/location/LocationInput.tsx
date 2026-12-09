@@ -9,6 +9,7 @@ import { Skeleton } from '../ui/skeleton';
 // Removed Firebase import - using custom location types
 
 import { reverseGeocode } from '@/lib/location/geocoding-service';
+import { buildAreaLocation, getLgaOptions, getStateOptions } from '@/lib/location/area-fallback';
 
 export interface GeoPoint {
   latitude: number;
@@ -68,6 +69,8 @@ export function LocationInput({
   // must still be enterable, or every form that requires one is stuck.
   const [gaveUpWaiting, setGaveUpWaiting] = useState(false);
   const [typedAddress, setTypedAddress] = useState(defaultValue?.address ?? '');
+  const [areaState, setAreaState] = useState(defaultValue?.state ?? '');
+  const [areaLga, setAreaLga] = useState(defaultValue?.lga ?? '');
 
   useEffect(() => {
     if (ready) return;
@@ -164,22 +167,71 @@ export function LocationInput({
   }
 
   if (!ready) {
-    const handleTyped = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const address = e.target.value;
-      setTypedAddress(address);
-      externalOnChange?.(address);
-      onLocationSelect?.({ address });
+    const publish = (address: string, state: string, lga: string) => {
+      const location = buildAreaLocation(address, state, lga);
+      externalOnChange?.(location.address);
+      onLocationSelect?.(location);
       if (formContext?.setValue && name) {
-        formContext.setValue(name, { address }, { shouldValidate: true, shouldDirty: true });
+        formContext.setValue(name, location, { shouldValidate: true, shouldDirty: true });
       }
     };
+    const handleTyped = (e: React.ChangeEvent<HTMLInputElement>) => {
+      setTypedAddress(e.target.value);
+      publish(e.target.value, areaState, areaLga);
+    };
+    const handleState = (e: React.ChangeEvent<HTMLSelectElement>) => {
+      setAreaState(e.target.value);
+      setAreaLga('');
+      publish(typedAddress, e.target.value, '');
+    };
+    const handleLga = (e: React.ChangeEvent<HTMLSelectElement>) => {
+      setAreaLga(e.target.value);
+      publish(typedAddress, areaState, e.target.value);
+    };
+    const selectClass =
+      'h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
     return (
-      <Input
-        placeholder={placeholder}
-        value={externalValue !== undefined ? externalValue : typedAddress}
-        onChange={handleTyped}
-        autoComplete="off"
-      />
+      <div className="space-y-2">
+        <Input
+          placeholder={placeholder}
+          value={externalValue !== undefined ? externalValue : typedAddress}
+          onChange={handleTyped}
+          autoComplete="off"
+        />
+        <p className="text-xs text-muted-foreground">
+          Address search is unavailable right now. Choose your area instead; no exact map point is
+          saved.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            aria-label="State"
+            className={selectClass}
+            value={areaState}
+            onChange={handleState}
+          >
+            <option value="">State</option>
+            {getStateOptions().map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Local government area"
+            className={selectClass}
+            value={areaLga}
+            onChange={handleLga}
+            disabled={!areaState}
+          >
+            <option value="">LGA</option>
+            {getLgaOptions(areaState).map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
     );
   }
 
