@@ -8,6 +8,7 @@ import {
   useCallback,
 } from "react";
 import { useAuth } from "@/hooks/use-supabase-auth";
+import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { supabase } from "@/lib/supabase/supabase";
 import { privateMediaReference } from "@/lib/media/private-media";
 import { checkActiveSession } from "@/lib/auth/session-policy";
@@ -280,6 +281,14 @@ export function ConversationScreen({
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
+
+  // On phones the keyboard doesn't shrink the page, the browser pans it. Size the chat to the
+  // space left above the keyboard so the header and messages stay in view.
+  const keyboard = useKeyboardViewport();
+  useEffect(() => {
+    const list = messageListRef.current;
+    if (keyboard.open && list && autoScroll.current) list.scrollTop = list.scrollHeight;
+  }, [keyboard.open, keyboard.height]);
 
   useEffect(() => {
     if (autoScroll.current) scrollToBottom();
@@ -914,7 +923,14 @@ export function ConversationScreen({
   const avatarSrc = otherParticipant?.avatar_url || null;
 
   return (
-    <div className="relative flex h-full min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden bg-[var(--yrdly-dark)] text-foreground font-yrdly-body">
+    <div
+      className="relative flex h-full min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden bg-[var(--yrdly-dark)] text-foreground font-yrdly-body"
+      style={
+        keyboard.open
+          ? { height: keyboard.height, transform: `translateY(${keyboard.offsetTop}px)` }
+          : undefined
+      }
+    >
       {videoEditor}
       {gifPickerVisible && (
         <GiphyPicker
@@ -1400,7 +1416,11 @@ export function ConversationScreen({
 
       {/* ── Input ── */}
       <footer
-        className="flex-shrink-0 p-[12px] sm:p-[16px] pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur-xl"
+        className={cn(
+          "flex-shrink-0 p-[12px] sm:p-[16px] backdrop-blur-xl",
+          // The keyboard already covers the home bar, so only keep the home-bar room while it's closed.
+          keyboard.open ? "pb-[12px]" : "pb-[calc(12px+env(safe-area-inset-bottom))]",
+        )}
         style={{
           background: "color-mix(in srgb, var(--c-card) 88%, transparent)",
           borderTop: "1px solid var(--c-border)",
@@ -1465,51 +1485,54 @@ export function ConversationScreen({
           </div>
         )}
         <form onSubmit={handleSend} className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            aria-label="Send a GIF"
-            disabled={sending || isEditingVideo}
-            onClick={() => setGifPickerVisible(true)}
-            className="min-h-11 min-w-11 rounded-full bg-primary/10 px-3 py-2 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            GIF
-          </button>
-          <button
-            type="button"
-            aria-label="Attach photo"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex h-[44px] w-[44px] items-center justify-center rounded-full flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-primary"
-            style={{ background: "var(--c-card2)" }}
-            onMouseEnter={(e) =>
-              ((e.currentTarget as HTMLElement).style.background =
-                "color-mix(in srgb, var(--primary) 15%, var(--c-card2))")
-            }
-            onMouseLeave={(e) =>
-              ((e.currentTarget as HTMLElement).style.background =
-                "var(--c-card2)")
-            }
-          >
-            <ImagePlus className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            disabled={sending || isEditingVideo}
-            aria-label="Attach video"
-            onClick={() => videoInputRef.current?.click()}
-            className="flex h-[44px] w-[44px] items-center justify-center rounded-full flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-primary"
-            style={{ background: "var(--c-card2)" }}
-            onMouseEnter={(e) =>
-              ((e.currentTarget as HTMLElement).style.background =
-                "color-mix(in srgb, var(--primary) 15%, var(--c-card2))")
-            }
-            onMouseLeave={(e) =>
-              ((e.currentTarget as HTMLElement).style.background =
-                "var(--c-card2)")
-            }
-          >
-            <VideoIcon className="w-5 h-5" />
-          </button>
-          <div className="order-first basis-full min-w-0 sm:order-none sm:basis-auto sm:min-w-[8rem] sm:flex-1 relative">
+          {/* GIF, photo and video: under the text box on phones, before it on wider screens. */}
+          <div className="order-last flex basis-full items-center gap-2 sm:order-first sm:basis-auto sm:gap-3">
+            <button
+              type="button"
+              aria-label="Send a GIF"
+              disabled={sending || isEditingVideo}
+              onClick={() => setGifPickerVisible(true)}
+              className="min-h-11 min-w-11 rounded-full bg-primary/10 px-3 py-2 text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              GIF
+            </button>
+            <button
+              type="button"
+              aria-label="Attach photo"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-full flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-primary"
+              style={{ background: "var(--c-card2)" }}
+              onMouseEnter={(e) =>
+                ((e.currentTarget as HTMLElement).style.background =
+                  "color-mix(in srgb, var(--primary) 15%, var(--c-card2))")
+              }
+              onMouseLeave={(e) =>
+                ((e.currentTarget as HTMLElement).style.background =
+                  "var(--c-card2)")
+              }
+            >
+              <ImagePlus className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              disabled={sending || isEditingVideo}
+              aria-label="Attach video"
+              onClick={() => videoInputRef.current?.click()}
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-full flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-primary"
+              style={{ background: "var(--c-card2)" }}
+              onMouseEnter={(e) =>
+                ((e.currentTarget as HTMLElement).style.background =
+                  "color-mix(in srgb, var(--primary) 15%, var(--c-card2))")
+              }
+              onMouseLeave={(e) =>
+                ((e.currentTarget as HTMLElement).style.background =
+                  "var(--c-card2)")
+              }
+            >
+              <VideoIcon className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="relative min-w-0 flex-1 sm:min-w-[8rem]">
             <input
               type="text"
               aria-label="Message"
@@ -1537,7 +1560,7 @@ export function ConversationScreen({
               sending ||
               isEditingVideo
             }
-            className="w-[48px] h-[48px] ml-auto rounded-full flex items-center justify-center flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-primary text-primary-foreground transition-all duration-200 active:scale-95 hover:scale-105 disabled:opacity-50 disabled:hover:scale-100 shadow-md"
+            className="w-[48px] h-[48px] rounded-full flex items-center justify-center flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-primary text-primary-foreground transition-all duration-200 active:scale-95 hover:scale-105 disabled:opacity-50 disabled:hover:scale-100 shadow-md"
           >
             {sending ? (
               <Loader2 className="w-5 h-5 text-primary-foreground animate-spin" />

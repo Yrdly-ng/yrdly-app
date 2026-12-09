@@ -442,7 +442,7 @@ export function PeopleScreen({
 
   return (
     <div
-      className={`min-h-[100dvh] pb-32 bg-[var(--yrdly-dark)] text-foreground ${className || ""}`}
+      className={`min-h-[100dvh] pb-32 bg-transparent text-foreground ${className || ""}`}
     >
       <div className="max-w-none w-full px-yrdly-md pt-6 space-y-6">
         {/* ── Sub-Tab Segmented Switcher (Nearby vs My Circle - Mobile Parity) ── */}

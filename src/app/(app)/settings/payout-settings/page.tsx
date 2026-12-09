@@ -155,7 +155,7 @@ export default function PayoutSettingsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--yrdly-dark)] flex items-center justify-center">
+      <div className="min-h-screen bg-transparent flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-[#82DB7E] border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -163,9 +163,9 @@ export default function PayoutSettingsPage() {
 
   if (existingBank && !isChangingBank) {
     return (
-      <div className="min-h-screen bg-[var(--yrdly-dark)] text-[var(--yrdly-text)] pb-20 font-yrdly-body">
+      <div className="min-h-screen bg-transparent text-[var(--yrdly-text)] pb-20 font-yrdly-body">
         {/* Header */}
-        <header className="lg:hidden sticky top-0 z-30 bg-[var(--yrdly-dark)]/80 backdrop-blur-md px-5 py-3 border-b border-[var(--yrdly-glass-border)]">
+        <header className="lg:hidden sticky top-0 z-30 bg-[var(--c-bg)]/80 -mx-4 md:-mx-6 lg:mx-0 backdrop-blur-md px-5 py-3 border-b border-[var(--yrdly-glass-border)]">
           <div className="max-w-xl mx-auto flex items-center gap-3">
             <button
               onClick={() => router.back()}
@@ -228,9 +228,9 @@ export default function PayoutSettingsPage() {
   const filteredBanks = filterBanks(banks, bankSearch);
 
   return (
-    <div className="min-h-screen bg-[var(--yrdly-dark)] text-[var(--yrdly-text)] pb-20 font-yrdly-body">
+    <div className="min-h-screen bg-transparent text-[var(--yrdly-text)] pb-20 font-yrdly-body">
       {/* Header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[var(--yrdly-dark)]/80 backdrop-blur-md px-5 py-3 border-b border-[var(--yrdly-glass-border)]">
+      <header className="lg:hidden sticky top-0 z-30 bg-[var(--c-bg)]/80 -mx-4 md:-mx-6 lg:mx-0 backdrop-blur-md px-5 py-3 border-b border-[var(--yrdly-glass-border)]">
         <div className="max-w-xl mx-auto flex items-center gap-3">
           <button
             onClick={() => {

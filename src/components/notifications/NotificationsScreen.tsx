@@ -297,7 +297,7 @@ export function NotificationsScreen() {
   }, [notifications, activeFilter]);
 
   return (
-    <div className="w-full max-w-2xl mx-auto min-h-[100dvh] bg-[var(--yrdly-dark)] text-foreground font-yrdly-body pb-24">
+    <div className="w-full max-w-2xl mx-auto min-h-[100dvh] bg-transparent text-foreground font-yrdly-body pb-24">
       {/* ── Header ── */}
       <div className="flex items-center justify-between px-5 pt-4 pb-3">
         <div className="flex items-center gap-3">
