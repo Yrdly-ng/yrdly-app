@@ -42,16 +42,16 @@ function Toggle({
       aria-label={label}
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="inline-flex h-11 w-11 flex-shrink-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <span className="relative h-6 w-11 rounded-full transition-colors duration-200" style={{ background: checked ? GREEN : "hsl(var(--muted-foreground) / 0.35)" }}>
       <span
-        className="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
-        style={{
-          transform: checked ? "translateX(20px)" : "translateX(2px)",
-          marginTop: 2,
-        }}
-      />
+        className="relative block h-6 w-11 flex-shrink-0 overflow-hidden rounded-full transition-colors duration-200"
+        style={{ background: checked ? GREEN : "hsl(var(--muted-foreground) / 0.35)" }}
+      >
+        <span
+          className="pointer-events-none absolute left-0.5 top-0.5 block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+          style={{ transform: checked ? "translateX(20px)" : "translateX(0)" }}
+        />
       </span>
     </button>
   );
