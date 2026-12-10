@@ -23,6 +23,7 @@ import { Topbar } from "./Topbar";
 import { BottomNav } from "./BottomNav";
 import { Sidebar } from "./Sidebar";
 import { getPageWidthTier } from "@/lib/shared/layout-utils";
+import { noteNavigation } from "@/lib/navigation/safe-back";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -43,6 +44,9 @@ const navItems = [
 
 export function MainLayout({ children }: MainLayoutProps) {
   const pathname = usePathname();
+  useEffect(() => {
+    noteNavigation(pathname);
+  }, [pathname]);
   const router = useRouter();
   const { user, profile } = useAuth();
   const [showProfile, setShowProfile] = useState(false);

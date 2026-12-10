@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import { useSafeBack } from "@/lib/navigation/safe-back";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/supabase";
 import { useAuth } from "@/hooks/use-supabase-auth";
@@ -13,6 +14,7 @@ import { ArrowLeft } from "lucide-react";
 export default function UserProfilePage() {
   const params = useParams();
   const router = useRouter();
+  const goBack = useSafeBack();
   const { user: currentUser } = useAuth();
   const [targetUser, setTargetUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,7 @@ export default function UserProfilePage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => router.back()}
+            onClick={goBack}
             className="flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -90,7 +92,7 @@ export default function UserProfilePage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => router.back()}
+            onClick={goBack}
             className="flex items-center gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -113,7 +115,7 @@ export default function UserProfilePage() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => router.back()}
+          onClick={goBack}
           className="flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" />

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSafeBack } from "@/lib/navigation/safe-back";
 import { ArrowLeft, Flag, Loader2, Lock, MoreHorizontal, Pencil, Trash2, UserPlus, Users, LogOut } from "lucide-react";
 import { ShareIcon } from "@/components/icons/ShareIcon";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ const PAGE = 15;
 
 export function GroupScreen({ groupId }: { groupId: string }) {
   const router = useRouter();
+  const goBack = useSafeBack("/explore");
   const { user, profile } = useAuth();
   const { toast } = useToast();
   const [group, setGroup] = useState<Group | null>(null);
@@ -209,7 +211,7 @@ export function GroupScreen({ groupId }: { groupId: string }) {
   return (
     <div className="mx-auto w-full max-w-2xl pb-28">
       <div className="flex items-center justify-between px-2 py-2">
-        <Button variant="ghost" size="icon" aria-label="Back" className="rounded-full" onClick={() => router.back()}>
+        <Button variant="ghost" size="icon" aria-label="Back" className="rounded-full" onClick={goBack}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <DropdownMenu>

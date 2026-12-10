@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useSafeBack } from "@/lib/navigation/safe-back";
 import Image from "next/image";
 import { ArrowLeft, AlertTriangle, ShieldCheck, MapPin, Calendar } from "lucide-react";
 import { ShareIcon } from "@/components/icons/ShareIcon";
@@ -14,6 +15,7 @@ const RALEWAY = "var(--font-jersey25)";
 export default function AlertDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const goBack = useSafeBack();
   const { toast } = useToast();
   const alertId = params?.alertId as string;
 
@@ -114,7 +116,7 @@ export default function AlertDetailPage() {
           This safety alert may have been removed or resolved by community moderators.
         </p>
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="mt-6 px-6 py-2.5 rounded-full bg-primary text-primary-foreground font-bold text-sm"
           style={{ fontFamily: FONT }}
         >
@@ -133,7 +135,7 @@ export default function AlertDetailPage() {
 
       <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border/40 px-4 py-3 flex items-center justify-between">
         <button
-          onClick={() => router.back()}
+          onClick={goBack}
           className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-card transition-colors"
         >
           <ArrowLeft className="w-5 h-5 text-foreground" />
