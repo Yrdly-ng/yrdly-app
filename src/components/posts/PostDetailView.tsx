@@ -5,6 +5,7 @@ import Image from "next/image";
 import { MediaCollage, type MediaItem } from "./PostCard";
 import { DailyPromptQuote } from "./DailyPromptQuote";
 import { useRouter } from "next/navigation";
+import { useSafeBack } from "@/lib/navigation/safe-back";
 import {
   ChevronLeft,
   ChevronRight,
@@ -61,6 +62,7 @@ export function PostDetailView({
   onCommentCountChange,
 }: PostDetailViewProps) {
   const router = useRouter();
+  const goBack = useSafeBack();
   const { user: currentUser, profile: userDetails } = useAuth();
   const { toast } = useToast();
   const allowSocial = supportsPostEngagement(post.category);
@@ -170,10 +172,7 @@ export function PostDetailView({
     };
   }, [post.id, post.liked_by, post.comment_count, currentUser]);
 
-  const handleBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push("/home");
-  };
+  const handleBack = goBack;
 
   const handleLike = useCallback(async () => {
     if (!allowSocial || !currentUser || !post.id || likePendingRef.current) return;

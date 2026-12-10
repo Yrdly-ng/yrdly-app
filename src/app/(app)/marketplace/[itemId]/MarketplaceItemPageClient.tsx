@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useRouter } from "next/navigation";
+import { useSafeBack } from "@/lib/navigation/safe-back";
 import {
   ArrowLeft,
   Send,
@@ -33,6 +34,7 @@ const FONT_RALEWAY = "var(--yrdly-font-body)";
 export default function MarketplaceItemPage() {
   const params = useParams();
   const router = useRouter();
+  const goBack = useSafeBack();
   const { user, profile } = useAuth();
   const { toast } = useToast();
 
@@ -472,7 +474,7 @@ export default function MarketplaceItemPage() {
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] lg:hidden">
             <button
               type="button"
-              onClick={() => router.back()}
+              onClick={goBack}
               aria-label="Back"
               className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#111511] shadow-sm"
             >
@@ -493,7 +495,7 @@ export default function MarketplaceItemPage() {
         <div className="min-w-0 px-4 lg:sticky lg:top-6 lg:self-start lg:px-0">
           <button
             type="button"
-            onClick={() => router.back()}
+            onClick={goBack}
             className="mb-4 hidden min-h-10 items-center gap-2 text-sm font-medium text-[var(--yrdly-label)] hover:text-foreground lg:inline-flex"
           >
             <ArrowLeft className="h-4 w-4" /> Back

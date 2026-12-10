@@ -4,6 +4,7 @@ import { authenticatedFetch } from "@/lib/auth/authenticated-fetch";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useSafeBack } from "@/lib/navigation/safe-back";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -65,6 +66,7 @@ interface PurchaseState {
 export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const goBack = useSafeBack();
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -474,7 +476,7 @@ export default function EventDetailPage() {
         {/* Top nav */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pt-[env(safe-area-inset-top)]">
           <button
-            onClick={() => router.back()}
+            onClick={goBack}
             aria-label="Back"
             className="w-10 h-10 rounded-full bg-white/95 text-[#111511] shadow-sm flex items-center justify-center"
           >
