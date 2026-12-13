@@ -138,7 +138,7 @@ export function AvengersGiveawayScreen() {
         <div className="bg-gradient-to-br from-[#6f1d1b] via-[#252525] to-black p-7 sm:p-10">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-red-200">YRDLY presents</p>
           <h1 className="mt-4 max-w-2xl font-yrdly-display text-4xl font-extrabold leading-tight sm:text-6xl">Avengers: Doomsday</h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-white/80">Get your post to 20 genuine likes and refer 10 genuinely new people to YRDLY. The first five people to complete both requirements each win one cinema ticket.</p>
+          <p className="mt-4 max-w-xl text-base leading-7 text-white/80">Publish a new eligible public post during the giveaway and get 20 genuine likes and refer 10 genuinely new people to YRDLY. The first five people to complete both requirements each win one cinema ticket.</p>
           <p className="mt-5 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold">Starts Monday, 14 December · 12:00 AM WAT</p>
         </div>
         <div className="grid gap-4 p-6 sm:grid-cols-3 sm:p-8">
