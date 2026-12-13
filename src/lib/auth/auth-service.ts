@@ -71,6 +71,15 @@ export class AuthService {
   ) {
     try {
       const attribution = signupAttribution();
+      let giveawayReferrer: string | undefined;
+      if (typeof window !== "undefined") {
+        const current = new URL(window.location.href);
+        const next = current.searchParams.get("next");
+        const target = next ? new URL(next, window.location.origin) : current;
+        const candidate = target.searchParams.get("ref") || current.searchParams.get("ref");
+        if (candidate && /^[a-zA-Z0-9_.-]{3,30}$/.test(candidate))
+          giveawayReferrer = candidate;
+      }
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -83,6 +92,7 @@ export class AuthService {
             name,
             username,
             signup_attribution: attribution,
+            ...(giveawayReferrer ? { giveaway_referrer_username: giveawayReferrer } : {}),
           },
         },
       });
@@ -214,6 +224,11 @@ export class AuthService {
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       const destination = safeRelativePath(next, "");
       if (destination) callbackUrl.searchParams.set("next", destination);
+      const current = new URL(window.location.href);
+      const nextUrl = next ? new URL(next, window.location.origin) : current;
+      const giveawayReferrer = nextUrl.searchParams.get("ref") || current.searchParams.get("ref");
+      if (giveawayReferrer && /^[a-zA-Z0-9_.-]{3,30}$/.test(giveawayReferrer))
+        callbackUrl.searchParams.set("giveaway_ref", giveawayReferrer);
       appendOAuthAttribution(callbackUrl, signupAttribution());
       const redirectUrl = callbackUrl.toString();
 
@@ -240,6 +255,11 @@ export class AuthService {
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       const destination = safeRelativePath(next, "");
       if (destination) callbackUrl.searchParams.set("next", destination);
+      const current = new URL(window.location.href);
+      const nextUrl = next ? new URL(next, window.location.origin) : current;
+      const giveawayReferrer = nextUrl.searchParams.get("ref") || current.searchParams.get("ref");
+      if (giveawayReferrer && /^[a-zA-Z0-9_.-]{3,30}$/.test(giveawayReferrer))
+        callbackUrl.searchParams.set("giveaway_ref", giveawayReferrer);
       appendOAuthAttribution(callbackUrl, signupAttribution());
       const redirectUrl = callbackUrl.toString();
 

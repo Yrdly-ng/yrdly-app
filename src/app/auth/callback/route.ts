@@ -52,6 +52,14 @@ export async function GET(request: Request) {
       Number.isFinite(createdAgo) && createdAgo >= -60_000 && createdAgo < 600_000
         ? authProvider : null;
 
+    const giveawayReferrer = requestUrl.searchParams.get("giveaway_ref");
+    if (giveawayReferrer && /^[a-zA-Z0-9_.-]{3,30}$/.test(giveawayReferrer) && newOAuthMethod) {
+      const { error: giveawayMetadataError } = await supabase.auth.updateUser({
+        data: { giveaway_referrer_username: giveawayReferrer },
+      });
+      if (giveawayMetadataError) console.warn("Could not attach giveaway referral metadata");
+    }
+
     // If profile does not exist yet (first-time Google OAuth sign in)
     if (!profile) {
       const googleName = session.user.user_metadata?.full_name || 

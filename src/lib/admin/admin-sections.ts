@@ -33,6 +33,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   { key: "requests", label: "Deletions", href: "/admin/requests", match: ["/admin/requests"], group: "queues", countKey: "deletionRequests", description: "Account erasure requests and their checks." },
   { key: "daily", label: "Daily content", href: "/admin/daily-prompts", match: ["/admin/daily-prompts", "/admin/daily-engagement", "/admin/daily-challenges"], group: "content", description: "Questions, challenges, the calendar and giveaway payouts." },
   { key: "campaigns", label: "Campaigns", href: "/admin/campaigns/small-businesses", match: ["/admin/campaigns"], group: "growth", description: "Small business campaign entries and prizes." },
+  { key: "giveaway", label: "Giveaway", href: "/admin/giveaways/avengers-doomsday", match: ["/admin/giveaways"], group: "growth", description: "Verify Avengers giveaway entries and record cinema ticket fulfilment." },
 ];
 
 export function activeAdminSection(pathname: string): AdminSection {

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Trash2,
   Truck,
+  Ticket,
   type LucideIcon,
 } from "lucide-react";
 import { authenticatedFetch } from "@/lib/auth/authenticated-fetch";
@@ -33,6 +34,7 @@ export const ADMIN_ICONS: Record<string, LucideIcon> = {
   requests: Trash2,
   daily: CalendarDays,
   campaigns: Megaphone,
+  giveaway: Ticket,
 };
 
 interface AdminCountsState {

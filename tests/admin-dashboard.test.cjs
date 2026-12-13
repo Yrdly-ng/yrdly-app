@@ -24,6 +24,7 @@ test('every admin route lights up exactly one dashboard tab', () => {
   assert.equal(tab('/admin/daily-challenges/payouts'), 'daily');
   assert.equal(tab('/admin/daily-engagement'), 'daily');
   assert.equal(tab('/admin/campaigns/small-businesses'), 'campaigns');
+  assert.equal(tab('/admin/giveaways/avengers-doomsday'), 'giveaway');
   assert.equal(tab('/admin/community-review'), 'overview');
 });
 
