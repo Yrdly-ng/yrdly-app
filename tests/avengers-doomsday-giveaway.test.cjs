@@ -71,6 +71,6 @@ test("giveaway implementation does not modify Daily Prompts or Daily Challenges"
 });
 
 test("giveaway evidence does not block normal post or account deletion", () => {
-  assert.doesNotMatch(migration, /REFERENCES public\\.users|REFERENCES public\\.posts/);
-  assert.match(migration, /u\\.account_erased_at IS NULL/);
+  assert.doesNotMatch(migration, /REFERENCES public\.users|REFERENCES public\.posts/);
+  assert.match(migration, /u\.account_erased_at IS NULL/);
 });
