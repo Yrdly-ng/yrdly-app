@@ -8,6 +8,7 @@ type Entry = {
   id: string; user_id: string; qualifying_post_id: string; likes_at_completion: number;
   referrals_at_completion: number; completed_at: string; verification_status: string;
   ticket_status: string; cinema: string | null; ticket_reference: string | null;
+  position: number | null; waitlisted: boolean;
   profile: { name: string; username: string } | null; preferred_cinema: string | null;
   referrals: { id: string; name: string; username: string; status: string; created_at: string; phone_verified: boolean; is_flagged: boolean }[];
   qualifying_post: { title: string | null; text: string | null; visibility: string | null; moderation_status: string | null } | null;
