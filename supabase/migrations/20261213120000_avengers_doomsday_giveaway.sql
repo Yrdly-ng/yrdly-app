@@ -435,7 +435,7 @@ GRANT SELECT,INSERT,UPDATE ON public.avengers_giveaway_push_deliveries TO servic
 -- delivery metadata. Winner/ticket and admin audit records remain pseudonymised
 -- as part of the existing ticketing_and_audit_history retention category.
 CREATE OR REPLACE FUNCTION private.cleanup_avengers_giveaway_on_account_erasure()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF OLD.account_erased_at IS NULL AND NEW.account_erased_at IS NOT NULL THEN
     DELETE FROM public.avengers_giveaway_referrals
@@ -444,7 +444,7 @@ BEGIN
     DELETE FROM public.avengers_giveaway_push_deliveries WHERE user_id=NEW.id;
   END IF;
   RETURN NEW;
-END $;
+END $$;
 DROP TRIGGER IF EXISTS cleanup_avengers_giveaway_on_account_erasure ON public.users;
 CREATE TRIGGER cleanup_avengers_giveaway_on_account_erasure
 AFTER UPDATE OF account_erased_at ON public.users
