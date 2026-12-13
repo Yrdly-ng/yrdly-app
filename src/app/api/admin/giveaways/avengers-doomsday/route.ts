@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   if (campaignError || entriesError) return NextResponse.json({ error: "Giveaway administration data is unavailable." }, { status: 503 });
   const ids = (entries ?? []).map(entry => entry.user_id);
   const { data: profiles, error: profilesError } = ids.length
-    ? await supabaseAdmin.from("users").select("id,name,username").in("id", ids).is("account_erased_at", null)
+    ? await supabaseAdmin.from("users").select("id,name,username,status,is_banned,is_suspended,is_flagged,account_erased_at").in("id", ids).is("account_erased_at", null)
     : { data: [], error: null };
   if (profilesError) return NextResponse.json({ error: "Could not load winner profiles." }, { status: 503 });
   const [{ data: preferences, error: preferencesError }, { data: referralRows, error: referralsError }] = await Promise.all([
@@ -44,6 +44,12 @@ export async function GET(request: Request) {
     : { data: [], error: null };
   if (referredProfilesError) return NextResponse.json({ error: "Could not load referred-user details." }, { status: 503 });
   const byId = new Map((profiles ?? []).map(profile => [profile.id, profile]));
+  const rankedEntries = (entries ?? []).filter(entry => {
+    const profile = byId.get(entry.user_id);
+    return entry.verification_status !== "rejected" && profile?.status === "active" &&
+      !profile.is_banned && !profile.is_suspended && !profile.is_flagged;
+  });
+  const positionById = new Map(rankedEntries.map((entry, index) => [entry.user_id, index + 1]));
   const cinemaById = new Map((preferences ?? []).map(preference => [preference.user_id, preference.preferred_cinema]));
   const referredById = new Map((referredProfiles ?? []).map(profile => [profile.id, profile]));
   const referralsByInviter = new Map<string, typeof referredProfiles>();
@@ -58,6 +64,8 @@ export async function GET(request: Request) {
     campaign,
     entries: (entries ?? []).map(entry => ({
       ...entry, profile: byId.get(entry.user_id) ?? null,
+      position: positionById.get(entry.user_id) ?? null,
+      waitlisted: (positionById.get(entry.user_id) ?? 0) > campaign.max_winners,
       preferred_cinema: cinemaById.get(entry.user_id) ?? null,
       qualifying_post: postById.get(entry.qualifying_post_id) ?? null,
       referrals: referralsByInviter.get(entry.user_id) ?? [],
