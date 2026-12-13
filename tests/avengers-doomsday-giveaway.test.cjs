@@ -108,7 +108,7 @@ test("first-five slots are reusable after rejection or account erasure", () => {
 });
 
 test("forward migration updates live likes requirement and completion constraint", () => {
-  assert.match(migration, /likes_at_completion integer NOT NULL CHECK \\(likes_at_completion >= 10\\)/);
+  assert.match(migration, /likes_at_completion integer NOT NULL CHECK \(likes_at_completion >= 10\)/);
   assert.match(thresholdMigration, /SET likes_required = 10/);
   assert.match(thresholdMigration, /likes_at_completion >= 10/);
 });
