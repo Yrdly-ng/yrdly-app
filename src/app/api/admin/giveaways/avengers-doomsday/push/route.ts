@@ -37,24 +37,12 @@ export async function POST(request: Request) {
     for (const recipient of users ?? []) {
       const preferences = recipient.notification_settings ?? {};
       const optedOut = preferences.postUpdates === false;
-      const { data: existing, error: ledgerError } = await supabaseAdmin
-        .from("avengers_giveaway_push_deliveries").select("status")
-        .eq("user_id", recipient.id).maybeSingle();
-      if (ledgerError) { failed++; continue; }
-      if (existing?.status === "sent" || existing?.status === "skipped" || existing?.status === "queued") { skipped++; continue; }
-      if (optedOut) {
-        await supabaseAdmin.from("avengers_giveaway_push_deliveries").upsert(
-          { user_id: recipient.id, status: "skipped", last_error: "Recipient opted out of post updates." },
-          { onConflict: "user_id" },
-        );
-        skipped++;
-        continue;
-      }
-      const { error: queueError } = await supabaseAdmin.from("avengers_giveaway_push_deliveries").upsert(
-        { user_id: recipient.id, status: "queued", last_error: null, attempted_at: new Date().toISOString() },
-        { onConflict: "user_id" },
+      const { data: claimed, error: claimError } = await supabaseAdmin.rpc(
+        "claim_avengers_giveaway_push_delivery",
+        { p_user_id: recipient.id, p_opted_out: optedOut },
       );
-      if (queueError) { failed++; continue; }
+      if (claimError) { failed++; continue; }
+      if (claimed !== true) { skipped++; continue; }
       try {
         const notificationId = await NotificationService.createNotification({
           userId: recipient.id,
