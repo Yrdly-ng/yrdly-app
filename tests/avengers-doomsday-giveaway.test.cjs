@@ -16,9 +16,9 @@ test("giveaway is disabled by default and starts at midnight Lagos time", () => 
   assert.match(migration, /starts_at timestamptz/);
 });
 
-test("requirements are fixed at 20 likes, 10 new referrals and five winners", () => {
+test("requirements are fixed at 10 likes, 10 new referrals and five winners", () => {
   assert.match(migration, /max_winners integer NOT NULL DEFAULT 5 CHECK \(max_winners = 5\)/);
-  assert.match(migration, /likes_required integer NOT NULL DEFAULT 20 CHECK \(likes_required = 20\)/);
+  assert.match(migration, /likes_required integer NOT NULL DEFAULT 10 CHECK \(likes_required = 10\)/);
   assert.match(migration, /referrals_required integer NOT NULL DEFAULT 10 CHECK \(referrals_required = 10\)/);
 });
 
