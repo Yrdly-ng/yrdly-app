@@ -112,3 +112,11 @@ test("forward migration updates live likes requirement and completion constraint
   assert.match(thresholdMigration, /SET likes_required = 10/);
   assert.match(thresholdMigration, /likes_at_completion >= 10/);
 });
+
+test("manual admin activation records launch time and verifies configured like threshold", () => {
+  const manualLaunch = fs.readFileSync("supabase/migrations/20261213143000_avengers_giveaway_manual_admin_launch.sql", "utf8");
+  assert.match(manualLaunch, /starts_at=CASE WHEN p_enabled AND starts_at > clock_timestamp\(\)/);
+  assert.match(manualLaunch, /current_likes<campaign\.likes_required/);
+  assert.match(manualLaunch, /current_referrals<campaign\.referrals_required/);
+  assert.match(manualLaunch, /admin_set_avengers_giveaway_state/);
+});
