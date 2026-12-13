@@ -57,8 +57,6 @@ ALTER TABLE public.avengers_giveaway_preferences ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.avengers_giveaway_preferences FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE ON public.avengers_giveaway_preferences TO service_role;
 
-CREATE UNIQUE INDEX IF NOT EXISTS avengers_giveaway_first_five_slots
-  ON public.avengers_giveaway_completions(campaign_id, completed_at, id);
 CREATE UNIQUE INDEX IF NOT EXISTS avengers_giveaway_ticket_reference_unique
   ON public.avengers_giveaway_completions(ticket_reference)
   WHERE ticket_reference IS NOT NULL;
