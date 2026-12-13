@@ -111,6 +111,7 @@ DECLARE
   winners jsonb := '[]'::jsonb;
   own_completion jsonb := NULL;
   own_cinema text := NULL;
+  own_position integer := NULL;
 BEGIN
   SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true;
   IF NOT FOUND THEN RAISE EXCEPTION 'Giveaway unavailable'; END IF;
@@ -135,6 +136,13 @@ BEGIN
     SELECT to_jsonb(c) INTO own_completion FROM public.avengers_giveaway_completions c
       WHERE c.user_id=actor;
     SELECT preferred_cinema INTO own_cinema FROM public.avengers_giveaway_preferences WHERE user_id=actor;
+    SELECT ranked.position INTO own_position FROM (
+      SELECT c.user_id,row_number() OVER(ORDER BY c.completed_at,c.id)::integer AS position
+      FROM public.avengers_giveaway_completions c
+      JOIN public.users u ON u.id=c.user_id
+      WHERE c.campaign_id=true AND c.verification_status<>'rejected'
+        AND u.account_erased_at IS NULL
+    ) ranked WHERE ranked.user_id=actor;
   END IF;
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'position',ranked.position,'user_id',ranked.user_id,'name',ranked.name,
@@ -158,6 +166,7 @@ BEGIN
     'max_winners',campaign.max_winners,
     'likes_progress',own_likes,'referrals_progress',own_referrals,'preferred_cinema',own_cinema,
     'completed',own_completion IS NOT NULL,'own_completion',own_completion,
+    'own_position',own_position,
     'winners',winners,'winners_count',jsonb_array_length(winners),
     'remaining',greatest(campaign.max_winners-jsonb_array_length(winners),0)
   );
