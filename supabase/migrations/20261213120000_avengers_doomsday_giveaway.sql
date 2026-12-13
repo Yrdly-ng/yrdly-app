@@ -20,8 +20,8 @@ INSERT INTO public.avengers_giveaway_campaign(id) VALUES (true) ON CONFLICT (id)
 CREATE TABLE IF NOT EXISTS public.avengers_giveaway_referrals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   campaign_id boolean NOT NULL DEFAULT true REFERENCES public.avengers_giveaway_campaign(id),
-  inviter_id uuid NOT NULL REFERENCES public.users(id),
-  referred_user_id uuid NOT NULL UNIQUE REFERENCES public.users(id),
+  inviter_id uuid NOT NULL,
+  referred_user_id uuid NOT NULL UNIQUE,
   captured_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   CONSTRAINT avengers_giveaway_no_self_referral CHECK (inviter_id <> referred_user_id)
 );
@@ -31,14 +31,14 @@ CREATE INDEX IF NOT EXISTS avengers_giveaway_referrals_inviter_idx
 CREATE TABLE IF NOT EXISTS public.avengers_giveaway_completions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   campaign_id boolean NOT NULL DEFAULT true REFERENCES public.avengers_giveaway_campaign(id),
-  user_id uuid NOT NULL REFERENCES public.users(id),
-  qualifying_post_id uuid NOT NULL REFERENCES public.posts(id),
+  user_id uuid NOT NULL,
+  qualifying_post_id uuid NOT NULL,
   likes_at_completion integer NOT NULL CHECK (likes_at_completion >= 20),
   referrals_at_completion integer NOT NULL CHECK (referrals_at_completion >= 10),
   completed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   verification_status text NOT NULL DEFAULT 'pending'
     CHECK (verification_status IN ('pending','approved','rejected')),
-  verified_by uuid REFERENCES public.users(id),
+  verified_by uuid,
   verified_at timestamptz,
   verification_reason text,
   ticket_status text NOT NULL DEFAULT 'unfulfilled'
@@ -372,9 +372,9 @@ EXECUTE FUNCTION private.capture_avengers_giveaway_signup_referral();
 
 CREATE TABLE IF NOT EXISTS public.avengers_giveaway_admin_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  actor_id uuid NOT NULL REFERENCES public.users(id),
+  actor_id uuid NOT NULL,
   action text NOT NULL,
-  subject_user_id uuid REFERENCES public.users(id),
+  subject_user_id uuid,
   reason text NOT NULL,
   before_state jsonb,
   after_state jsonb,
@@ -387,7 +387,7 @@ GRANT SELECT,INSERT ON public.avengers_giveaway_admin_audit TO service_role;
 -- One-time announcement delivery ledger. Opt-outs are recorded as skipped so
 -- retries cannot later deliver a campaign push to someone who opted out.
 CREATE TABLE IF NOT EXISTS public.avengers_giveaway_push_deliveries (
-  user_id uuid PRIMARY KEY REFERENCES public.users(id),
+  user_id uuid PRIMARY KEY,
   status text NOT NULL CHECK(status IN ('queued','sent','skipped','failed')),
   notification_id uuid,
   last_error text,
