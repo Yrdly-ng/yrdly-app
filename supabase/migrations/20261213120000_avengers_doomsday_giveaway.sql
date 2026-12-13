@@ -297,10 +297,12 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
-  public.admin_avengers_giveaway_action(text,uuid,text,text,text) FROM PUBLIC,anon;
+  public.admin_avengers_giveaway_action(text,uuid,text,text,text),
+  public.admin_set_avengers_giveaway_state(boolean,boolean,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
-  public.admin_avengers_giveaway_action(text,uuid,text,text,text) TO authenticated,service_role;
+  public.admin_avengers_giveaway_action(text,uuid,text,text,text),
+  public.admin_set_avengers_giveaway_state(boolean,boolean,text) TO authenticated,service_role;
 
 
 -- Capture referral attribution from trusted Supabase Auth signup metadata when
@@ -337,6 +339,20 @@ CREATE TRIGGER capture_avengers_giveaway_signup_referral
 AFTER INSERT ON public.users FOR EACH ROW
 EXECUTE FUNCTION private.capture_avengers_giveaway_signup_referral();
 
+
+CREATE TABLE IF NOT EXISTS public.avengers_giveaway_admin_audit (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id uuid NOT NULL REFERENCES public.users(id),
+  action text NOT NULL,
+  subject_user_id uuid REFERENCES public.users(id),
+  reason text NOT NULL,
+  before_state jsonb,
+  after_state jsonb,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.avengers_giveaway_admin_audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.avengers_giveaway_admin_audit FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT ON public.avengers_giveaway_admin_audit TO service_role;
 
 -- One-time announcement delivery ledger. Opt-outs are recorded as skipped so
 -- retries cannot later deliver a campaign push to someone who opted out.
