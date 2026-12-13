@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { brandedSupabaseUrl } from "@/lib/supabase/supabase-url";
 import { getAuthenticatedUser } from "@/lib/supabase/supabase-server";
-import { supabaseAdmin } from "@/lib/supabase/supabase-admin";
 
 export const dynamic = "force-dynamic";
 
