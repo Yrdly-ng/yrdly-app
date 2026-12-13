@@ -129,7 +129,7 @@ export function AvengersGiveawayScreen() {
         <section className="rounded-2xl border border-border bg-card p-6">
           <h2 className="text-xl font-bold">Sign in to participate</h2>
           <p className="mt-2 text-sm text-muted-foreground">Existing and newly registered YRDLY users can take part. Sign in or create an account to track progress.</p>
-          <Link href="/login?next=%2Fgiveaway%2Favengers-doomsday" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground">Sign in or create account</Link>
+          <Link href={`/login?next=${encodeURIComponent(`/giveaway/avengers-doomsday${search.get("ref") ? `?ref=${encodeURIComponent(search.get("ref")!)}` : ""}`)}`} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground">Sign in or create account</Link>
         </section>
       ) : (
         <section className="space-y-5 rounded-2xl border border-border bg-card p-6">
