@@ -181,7 +181,7 @@ export function AvengersGiveawayScreen() {
               <Link href="/create" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Create a public post</Link>
             </div>
             {state.completed && <p className="rounded-xl border border-primary/40 p-3 text-sm">You have completed the requirements. Your entry is awaiting admin verification.</p>}
-            <p className="text-sm text-muted-foreground">{state.enabled ? `${state.remaining} winner places remaining.` : `The giveaway opens ${date(state.starts_at)}. The campaign will appear here once activated.`}</p>
+            <p className="text-sm text-muted-foreground">{state.own_position ? `Your completion position: #${state.own_position}.` : "Your position is assigned when both requirements are completed."} {state.enabled ? `${state.remaining} winner places remaining.` : `The giveaway opens ${date(state.starts_at)}. The campaign will appear here once activated.`}</p>
           </>}
         </section>
       )}
