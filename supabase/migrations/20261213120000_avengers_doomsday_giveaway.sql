@@ -181,9 +181,15 @@ DECLARE
   selected_post uuid;
   like_count integer := 0;
   referral_count integer := 0;
+  actor_active boolean := false;
   result public.avengers_giveaway_completions;
 BEGIN
   IF p_actor IS NULL THEN RETURN jsonb_build_object('qualified',false); END IF;
+  SELECT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor
+    AND u.account_erased_at IS NULL AND u.status='active'
+    AND NOT u.is_banned AND NOT u.is_suspended AND NOT u.is_flagged)
+    INTO actor_active;
+  IF NOT actor_active THEN RETURN jsonb_build_object('qualified',false); END IF;
   SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true FOR UPDATE;
   IF NOT FOUND OR NOT campaign.enabled OR clock_timestamp()<campaign.starts_at
     OR (campaign.ends_at IS NOT NULL AND clock_timestamp()>=campaign.ends_at) THEN
@@ -212,7 +218,10 @@ BEGIN
   IF selected_post IS NULL OR referral_count<campaign.referrals_required THEN
     RETURN jsonb_build_object('qualified',false,'likes',COALESCE(like_count,0),'referrals',referral_count);
   END IF;
-  IF (SELECT count(*) FROM public.avengers_giveaway_completions WHERE campaign_id=true)>=campaign.max_winners THEN
+  IF (SELECT count(*) FROM public.avengers_giveaway_completions c
+      JOIN public.users u ON u.id=c.user_id
+      WHERE c.campaign_id=true AND c.verification_status<>'rejected'
+        AND u.account_erased_at IS NULL)>=campaign.max_winners THEN
     RETURN jsonb_build_object('qualified',false,'full',true);
   END IF;
   INSERT INTO public.avengers_giveaway_completions(user_id,qualifying_post_id,likes_at_completion,referrals_at_completion)
