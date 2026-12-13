@@ -69,3 +69,8 @@ test("web password and OAuth signup preserve giveaway referral metadata", () => 
 test("giveaway implementation does not modify Daily Prompts or Daily Challenges", () => {
   assert.doesNotMatch(migration, /daily_prompts|daily_challenges|daily_prompt|daily_challenge/);
 });
+
+test("giveaway evidence does not block normal post or account deletion", () => {
+  assert.doesNotMatch(migration, /REFERENCES public\\.users|REFERENCES public\\.posts/);
+  assert.match(migration, /u\\.account_erased_at IS NULL/);
+});
