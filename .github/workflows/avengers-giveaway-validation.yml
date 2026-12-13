@@ -33,3 +33,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node --test tests/avengers-doomsday-giveaway.test.cjs
       - run: pnpm typecheck
+
+  database-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start isolated local Supabase
+        run: supabase start
+      - name: Apply all migrations to the disposable local database
+        run: supabase db reset
+      - name: Lint the resulting local schema
+        run: supabase db lint --local
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
