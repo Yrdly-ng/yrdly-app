@@ -86,3 +86,13 @@ test("participants can save a preferred cinema and admins fulfil one ticket ther
   assert.ok(participantScreen.includes("Preferred cinema"));
   assert.ok(adminScreen.includes("preferred_cinema"));
 });
+
+test("announcement delivery is batched, deduplicated and respects post-update opt-outs", () => {
+  const push = fs.readFileSync("src/app/api/admin/giveaways/avengers-doomsday/push/route.ts", "utf8");
+  assert.ok(migration.includes("claim_avengers_giveaway_push_delivery"));
+  assert.ok(push.includes("BATCH_SIZE = 20"));
+  assert.ok(push.includes("claim_avengers_giveaway_push_delivery"));
+  assert.ok(push.includes("preferences.postUpdates === false"));
+  assert.ok(push.includes('type: "system_announcement"'));
+  assert.ok(push.includes("push_enabled"));
+});
