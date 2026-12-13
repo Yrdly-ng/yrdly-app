@@ -310,7 +310,11 @@ BEGIN
   IF p_opted_out THEN
     INSERT INTO public.avengers_giveaway_push_deliveries(user_id,status,last_error)
       VALUES(p_user_id,'skipped','Recipient opted out of post updates.')
-      ON CONFLICT(user_id) DO NOTHING;
+      ON CONFLICT(user_id) DO UPDATE
+      SET status=CASE WHEN public.avengers_giveaway_push_deliveries.status='failed'
+        THEN 'skipped' ELSE public.avengers_giveaway_push_deliveries.status END,
+        last_error=CASE WHEN public.avengers_giveaway_push_deliveries.status='failed'
+        THEN 'Recipient opted out of post updates.' ELSE public.avengers_giveaway_push_deliveries.last_error END;
     RETURN false;
   END IF;
   INSERT INTO public.avengers_giveaway_push_deliveries(user_id,status)
