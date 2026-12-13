@@ -96,10 +96,10 @@ export function AvengersGiveawayAdminScreen() {
       <header><p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">YRDLY Admin</p><h1 className="mt-2 text-3xl font-bold">Avengers: Doomsday Giveaway</h1><p className="mt-2 text-sm text-muted-foreground">Review eligibility, control the launch and record ticket fulfilment.</p></header>
       {data && <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-bold">Campaign controls</h2>
-        <p className="text-sm text-muted-foreground">Scheduled start: {new Date(data.campaign.starts_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}. Both switches default off.</p>
+        <p className="text-sm text-muted-foreground">{data.campaign.enabled ? `Campaign activated: ${new Date(data.campaign.starts_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}.` : "Campaign is closed. It will only go live when an administrator activates it here."} Activation records the actual launch time; there is no automatic midnight launch.</p>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={data.campaign.enabled} onChange={e => setData({ ...data, campaign: { ...data.campaign, enabled: e.target.checked, push_enabled: e.target.checked ? data.campaign.push_enabled : false } })} /> Enable giveaway entries</label>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={data.campaign.push_enabled} disabled={!data.campaign.enabled} onChange={e => setData({ ...data, campaign: { ...data.campaign, push_enabled: e.target.checked } })} /> Enable giveaway announcement push</label>
-        <button disabled={busy} onClick={() => void updateSettings()} className="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">Save campaign settings</button>
+        <button disabled={busy} onClick={() => void updateSettings()} className="min-h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{data.campaign.enabled ? "Save campaign settings" : "Activate giveaway"}</button>
         <button disabled={busy || !data.campaign.enabled || !data.campaign.push_enabled} onClick={() => void sendPush()} className="ml-2 min-h-11 rounded-xl border border-border px-5 text-sm font-semibold disabled:opacity-50">Send announcement in batches</button>
       </section>}
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
