@@ -80,8 +80,12 @@ export function AvengersGiveawayScreen() {
         body: JSON.stringify({ username: ref }),
       });
       const payload = await response.json().catch(() => null);
-      if (!response.ok && active) setError(payload?.error || "We could not verify this referral.");
-      else if (active) void request().catch(() => undefined);
+      if (!response.ok && active) {
+        const reason = String(payload?.error || "");
+        const expected = /Only newly registered accounts|Invalid referral code|already has a referral attribution/i.test(reason);
+        if (!expected) setError(reason || "We could not verify this referral.");
+      }
+      if (active) void request().catch(() => undefined);
     });
     return () => { active = false; };
   }, [request, search, user?.id]);
