@@ -293,6 +293,8 @@ BEGIN
     RAISE EXCEPTION 'Administrator access required' USING ERRCODE='42501';
   END IF;
   IF length(trim(COALESCE(p_reason,''))) NOT BETWEEN 3 AND 1000 THEN RAISE EXCEPTION 'A reason is required'; END IF;
+  SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Giveaway unavailable'; END IF;
   SELECT * INTO target FROM public.avengers_giveaway_completions WHERE user_id=p_user_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Winner record not found'; END IF;
   IF p_action IN ('approve','issue_ticket') THEN
@@ -320,7 +322,6 @@ BEGIN
     IF NOT participant_active OR current_likes<20 OR current_referrals<10 THEN
       RAISE EXCEPTION 'Entry no longer meets the giveaway requirements; reject or investigate it';
     END IF;
-    SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true;
     SELECT count(*)::integer+1 INTO current_position
       FROM public.avengers_giveaway_completions c
       JOIN public.users u ON u.id=c.user_id
