@@ -3,6 +3,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { brandedSupabaseUrl } from "@/lib/supabase/supabase-url";
 import { getAuthenticatedUser } from "@/lib/supabase/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase/supabase-admin";
+import { NotificationService } from "@/lib/notifications/server-notification-service";
 
 export const dynamic = "force-dynamic";
 
@@ -97,5 +98,22 @@ export async function POST(request: Request) {
     p_ticket_reference: typeof body.ticketReference === "string" ? body.ticketReference : null,
   });
   if (rpcError) return NextResponse.json({ error: rpcError.message || "Administration action failed." }, { status: 403 });
-  return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store" } });
+  let notificationWarning: string | null = null;
+  if (action === "issue_ticket") {
+    try {
+      await NotificationService.createNotification({
+        userId,
+        type: "system_announcement",
+        title: "Your Avengers: Doomsday ticket is ready",
+        message: "Your one cinema ticket has been issued. Open YRDLY to view your selected cinema and ticket reference.",
+        relatedId: userId,
+        relatedType: "giveaway",
+        data: { url: "/giveaway/avengers-doomsday" },
+      });
+    } catch (notificationError) {
+      console.error("[avengers-giveaway] ticket notification failed", notificationError);
+      notificationWarning = "Ticket issued, but the notification could not be sent.";
+    }
+  }
+  return NextResponse.json({ ...(data as object), notificationWarning }, { headers: { "Cache-Control": "private, no-store" } });
 }
