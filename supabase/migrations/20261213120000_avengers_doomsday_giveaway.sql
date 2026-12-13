@@ -491,4 +491,11 @@ CREATE TRIGGER cleanup_avengers_giveaway_on_account_erasure
 AFTER UPDATE OF account_erased_at ON public.users
 FOR EACH ROW EXECUTE FUNCTION private.cleanup_avengers_giveaway_on_account_erasure();
 
+REVOKE ALL ON FUNCTION private.try_complete_avengers_giveaway(uuid),
+  private.try_complete_avengers_giveaway_after_like(),
+  private.try_complete_avengers_giveaway_after_referral(),
+  private.capture_avengers_giveaway_signup_referral(),
+  private.cleanup_avengers_giveaway_on_account_erasure()
+  FROM PUBLIC,anon,authenticated;
+
 COMMIT;
