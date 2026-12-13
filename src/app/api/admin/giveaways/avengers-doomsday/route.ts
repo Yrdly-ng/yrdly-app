@@ -23,17 +23,37 @@ export async function GET(request: Request) {
     ? await supabaseAdmin.from("users").select("id,name,username").in("id", ids)
     : { data: [], error: null };
   if (profilesError) return NextResponse.json({ error: "Could not load winner profiles." }, { status: 503 });
-  const { data: preferences, error: preferencesError } = ids.length
-    ? await supabaseAdmin.from("avengers_giveaway_preferences").select("user_id,preferred_cinema").in("user_id", ids)
+  const [{ data: preferences, error: preferencesError }, { data: referralRows, error: referralsError }] = await Promise.all([
+    ids.length
+      ? supabaseAdmin.from("avengers_giveaway_preferences").select("user_id,preferred_cinema").in("user_id", ids)
+      : Promise.resolve({ data: [], error: null }),
+    ids.length
+      ? supabaseAdmin.from("avengers_giveaway_referrals").select("inviter_id,referred_user_id").in("inviter_id", ids)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (preferencesError || referralsError) return NextResponse.json({ error: "Could not load giveaway verification details." }, { status: 503 });
+  const referredIds = (referralRows ?? []).map(row => row.referred_user_id);
+  const { data: referredProfiles, error: referredProfilesError } = referredIds.length
+    ? await supabaseAdmin.from("users").select("id,name,username,status,created_at,phone_verified,is_flagged,is_suspended,is_banned,account_erased_at").in("id", referredIds)
     : { data: [], error: null };
-  if (preferencesError) return NextResponse.json({ error: "Could not load cinema preferences." }, { status: 503 });
+  if (referredProfilesError) return NextResponse.json({ error: "Could not load referred-user details." }, { status: 503 });
   const byId = new Map((profiles ?? []).map(profile => [profile.id, profile]));
   const cinemaById = new Map((preferences ?? []).map(preference => [preference.user_id, preference.preferred_cinema]));
+  const referredById = new Map((referredProfiles ?? []).map(profile => [profile.id, profile]));
+  const referralsByInviter = new Map<string, typeof referredProfiles>();
+  for (const row of referralRows ?? []) {
+    const referred = referredById.get(row.referred_user_id);
+    if (!referred || referred.account_erased_at || referred.status !== "active" || referred.is_banned || referred.is_suspended || referred.is_flagged) continue;
+    const current = referralsByInviter.get(row.inviter_id) ?? [];
+    current.push(referred);
+    referralsByInviter.set(row.inviter_id, current);
+  }
   return NextResponse.json({
     campaign,
     entries: (entries ?? []).map(entry => ({
       ...entry, profile: byId.get(entry.user_id) ?? null,
       preferred_cinema: cinemaById.get(entry.user_id) ?? null,
+      referrals: referralsByInviter.get(entry.user_id) ?? [],
     })),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
