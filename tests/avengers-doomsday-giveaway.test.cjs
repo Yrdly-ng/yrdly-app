@@ -1,0 +1,68 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const migration = fs.readFileSync("supabase/migrations/20261213120000_avengers_doomsday_giveaway.sql", "utf8");
+const api = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/route.ts", "utf8");
+const referralApi = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/referral/route.ts", "utf8");
+const adminApi = fs.readFileSync("src/app/api/admin/giveaways/avengers-doomsday/route.ts", "utf8");
+const webAuth = fs.readFileSync("src/lib/auth/auth-service.ts", "utf8");
+const oauthCallback = fs.readFileSync("src/app/auth/callback/route.ts", "utf8");
+
+test("giveaway is disabled by default and starts at midnight Lagos time", () => {
+  assert.match(migration, /enabled boolean NOT NULL DEFAULT false/);
+  assert.match(migration, /push_enabled boolean NOT NULL DEFAULT false/);
+  assert.match(migration, /2026-12-14T00:00:00\+01:00/);
+  assert.match(migration, /timezone/i) === false;
+});
+
+test("requirements are fixed at 20 likes, 10 new referrals and five winners", () => {
+  assert.match(migration, /max_winners integer NOT NULL DEFAULT 5 CHECK \(max_winners = 5\)/);
+  assert.match(migration, /likes_required integer NOT NULL DEFAULT 20 CHECK \(likes_required = 20\)/);
+  assert.match(migration, /referrals_required integer NOT NULL DEFAULT 10 CHECK \(referrals_required = 10\)/);
+});
+
+test("referrals reject self-referral and enforce one attribution per referred account", () => {
+  assert.match(migration, /inviter_id <> referred_user_id/);
+  assert.match(migration, /referred_user_id uuid NOT NULL UNIQUE/);
+  assert.match(migration, /registered_at < campaign.starts_at/);
+  assert.match(migration, /Only newly registered accounts can count as referrals/);
+});
+
+test("only one approved public post with at least 20 likes qualifies", () => {
+  assert.match(migration, /p\.moderation_status='approved'/);
+  assert.match(migration, /lower\(COALESCE\(p\.visibility,'public'\)\)='public'/);
+  assert.match(migration, /cardinality\(COALESCE\(p\.liked_by,'\{\}'::uuid\[\]\)\)>=campaign\.likes_required/);
+});
+
+test("first-five completion is serialized and triggered by likes or referrals", () => {
+  assert.match(migration, /FOR UPDATE/);
+  assert.match(migration, /avengers_giveaway_post_like_completion/);
+  assert.match(migration, /avengers_giveaway_referral_completion/);
+  assert.match(migration, /count\(\*\).*campaign\.max_winners/s);
+});
+
+test("winner verification and ticket fulfilment are admin-only and auditable", () => {
+  assert.match(migration, /is_admin/);
+  assert.match(migration, /verification_status text NOT NULL DEFAULT 'pending'/);
+  assert.match(migration, /ticket_status text NOT NULL DEFAULT 'unfulfilled'/);
+  assert.match(migration, /ticket_reference/);
+  assert.match(adminApi, /admin_avengers_giveaway_action/);
+});
+
+test("API uses the authenticated session for progress, referrals and admin actions", () => {
+  assert.match(api, /getAuthenticatedUser\(request\)/);
+  assert.match(api, /client\.rpc\("sync_avengers_giveaway_completion"/);
+  assert.match(referralApi, /capture_avengers_giveaway_referral/);
+  assert.match(adminApi, /Authorization/);
+});
+
+test("web password and OAuth signup preserve giveaway referral metadata", () => {
+  assert.match(webAuth, /giveaway_referrer_username/);
+  assert.match(webAuth, /giveaway_ref/);
+  assert.match(oauthCallback, /giveaway_referrer_username/);
+});
+
+test("giveaway implementation does not modify Daily Prompts or Daily Challenges", () => {
+  assert.doesNotMatch(migration, /daily_prompts|daily_challenges|daily_prompt|daily_challenge/);
+});
