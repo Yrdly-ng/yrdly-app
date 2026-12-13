@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const migration = fs.readFileSync("supabase/migrations/20261213120000_avengers_doomsday_giveaway.sql", "utf8");
+const thresholdMigration = fs.readFileSync("supabase/migrations/20261213150000_avengers_giveaway_ten_like_threshold.sql", "utf8");
 const api = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/route.ts", "utf8");
 const referralApi = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/referral/route.ts", "utf8");
 const adminApi = fs.readFileSync("src/app/api/admin/giveaways/avengers-doomsday/route.ts", "utf8");
@@ -16,9 +17,9 @@ test("giveaway is disabled by default and starts at midnight Lagos time", () => 
   assert.match(migration, /starts_at timestamptz/);
 });
 
-test("requirements are fixed at 20 likes, 10 new referrals and five winners", () => {
+test("requirements are fixed at 10 likes, 10 new referrals and five winners", () => {
   assert.match(migration, /max_winners integer NOT NULL DEFAULT 5 CHECK \(max_winners = 5\)/);
-  assert.match(migration, /likes_required integer NOT NULL DEFAULT 20 CHECK \(likes_required = 20\)/);
+  assert.match(migration, /likes_required integer NOT NULL DEFAULT 10 CHECK \(likes_required = 10\)/);
   assert.match(migration, /referrals_required integer NOT NULL DEFAULT 10 CHECK \(referrals_required = 10\)/);
 });
 
@@ -29,7 +30,7 @@ test("referrals reject self-referral and enforce one attribution per referred ac
   assert.match(migration, /Only newly registered accounts can count as referrals/);
 });
 
-test("only one approved public post with at least 20 likes qualifies", () => {
+test("only one approved public post with at least 10 likes qualifies", () => {
   assert.match(migration, /p\.moderation_status='approved'/);
   assert.match(migration, /lower\(COALESCE\(p\.visibility,'public'\)\)='public'/);
   assert.match(migration, /count\(DISTINCT liked\.user_id\)/);
@@ -104,4 +105,10 @@ test("first-five slots are reusable after rejection or account erasure", () => {
   assert.ok(migration.includes("actor_active"));
   assert.ok(migration.includes("c.verification_status<>'rejected'"));
   assert.ok(migration.includes("u.account_erased_at IS NULL"));
+});
+
+test("forward migration updates live likes requirement and completion constraint", () => {
+  assert.match(migration, /likes_at_completion integer NOT NULL CHECK \\(likes_at_completion >= 10\\)/);
+  assert.match(thresholdMigration, /SET likes_required = 10/);
+  assert.match(thresholdMigration, /likes_at_completion >= 10/);
 });
