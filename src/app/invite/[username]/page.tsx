@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/supabase";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ShieldCheck, ArrowRight } from "lucide-react";
@@ -12,6 +12,8 @@ const RALEWAY = "var(--font-jersey25)";
 export default function PublicInviteRedirectPage() {
   const params = useParams();
   const router = useRouter();
+  const search = useSearchParams();
+  const giveawayInvite = search.get("giveaway") === "avengers-doomsday";
   const username = params?.username as string;
 
   const [inviter, setInviter] = useState<any>(null);
@@ -98,6 +100,15 @@ export default function PublicInviteRedirectPage() {
             >
               View Profile & Connect <ArrowRight className="w-4 h-4" />
             </button>
+            {giveawayInvite && (
+              <button
+                onClick={() => router.push(`/giveaway/avengers-doomsday?ref=${encodeURIComponent(inviter.username || username)}`)}
+                className="w-full py-3.5 rounded-2xl border border-primary text-primary font-bold text-sm transition-all flex items-center justify-center gap-2"
+                style={{ fontFamily: FONT }}
+              >
+                Enter Avengers: Doomsday Giveaway <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
           </>
         ) : (
           <>
