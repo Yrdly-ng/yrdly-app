@@ -337,4 +337,19 @@ CREATE TRIGGER capture_avengers_giveaway_signup_referral
 AFTER INSERT ON public.users FOR EACH ROW
 EXECUTE FUNCTION private.capture_avengers_giveaway_signup_referral();
 
+
+-- One-time announcement delivery ledger. Opt-outs are recorded as skipped so
+-- retries cannot later deliver a campaign push to someone who opted out.
+CREATE TABLE IF NOT EXISTS public.avengers_giveaway_push_deliveries (
+  user_id uuid PRIMARY KEY REFERENCES public.users(id),
+  status text NOT NULL CHECK(status IN ('queued','sent','skipped','failed')),
+  notification_id uuid,
+  last_error text,
+  attempted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  delivered_at timestamptz
+);
+ALTER TABLE public.avengers_giveaway_push_deliveries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.avengers_giveaway_push_deliveries FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT,UPDATE ON public.avengers_giveaway_push_deliveries TO service_role;
+
 COMMIT;
