@@ -198,7 +198,7 @@ export function AvengersGiveawayScreen() {
       <section className="rounded-2xl border border-border p-6">
         <h2 className="text-xl font-bold">How it works</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
-          <li>Publish an eligible public YRDLY post and get at least 20 genuine likes on that one post.</li>
+          <li>Publish a new eligible public YRDLY post during the giveaway and get at least 20 genuine likes on that one post.</li>
           <li>Refer 10 people who have never had a YRDLY account. Each must successfully register.</li>
           <li>The first five participants to complete both requirements are recorded in completion order.</li>
           <li>YRDLY verifies entries before confirming winners. Each verified winner receives one ticket at their selected cinema, subject to availability.</li>
