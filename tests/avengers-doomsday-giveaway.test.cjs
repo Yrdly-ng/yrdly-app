@@ -13,7 +13,7 @@ test("giveaway is disabled by default and starts at midnight Lagos time", () => 
   assert.match(migration, /enabled boolean NOT NULL DEFAULT false/);
   assert.match(migration, /push_enabled boolean NOT NULL DEFAULT false/);
   assert.match(migration, /2026-12-14T00:00:00\+01:00/);
-  assert.match(migration, /timezone/i) === false;
+  assert.match(migration, /starts_at timestamptz/);
 });
 
 test("requirements are fixed at 20 likes, 10 new referrals and five winners", () => {
@@ -61,6 +61,9 @@ test("web password and OAuth signup preserve giveaway referral metadata", () => 
   assert.match(webAuth, /giveaway_referrer_username/);
   assert.match(webAuth, /giveaway_ref/);
   assert.match(oauthCallback, /giveaway_referrer_username/);
+  const mobileAuth = fs.readFileSync("../yrdly-mobile/src/lib/auth/auth-service.ts", "utf8");
+  assert.match(mobileAuth, /giveaway_referrer_username/);
+  assert.match(mobileAuth, /Linking.getInitialURL/);
 });
 
 test("giveaway implementation does not modify Daily Prompts or Daily Challenges", () => {
