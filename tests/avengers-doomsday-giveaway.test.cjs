@@ -97,3 +97,9 @@ test("announcement delivery is batched, deduplicated and respects post-update op
   assert.ok(push.includes('type: "system_announcement"'));
   assert.ok(push.includes("push_enabled"));
 });
+
+test("first-five slots are reusable after rejection or account erasure", () => {
+  assert.ok(migration.includes("actor_active"));
+  assert.ok(migration.includes("c.verification_status<>'rejected'"));
+  assert.ok(migration.includes("u.account_erased_at IS NULL"));
+});
