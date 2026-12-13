@@ -23,10 +23,18 @@ export async function GET(request: Request) {
     ? await supabaseAdmin.from("users").select("id,name,username").in("id", ids)
     : { data: [], error: null };
   if (profilesError) return NextResponse.json({ error: "Could not load winner profiles." }, { status: 503 });
+  const { data: preferences, error: preferencesError } = ids.length
+    ? await supabaseAdmin.from("avengers_giveaway_preferences").select("user_id,preferred_cinema").in("user_id", ids)
+    : { data: [], error: null };
+  if (preferencesError) return NextResponse.json({ error: "Could not load cinema preferences." }, { status: 503 });
   const byId = new Map((profiles ?? []).map(profile => [profile.id, profile]));
+  const cinemaById = new Map((preferences ?? []).map(preference => [preference.user_id, preference.preferred_cinema]));
   return NextResponse.json({
     campaign,
-    entries: (entries ?? []).map(entry => ({ ...entry, profile: byId.get(entry.user_id) ?? null })),
+    entries: (entries ?? []).map(entry => ({
+      ...entry, profile: byId.get(entry.user_id) ?? null,
+      preferred_cinema: cinemaById.get(entry.user_id) ?? null,
+    })),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
