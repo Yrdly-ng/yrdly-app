@@ -263,7 +263,12 @@ EXECUTE FUNCTION private.try_complete_avengers_giveaway_after_referral();
 CREATE OR REPLACE FUNCTION public.admin_avengers_giveaway_action(
   p_action text,p_user_id uuid,p_reason text,p_cinema text DEFAULT NULL,p_ticket_reference text DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE actor uuid := auth.uid(); target public.avengers_giveaway_completions;
+DECLARE
+  actor uuid := auth.uid();
+  target public.avengers_giveaway_completions;
+  current_likes integer := 0;
+  current_referrals integer := 0;
+  participant_active boolean := false;
 BEGIN
   IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.users WHERE id=actor AND is_admin) THEN
     RAISE EXCEPTION 'Administrator access required' USING ERRCODE='42501';
@@ -271,11 +276,38 @@ BEGIN
   IF length(trim(COALESCE(p_reason,''))) NOT BETWEEN 3 AND 1000 THEN RAISE EXCEPTION 'A reason is required'; END IF;
   SELECT * INTO target FROM public.avengers_giveaway_completions WHERE user_id=p_user_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Winner record not found'; END IF;
+  IF p_action IN ('approve','issue_ticket') THEN
+    SELECT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_user_id
+      AND u.account_erased_at IS NULL AND u.status='active'
+      AND NOT u.is_banned AND NOT u.is_suspended AND NOT u.is_flagged)
+      INTO participant_active;
+    SELECT count(DISTINCT liked.user_id)::integer INTO current_likes
+      FROM public.posts p
+      CROSS JOIN LATERAL unnest(COALESCE(p.liked_by,'{}'::uuid[])) AS liked(user_id)
+      JOIN public.users liker ON liker.id=liked.user_id
+      WHERE p.id=target.qualifying_post_id AND p.user_id=p_user_id
+        AND p.moderation_status='approved'
+        AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
+        AND liked.user_id<>p_user_id AND liker.account_erased_at IS NULL
+        AND liker.status='active' AND NOT liker.is_banned
+        AND NOT liker.is_suspended AND NOT liker.is_flagged;
+    SELECT count(*)::integer INTO current_referrals
+      FROM public.avengers_giveaway_referrals r
+      JOIN public.users u ON u.id=r.referred_user_id
+      WHERE r.inviter_id=p_user_id AND u.account_erased_at IS NULL
+        AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended
+        AND NOT u.is_flagged;
+    IF NOT participant_active OR current_likes<20 OR current_referrals<10 THEN
+      RAISE EXCEPTION 'Entry no longer meets the giveaway requirements; reject or investigate it';
+    END IF;
+  END IF;
   IF p_action='approve' THEN
+    IF target.verification_status<>'pending' THEN RAISE EXCEPTION 'Only pending entries can be approved'; END IF;
     UPDATE public.avengers_giveaway_completions SET verification_status='approved',
       verified_by=actor,verified_at=clock_timestamp(),verification_reason=trim(p_reason)
       WHERE user_id=p_user_id RETURNING * INTO target;
   ELSIF p_action='reject' THEN
+    IF target.ticket_status='issued' THEN RAISE EXCEPTION 'An issued ticket cannot be rejected'; END IF;
     UPDATE public.avengers_giveaway_completions SET verification_status='rejected',
       verified_by=actor,verified_at=clock_timestamp(),verification_reason=trim(p_reason)
       WHERE user_id=p_user_id RETURNING * INTO target;
