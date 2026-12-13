@@ -48,6 +48,15 @@ CREATE TABLE IF NOT EXISTS public.avengers_giveaway_completions (
   UNIQUE(campaign_id,user_id),
   UNIQUE(campaign_id,qualifying_post_id)
 );
+CREATE TABLE IF NOT EXISTS public.avengers_giveaway_preferences (
+  user_id uuid PRIMARY KEY,
+  preferred_cinema text NOT NULL CHECK(length(trim(preferred_cinema)) BETWEEN 2 AND 120),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.avengers_giveaway_preferences ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.avengers_giveaway_preferences FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT,UPDATE ON public.avengers_giveaway_preferences TO service_role;
+
 CREATE UNIQUE INDEX IF NOT EXISTS avengers_giveaway_first_five_slots
   ON public.avengers_giveaway_completions(campaign_id, completed_at, id);
 
@@ -103,6 +112,7 @@ DECLARE
   own_referrals integer := 0;
   winners jsonb := '[]'::jsonb;
   own_completion jsonb := NULL;
+  own_cinema text := NULL;
 BEGIN
   SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true;
   IF NOT FOUND THEN RAISE EXCEPTION 'Giveaway unavailable'; END IF;
@@ -126,6 +136,7 @@ BEGIN
         AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended;
     SELECT to_jsonb(c) INTO own_completion FROM public.avengers_giveaway_completions c
       WHERE c.user_id=actor;
+    SELECT preferred_cinema INTO own_cinema FROM public.avengers_giveaway_preferences WHERE user_id=actor;
   END IF;
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'position',ranked.position,'user_id',ranked.user_id,'name',ranked.name,
@@ -147,7 +158,7 @@ BEGIN
     'starts_at',campaign.starts_at,'ends_at',campaign.ends_at,
     'likes_required',campaign.likes_required,'referrals_required',campaign.referrals_required,
     'max_winners',campaign.max_winners,
-    'likes_progress',own_likes,'referrals_progress',own_referrals,
+    'likes_progress',own_likes,'referrals_progress',own_referrals,'preferred_cinema',own_cinema,
     'completed',own_completion IS NOT NULL,'own_completion',own_completion,
     'winners',winners,'winners_count',jsonb_array_length(winners),
     'remaining',greatest(campaign.max_winners-jsonb_array_length(winners),0)
@@ -203,6 +214,22 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('qualified',result.id IS NOT NULL,'completion',to_jsonb(result));
 END $$;
+
+CREATE OR REPLACE FUNCTION public.set_avengers_giveaway_cinema(p_cinema text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+DECLARE actor uuid := auth.uid(); saved public.avengers_giveaway_preferences;
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'Sign in to save a cinema preference' USING ERRCODE='42501'; END IF;
+  IF p_cinema IS NULL OR length(trim(p_cinema)) NOT BETWEEN 2 AND 120 THEN
+    RAISE EXCEPTION 'Enter a valid cinema name';
+  END IF;
+  INSERT INTO public.avengers_giveaway_preferences(user_id,preferred_cinema)
+    VALUES(actor,trim(p_cinema))
+    ON CONFLICT(user_id) DO UPDATE SET preferred_cinema=EXCLUDED.preferred_cinema,
+      updated_at=clock_timestamp()
+    RETURNING * INTO saved;
+  RETURN to_jsonb(saved);
+END $;
 
 CREATE OR REPLACE FUNCTION public.sync_avengers_giveaway_completion()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -331,11 +358,13 @@ END $$;
 REVOKE ALL ON FUNCTION public.claim_avengers_giveaway_push_delivery(uuid,boolean),
   public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
+  public.set_avengers_giveaway_cinema(text),
   public.admin_avengers_giveaway_action(text,uuid,text,text,text),
   public.admin_set_avengers_giveaway_state(boolean,boolean,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.claim_avengers_giveaway_push_delivery(uuid,boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
+  public.set_avengers_giveaway_cinema(text),
   public.admin_avengers_giveaway_action(text,uuid,text,text,text),
   public.admin_set_avengers_giveaway_state(boolean,boolean,text) TO authenticated,service_role;
 
