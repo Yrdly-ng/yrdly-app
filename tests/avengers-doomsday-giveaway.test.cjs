@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const migration = fs.readFileSync("supabase/migrations/20261213120000_avengers_doomsday_giveaway.sql", "utf8");
+const thresholdMigration = fs.readFileSync("supabase/migrations/20261213150000_avengers_giveaway_ten_like_threshold.sql", "utf8");
 const api = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/route.ts", "utf8");
 const referralApi = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/referral/route.ts", "utf8");
 const adminApi = fs.readFileSync("src/app/api/admin/giveaways/avengers-doomsday/route.ts", "utf8");
@@ -29,7 +30,7 @@ test("referrals reject self-referral and enforce one attribution per referred ac
   assert.match(migration, /Only newly registered accounts can count as referrals/);
 });
 
-test("only one approved public post with at least 20 likes qualifies", () => {
+test("only one approved public post with at least 10 likes qualifies", () => {
   assert.match(migration, /p\.moderation_status='approved'/);
   assert.match(migration, /lower\(COALESCE\(p\.visibility,'public'\)\)='public'/);
   assert.match(migration, /count\(DISTINCT liked\.user_id\)/);
