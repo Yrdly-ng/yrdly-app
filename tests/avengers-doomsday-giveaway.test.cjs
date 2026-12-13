@@ -74,3 +74,15 @@ test("giveaway evidence does not block normal post or account deletion", () => {
   assert.doesNotMatch(migration, /REFERENCES public\.users|REFERENCES public\.posts/);
   assert.match(migration, /u\.account_erased_at IS NULL/);
 });
+
+test("participants can save a preferred cinema and admins fulfil one ticket there", () => {
+  assert.ok(migration.includes("avengers_giveaway_preferences"));
+  assert.ok(migration.includes("set_avengers_giveaway_cinema"));
+  assert.ok(migration.includes("'preferred_cinema',own_cinema"));
+  const cinemaApi = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/cinema/route.ts", "utf8");
+  const participantScreen = fs.readFileSync("src/components/giveaways/AvengersGiveawayScreen.tsx", "utf8");
+  const adminScreen = fs.readFileSync("src/components/giveaways/AvengersGiveawayAdminScreen.tsx", "utf8");
+  assert.ok(cinemaApi.includes("set_avengers_giveaway_cinema"));
+  assert.ok(participantScreen.includes("Preferred cinema"));
+  assert.ok(adminScreen.includes("preferred_cinema"));
+});
