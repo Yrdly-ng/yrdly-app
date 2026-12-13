@@ -22,7 +22,9 @@ function userClient(request: Request) {
 export async function GET(request: Request) {
   const { data: { user }, error } = await getAuthenticatedUser(request);
   if (error || !user) return NextResponse.json({ error: "Sign in to view giveaway progress." }, { status: 401 });
-  const { data, error: readError } = await supabaseAdmin.rpc("read_avengers_giveaway");
+  const client = userClient(request);
+  if (!client) return NextResponse.json({ error: "Sign in again to continue." }, { status: 401 });
+  const { data, error: readError } = await client.rpc("read_avengers_giveaway");
   if (readError) return NextResponse.json({ error: "Giveaway information is temporarily unavailable." }, { status: 503 });
   return NextResponse.json(data, { headers: { "Cache-Control": "private, no-store" } });
 }
