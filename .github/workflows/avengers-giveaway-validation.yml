@@ -1,0 +1,35 @@
+name: Avengers giveaway validation
+
+on:
+  push:
+    branches: [feat/avengers-doomsday-giveaway]
+    paths:
+      - 'src/app/api/giveaways/**'
+      - 'src/app/api/admin/giveaways/**'
+      - 'src/app/giveaway/**'
+      - 'src/components/giveaways/**'
+      - 'src/lib/auth/auth-service.ts'
+      - 'src/app/auth/callback/route.ts'
+      - 'supabase/migrations/*avengers_doomsday_giveaway.sql'
+      - 'tests/avengers-doomsday-giveaway.test.cjs'
+      - 'package.json'
+      - '.github/workflows/avengers-giveaway-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+      - run: pnpm install --frozen-lockfile
+      - run: node --test tests/avengers-doomsday-giveaway.test.cjs
+      - run: pnpm typecheck
