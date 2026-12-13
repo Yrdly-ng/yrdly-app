@@ -10,6 +10,7 @@ type Entry = {
   ticket_status: string; cinema: string | null; ticket_reference: string | null;
   profile: { name: string; username: string } | null; preferred_cinema: string | null;
   referrals: { id: string; name: string; username: string; status: string; created_at: string; phone_verified: boolean; is_flagged: boolean }[];
+  qualifying_post: { title: string | null; text: string | null; visibility: string | null; moderation_status: string | null } | null;
 };
 type AdminData = { campaign: { enabled: boolean; push_enabled: boolean; starts_at: string; ends_at: string | null }; entries: Entry[] };
 
@@ -109,7 +110,12 @@ export function AvengersGiveawayAdminScreen() {
         <h2 className="text-2xl font-bold">Completion records</h2>
         {data?.entries.length ? data.entries.map(entry => <article key={entry.id} className="space-y-3 rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{entry.profile?.name || entry.user_id}</h3><p className="text-xs text-muted-foreground">@{entry.profile?.username || "unknown"} · {new Date(entry.completed_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}</p></div><span className="rounded-full border border-border px-3 py-1 text-xs">{entry.verification_status} · {entry.ticket_status}</span></div>
-          <p className="text-sm text-muted-foreground">{entry.likes_at_completion} likes · {entry.referrals_at_completion} referrals · Post {entry.qualifying_post_id}</p>
+          <div className="rounded-xl border border-border p-3 text-sm">
+            <p className="font-semibold">Qualifying post · {entry.qualifying_post?.title || "Untitled post"}</p>
+            <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{(entry.qualifying_post?.text || "Post content unavailable.").slice(0, 400)}</p>
+            <p className="mt-2 text-xs text-muted-foreground">Visibility: {entry.qualifying_post?.visibility || "unknown"} · Moderation: {entry.qualifying_post?.moderation_status || "unavailable"} · ID: {entry.qualifying_post_id}</p>
+          </div>
+          <p className="text-sm text-muted-foreground">{entry.likes_at_completion} genuine likes at completion · {entry.referrals_at_completion} referrals at completion</p>
           <div className="space-y-2 rounded-xl bg-muted/40 p-3">
             <p className="text-sm font-semibold">Referral verification · {entry.referrals.length}/10 active referrals</p>
             <ul className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
