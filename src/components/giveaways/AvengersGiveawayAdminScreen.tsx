@@ -33,7 +33,8 @@ export function AvengersGiveawayAdminScreen() {
     const response = await fetch("/api/admin/giveaways/avengers-doomsday", { cache: "no-store", headers: { Authorization: `Bearer ${access}` } });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.error || "Could not load giveaway administration.");
-    setData(payload);\n    setCinemas(Object.fromEntries((payload.entries || []).map((entry: Entry) => [entry.user_id, entry.preferred_cinema || ""])));
+    setData(payload);
+    setCinemas(Object.fromEntries((payload.entries || []).map((entry: Entry) => [entry.user_id, entry.preferred_cinema || ""])));
   }, [token,user?.id]);
 
   useEffect(() => { void load().catch(e => setMessage(e.message)); }, [load]);
