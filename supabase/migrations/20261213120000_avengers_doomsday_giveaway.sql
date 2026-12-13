@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.avengers_giveaway_campaign (
   enabled boolean NOT NULL DEFAULT false,
   push_enabled boolean NOT NULL DEFAULT false,
   max_winners integer NOT NULL DEFAULT 5 CHECK (max_winners = 5),
-  likes_required integer NOT NULL DEFAULT 20 CHECK (likes_required = 20),
+  likes_required integer NOT NULL DEFAULT 10 CHECK (likes_required = 10),
   referrals_required integer NOT NULL DEFAULT 10 CHECK (referrals_required = 10),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS public.avengers_giveaway_completions (
   campaign_id boolean NOT NULL DEFAULT true REFERENCES public.avengers_giveaway_campaign(id),
   user_id uuid NOT NULL,
   qualifying_post_id uuid NOT NULL,
-  likes_at_completion integer NOT NULL CHECK (likes_at_completion >= 20),
+  likes_at_completion integer NOT NULL CHECK (likes_at_completion >= 10),
   referrals_at_completion integer NOT NULL CHECK (referrals_at_completion >= 10),
   completed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   verification_status text NOT NULL DEFAULT 'pending'
