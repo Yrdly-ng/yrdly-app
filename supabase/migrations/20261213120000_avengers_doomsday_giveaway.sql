@@ -153,49 +153,6 @@ BEGIN
   );
 END $$;
 
-CREATE OR REPLACE FUNCTION public.sync_avengers_giveaway_completion()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE
-  actor uuid := auth.uid();
-  campaign public.avengers_giveaway_campaign;
-  selected_post uuid;
-  like_count integer;
-  referral_count integer;
-  result public.avengers_giveaway_completions;
-BEGIN
-  IF actor IS NULL THEN RAISE EXCEPTION 'Sign in to continue' USING ERRCODE='42501'; END IF;
-  SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true FOR UPDATE;
-  IF NOT campaign.enabled OR clock_timestamp()<campaign.starts_at
-    OR (campaign.ends_at IS NOT NULL AND clock_timestamp()>=campaign.ends_at) THEN
-    RAISE EXCEPTION 'Giveaway is not active';
-  END IF;
-  SELECT p.id,cardinality(COALESCE(p.liked_by,'{}'::uuid[])) INTO selected_post,like_count
-    FROM public.posts p
-    WHERE p.user_id=actor AND p.moderation_status='approved'
-      AND lower(COALESCE(p.visibility,'public'))='public'
-      AND cardinality(COALESCE(p.liked_by,'{}'::uuid[]))>=campaign.likes_required
-    ORDER BY p.timestamp,p.id LIMIT 1;
-  SELECT count(*)::integer INTO referral_count
-    FROM public.avengers_giveaway_referrals r
-    JOIN public.users u ON u.id=r.referred_user_id
-    WHERE r.inviter_id=actor AND u.account_erased_at IS NULL;
-  IF selected_post IS NULL OR referral_count<campaign.referrals_required THEN
-    RETURN jsonb_build_object('qualified',false,'likes',COALESCE(like_count,0),'referrals',referral_count);
-  END IF;
-  IF EXISTS(SELECT 1 FROM public.avengers_giveaway_completions WHERE user_id=actor) THEN
-    SELECT * INTO result FROM public.avengers_giveaway_completions WHERE user_id=actor;
-    RETURN jsonb_build_object('qualified',true,'already_recorded',true,'completion',to_jsonb(result));
-  END IF;
-  IF (SELECT count(*) FROM public.avengers_giveaway_completions WHERE campaign_id=true AND verification_status<>'rejected')>=campaign.max_winners THEN
-    RETURN jsonb_build_object('qualified',false,'full',true);
-  END IF;
-  INSERT INTO public.avengers_giveaway_completions(user_id,qualifying_post_id,likes_at_completion,referrals_at_completion)
-    VALUES(actor,selected_post,like_count,referral_count) RETURNING * INTO result;
-  RETURN jsonb_build_object('qualified',true,'already_recorded',false,'completion',to_jsonb(result));
-END $$;
-
--- Completion is evaluated transactionally at the moment either requirement changes.
--- Locking the campaign row serializes the first-five decision under concurrent likes/referrals.
 CREATE OR REPLACE FUNCTION private.try_complete_avengers_giveaway(p_actor uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -346,7 +303,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.claim_avengers_giveaway_push_delivery(
   p_user_id uuid,p_opted_out boolean
-) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE claimed integer := 0;
 BEGIN
   IF p_opted_out THEN
@@ -364,7 +321,7 @@ BEGIN
     WHERE user_id=p_user_id AND status='failed';
   GET DIAGNOSTICS claimed = ROW_COUNT;
   RETURN claimed=1;
-END $;
+END $$;
 
 REVOKE ALL ON FUNCTION public.claim_avengers_giveaway_push_delivery(uuid,boolean),
   public.capture_avengers_giveaway_referral(text),
