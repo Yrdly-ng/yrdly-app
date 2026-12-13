@@ -255,6 +255,11 @@ export class AuthService {
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       const destination = safeRelativePath(next, "");
       if (destination) callbackUrl.searchParams.set("next", destination);
+      const current = new URL(window.location.href);
+      const nextUrl = next ? new URL(next, window.location.origin) : current;
+      const giveawayReferrer = nextUrl.searchParams.get("ref") || current.searchParams.get("ref");
+      if (giveawayReferrer && /^[a-zA-Z0-9_.-]{3,30}$/.test(giveawayReferrer))
+        callbackUrl.searchParams.set("giveaway_ref", giveawayReferrer);
       appendOAuthAttribution(callbackUrl, signupAttribution());
       const redirectUrl = callbackUrl.toString();
 
