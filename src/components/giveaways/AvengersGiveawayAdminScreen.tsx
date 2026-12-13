@@ -115,6 +115,7 @@ export function AvengersGiveawayAdminScreen() {
             <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{(entry.qualifying_post?.text || "Post content unavailable.").slice(0, 400)}</p>
             <p className="mt-2 text-xs text-muted-foreground">Visibility: {entry.qualifying_post?.visibility || "unknown"} · Moderation: {entry.qualifying_post?.moderation_status || "unavailable"} · ID: {entry.qualifying_post_id}</p>
           </div>
+          <p className="text-sm font-semibold">{entry.position ? `Completion position #${entry.position}${entry.waitlisted ? " · Waitlisted" : ""}` : entry.verification_status === "rejected" ? "Rejected entry" : "Not currently eligible"}</p>
           <p className="text-sm text-muted-foreground">{entry.likes_at_completion} genuine likes at completion · {entry.referrals_at_completion} referrals at completion</p>
           <div className="space-y-2 rounded-xl bg-muted/40 p-3">
             <p className="text-sm font-semibold">Referral verification · {entry.referrals.length}/10 active referrals</p>
