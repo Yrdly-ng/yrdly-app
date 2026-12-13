@@ -63,7 +63,7 @@ GRANT SELECT, INSERT, UPDATE ON public.avengers_giveaway_completions TO service_
 GRANT SELECT, UPDATE ON public.avengers_giveaway_campaign TO service_role;
 
 CREATE OR REPLACE FUNCTION public.capture_avengers_giveaway_referral(p_inviter_username text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   actor uuid := auth.uid();
   inviter uuid;
@@ -92,10 +92,10 @@ BEGIN
     RAISE EXCEPTION 'This account already has a referral attribution';
   END IF;
   RETURN jsonb_build_object('recorded',true);
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.read_avengers_giveaway()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   actor uuid := auth.uid();
   campaign public.avengers_giveaway_campaign;
@@ -143,10 +143,10 @@ BEGIN
     'winners',winners,'winners_count',jsonb_array_length(winners),
     'remaining',greatest(campaign.max_winners-jsonb_array_length(winners),0)
   );
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.sync_avengers_giveaway_completion()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   actor uuid := auth.uid();
   campaign public.avengers_giveaway_campaign;
@@ -184,12 +184,12 @@ BEGIN
   INSERT INTO public.avengers_giveaway_completions(user_id,qualifying_post_id,likes_at_completion,referrals_at_completion)
     VALUES(actor,selected_post,like_count,referral_count) RETURNING * INTO result;
   RETURN jsonb_build_object('qualified',true,'already_recorded',false,'completion',to_jsonb(result));
-END $;
+END $$;
 
 -- Completion is evaluated transactionally at the moment either requirement changes.
 -- Locking the campaign row serializes the first-five decision under concurrent likes/referrals.
 CREATE OR REPLACE FUNCTION private.try_complete_avengers_giveaway(p_actor uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   campaign public.avengers_giveaway_campaign;
   selected_post uuid;
@@ -230,34 +230,34 @@ BEGIN
     SELECT * INTO result FROM public.avengers_giveaway_completions WHERE user_id=p_actor;
   END IF;
   RETURN jsonb_build_object('qualified',result.id IS NOT NULL,'completion',to_jsonb(result));
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.sync_avengers_giveaway_completion()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Sign in to continue' USING ERRCODE='42501'; END IF;
   RETURN private.try_complete_avengers_giveaway(auth.uid());
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION private.try_complete_avengers_giveaway_after_like()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF NEW.liked_by IS DISTINCT FROM OLD.liked_by THEN
     PERFORM private.try_complete_avengers_giveaway(NEW.user_id);
   END IF;
   RETURN NEW;
-END $;
+END $$;
 DROP TRIGGER IF EXISTS avengers_giveaway_post_like_completion ON public.posts;
 CREATE TRIGGER avengers_giveaway_post_like_completion
 AFTER UPDATE OF liked_by ON public.posts FOR EACH ROW
 EXECUTE FUNCTION private.try_complete_avengers_giveaway_after_like();
 
 CREATE OR REPLACE FUNCTION private.try_complete_avengers_giveaway_after_referral()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   PERFORM private.try_complete_avengers_giveaway(NEW.inviter_id);
   RETURN NEW;
-END $;
+END $$;
 DROP TRIGGER IF EXISTS avengers_giveaway_referral_completion ON public.avengers_giveaway_referrals;
 CREATE TRIGGER avengers_giveaway_referral_completion
 AFTER INSERT ON public.avengers_giveaway_referrals FOR EACH ROW
@@ -265,7 +265,7 @@ EXECUTE FUNCTION private.try_complete_avengers_giveaway_after_referral();
 
 CREATE OR REPLACE FUNCTION public.admin_avengers_giveaway_action(
   p_action text,p_user_id uuid,p_reason text,p_cinema text DEFAULT NULL,p_ticket_reference text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE actor uuid := auth.uid(); target public.avengers_giveaway_completions;
 BEGIN
   IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.users WHERE id=actor AND is_admin) THEN
@@ -295,11 +295,11 @@ BEGIN
   INSERT INTO public.avengers_giveaway_admin_audit(actor_id,action,subject_user_id,reason,after_state)
     VALUES(actor,p_action,p_user_id,trim(p_reason),to_jsonb(target));
   RETURN to_jsonb(target);
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_avengers_giveaway_state(
   p_enabled boolean,p_push_enabled boolean,p_reason text
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE actor uuid := auth.uid(); campaign public.avengers_giveaway_campaign; prior jsonb;
 BEGIN
   IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.users WHERE id=actor AND is_admin) THEN
@@ -315,7 +315,7 @@ BEGIN
   INSERT INTO public.avengers_giveaway_admin_audit(actor_id,action,reason,before_state,after_state)
     VALUES(actor,'campaign_settings',trim(p_reason),prior,to_jsonb(campaign));
   RETURN to_jsonb(campaign);
-END $;
+END $$;
 
 REVOKE ALL ON FUNCTION public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
@@ -331,7 +331,7 @@ GRANT EXECUTE ON FUNCTION public.capture_avengers_giveaway_referral(text),
 -- the public profile is first created. This works for web, mobile and OAuth
 -- profile bootstrap without trusting a client-supplied referred-user ID.
 CREATE OR REPLACE FUNCTION private.capture_avengers_giveaway_signup_referral()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   inviter_username text;
   inviter uuid;
@@ -355,7 +355,7 @@ BEGIN
   INSERT INTO public.avengers_giveaway_referrals(inviter_id,referred_user_id)
     VALUES(inviter,NEW.id) ON CONFLICT(referred_user_id) DO NOTHING;
   RETURN NEW;
-END $;
+END $$;
 DROP TRIGGER IF EXISTS capture_avengers_giveaway_signup_referral ON public.users;
 CREATE TRIGGER capture_avengers_giveaway_signup_referral
 AFTER INSERT ON public.users FOR EACH ROW
