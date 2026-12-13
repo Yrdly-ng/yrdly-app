@@ -48,7 +48,7 @@ export async function POST(request: Request) {
           userId: recipient.id,
           type: "system_announcement",
           title: "Avengers: Doomsday Giveaway",
-          message: "The YRDLY giveaway is open. Get 20 genuine likes on one public post and refer 10 new users. The first five to complete both requirements each win one cinema ticket.",
+          message: "The YRDLY giveaway is open. Publish a new eligible public post during the giveaway, get 20 genuine likes on it, and refer 10 new users. The first five to complete both requirements each win one cinema ticket.",
           relatedType: "giveaway",
           data: { url: "/giveaway/avengers-doomsday", campaign: "avengers-doomsday" },
         });
