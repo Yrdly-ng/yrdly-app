@@ -225,4 +225,39 @@ GRANT EXECUTE ON FUNCTION public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
   public.admin_avengers_giveaway_action(text,uuid,text,text,text) TO authenticated,service_role;
 
+
+-- Capture referral attribution from trusted Supabase Auth signup metadata when
+-- the public profile is first created. This works for web, mobile and OAuth
+-- profile bootstrap without trusting a client-supplied referred-user ID.
+CREATE OR REPLACE FUNCTION private.capture_avengers_giveaway_signup_referral()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+DECLARE
+  inviter_username text;
+  inviter uuid;
+  registered_at timestamptz;
+  campaign public.avengers_giveaway_campaign;
+BEGIN
+  SELECT raw_user_meta_data->>'giveaway_referrer_username', created_at
+    INTO inviter_username, registered_at
+    FROM auth.users WHERE id=NEW.id;
+  IF inviter_username IS NULL OR length(trim(inviter_username)) NOT BETWEEN 3 AND 30 THEN
+    RETURN NEW;
+  END IF;
+  SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true;
+  IF NOT FOUND OR NOT campaign.enabled OR registered_at < campaign.starts_at
+    OR (campaign.ends_at IS NOT NULL AND registered_at >= campaign.ends_at) THEN
+    RETURN NEW;
+  END IF;
+  SELECT id INTO inviter FROM public.users
+    WHERE lower(username)=lower(trim(inviter_username)) AND account_erased_at IS NULL;
+  IF inviter IS NULL OR inviter=NEW.id THEN RETURN NEW; END IF;
+  INSERT INTO public.avengers_giveaway_referrals(inviter_id,referred_user_id)
+    VALUES(inviter,NEW.id) ON CONFLICT(referred_user_id) DO NOTHING;
+  RETURN NEW;
+END $;
+DROP TRIGGER IF EXISTS capture_avengers_giveaway_signup_referral ON public.users;
+CREATE TRIGGER capture_avengers_giveaway_signup_referral
+AFTER INSERT ON public.users FOR EACH ROW
+EXECUTE FUNCTION private.capture_avengers_giveaway_signup_referral();
+
 COMMIT;
