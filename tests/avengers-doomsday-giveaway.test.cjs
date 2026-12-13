@@ -50,6 +50,7 @@ test("winner verification and ticket fulfilment are admin-only and auditable", (
   assert.match(migration, /verification_status text NOT NULL DEFAULT 'pending'/);
   assert.match(migration, /ticket_status text NOT NULL DEFAULT 'unfulfilled'/);
   assert.match(migration, /ticket_reference/);
+  assert.ok(migration.includes("avengers_giveaway_ticket_reference_unique"));
   assert.match(adminApi, /admin_avengers_giveaway_action/);
 });
 
