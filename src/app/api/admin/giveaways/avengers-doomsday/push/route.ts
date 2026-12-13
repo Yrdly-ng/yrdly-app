@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/supabase-admin";
 import { NotificationService } from "@/lib/notifications/server-notification-service";
 
 export const dynamic = "force-dynamic";
-const BATCH_SIZE = 50;
+const BATCH_SIZE = 20;
 
 export async function POST(request: Request) {
   try {
