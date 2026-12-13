@@ -32,6 +32,12 @@ export async function GET(request: Request) {
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (preferencesError || referralsError) return NextResponse.json({ error: "Could not load giveaway verification details." }, { status: 503 });
+  const postIds = (entries ?? []).map(entry => entry.qualifying_post_id);
+  const { data: qualifyingPosts, error: postsError } = postIds.length
+    ? await supabaseAdmin.from("posts").select("id,title,text,visibility,moderation_status").in("id", postIds)
+    : { data: [], error: null };
+  if (postsError) return NextResponse.json({ error: "Could not load qualifying posts." }, { status: 503 });
+  const postById = new Map((qualifyingPosts ?? []).map(post => [post.id, post]));
   const referredIds = (referralRows ?? []).map(row => row.referred_user_id);
   const { data: referredProfiles, error: referredProfilesError } = referredIds.length
     ? await supabaseAdmin.from("users").select("id,name,username,status,created_at,phone_verified,is_flagged,is_suspended,is_banned,account_erased_at").in("id", referredIds)
@@ -53,6 +59,7 @@ export async function GET(request: Request) {
     entries: (entries ?? []).map(entry => ({
       ...entry, profile: byId.get(entry.user_id) ?? null,
       preferred_cinema: cinemaById.get(entry.user_id) ?? null,
+      qualifying_post: postById.get(entry.qualifying_post_id) ?? null,
       referrals: referralsByInviter.get(entry.user_id) ?? [],
     })),
   }, { headers: { "Cache-Control": "private, no-store" } });
