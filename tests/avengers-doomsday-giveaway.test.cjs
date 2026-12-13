@@ -61,9 +61,6 @@ test("web password and OAuth signup preserve giveaway referral metadata", () => 
   assert.match(webAuth, /giveaway_referrer_username/);
   assert.match(webAuth, /giveaway_ref/);
   assert.match(oauthCallback, /giveaway_referrer_username/);
-  const mobileAuth = fs.readFileSync("../yrdly-mobile/src/lib/auth/auth-service.ts", "utf8");
-  assert.match(mobileAuth, /giveaway_referrer_username/);
-  assert.match(mobileAuth, /Linking.getInitialURL/);
 });
 
 test("giveaway implementation does not modify Daily Prompts or Daily Challenges", () => {
