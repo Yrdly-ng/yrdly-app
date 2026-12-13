@@ -24,6 +24,7 @@ type GiveawayState = {
   max_winners: number;
   likes_progress: number;
   referrals_progress: number;
+  preferred_cinema: string | null;
   completed: boolean;
   own_completion: { verification_status: string; ticket_status: string; cinema?: string | null } | null;
   winners: Winner[];
@@ -38,7 +39,8 @@ export function AvengersGiveawayScreen() {
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [shareMessage, setShareMessage] = useState("");\n  const [preferredCinema, setPreferredCinema] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
+  const [preferredCinema, setPreferredCinema] = useState("");
 
   const request = useCallback(async (method: "GET" | "POST" = "GET") => {
     if (!user?.id) return;
