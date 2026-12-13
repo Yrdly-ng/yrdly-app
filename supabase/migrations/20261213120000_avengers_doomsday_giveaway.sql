@@ -153,7 +153,8 @@ BEGIN
   ) ORDER BY ranked.position),'[]'::jsonb) INTO winners
   FROM (
     SELECT row_number() OVER(ORDER BY c.completed_at,c.id)::integer position,
-      c.user_id, u.name, c.completed_at, c.verification_status,c.ticket_status,c.cinema
+      c.user_id, CASE WHEN u.account_erased_at IS NULL THEN u.name ELSE 'YRDLY Member' END AS name,
+      c.completed_at, c.verification_status,c.ticket_status,c.cinema
     FROM public.avengers_giveaway_completions c
     JOIN public.users u ON u.id=c.user_id
     WHERE c.campaign_id=true AND c.verification_status<>'rejected'
