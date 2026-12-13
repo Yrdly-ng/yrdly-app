@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   if (!admin?.is_admin) return NextResponse.json({ error: "Administrator access required." }, { status: 403 });
   const [{ data: campaign, error: campaignError }, { data: entries, error: entriesError }] = await Promise.all([
     supabaseAdmin.from("avengers_giveaway_campaign").select("*").eq("id", true).single(),
-    supabaseAdmin.from("avengers_giveaway_completions").select("*").order("completed_at", { ascending: true }).limit(20),
+    supabaseAdmin.from("avengers_giveaway_completions").select("*").order("completed_at", { ascending: true }).limit(100),
   ]);
   if (campaignError || entriesError) return NextResponse.json({ error: "Giveaway administration data is unavailable." }, { status: 503 });
   const ids = (entries ?? []).map(entry => entry.user_id);
