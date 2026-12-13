@@ -9,6 +9,7 @@ on:
       - 'src/app/giveaway/**'
       - 'src/components/giveaways/**'
       - 'src/lib/auth/auth-service.ts'
+      - 'src/lib/telemetry/routes.ts'
       - 'src/app/auth/callback/route.ts'
       - 'supabase/migrations/*avengers_doomsday_giveaway.sql'
       - 'tests/avengers-doomsday-giveaway.test.cjs'
