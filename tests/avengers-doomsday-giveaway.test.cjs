@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const migration = fs.readFileSync("supabase/migrations/20261213120000_avengers_doomsday_giveaway.sql", "utf8");
-const thresholdMigration = fs.readFileSync("supabase/migrations/20261213150000_avengers_giveaway_ten_like_threshold.sql", "utf8");
+const thresholdMigration = fs.readFileSync("supabase/migrations/20261213141152_avengers_giveaway_ten_like_threshold.sql", "utf8");
 const api = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/route.ts", "utf8");
 const referralApi = fs.readFileSync("src/app/api/giveaways/avengers-doomsday/referral/route.ts", "utf8");
 const adminApi = fs.readFileSync("src/app/api/admin/giveaways/avengers-doomsday/route.ts", "utf8");
