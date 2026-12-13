@@ -15,6 +15,7 @@ on:
       - 'src/lib/telemetry/routes.ts'
       - 'src/app/auth/callback/route.ts'
       - 'supabase/migrations/*avengers_doomsday_giveaway.sql'
+      - 'supabase/migrations/20261209012551_drop_old_communities.sql'
       - 'tests/avengers-doomsday-giveaway.test.cjs'
       - 'tests/admin-dashboard.test.cjs'
       - 'package.json'
