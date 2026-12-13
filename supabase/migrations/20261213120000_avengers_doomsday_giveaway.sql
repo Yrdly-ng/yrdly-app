@@ -1,0 +1,228 @@
+-- Avengers: Doomsday giveaway. Additive and disabled by default.
+-- Apply only after review/approval; never modifies Daily Prompts or Daily Challenges.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.avengers_giveaway_campaign (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id),
+  slug text NOT NULL UNIQUE DEFAULT 'avengers-doomsday',
+  starts_at timestamptz NOT NULL DEFAULT '2026-12-14T00:00:00+01:00',
+  ends_at timestamptz,
+  enabled boolean NOT NULL DEFAULT false,
+  push_enabled boolean NOT NULL DEFAULT false,
+  max_winners integer NOT NULL DEFAULT 5 CHECK (max_winners = 5),
+  likes_required integer NOT NULL DEFAULT 20 CHECK (likes_required = 20),
+  referrals_required integer NOT NULL DEFAULT 10 CHECK (referrals_required = 10),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+INSERT INTO public.avengers_giveaway_campaign(id) VALUES (true) ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.avengers_giveaway_referrals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  campaign_id boolean NOT NULL DEFAULT true REFERENCES public.avengers_giveaway_campaign(id),
+  inviter_id uuid NOT NULL REFERENCES public.users(id),
+  referred_user_id uuid NOT NULL UNIQUE REFERENCES public.users(id),
+  captured_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT avengers_giveaway_no_self_referral CHECK (inviter_id <> referred_user_id)
+);
+CREATE INDEX IF NOT EXISTS avengers_giveaway_referrals_inviter_idx
+  ON public.avengers_giveaway_referrals(inviter_id, captured_at);
+
+CREATE TABLE IF NOT EXISTS public.avengers_giveaway_completions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  campaign_id boolean NOT NULL DEFAULT true REFERENCES public.avengers_giveaway_campaign(id),
+  user_id uuid NOT NULL REFERENCES public.users(id),
+  qualifying_post_id uuid NOT NULL REFERENCES public.posts(id),
+  likes_at_completion integer NOT NULL CHECK (likes_at_completion >= 20),
+  referrals_at_completion integer NOT NULL CHECK (referrals_at_completion >= 10),
+  completed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  verification_status text NOT NULL DEFAULT 'pending'
+    CHECK (verification_status IN ('pending','approved','rejected')),
+  verified_by uuid REFERENCES public.users(id),
+  verified_at timestamptz,
+  verification_reason text,
+  ticket_status text NOT NULL DEFAULT 'unfulfilled'
+    CHECK (ticket_status IN ('unfulfilled','issued','cancelled')),
+  cinema text,
+  ticket_reference text,
+  UNIQUE(campaign_id,user_id),
+  UNIQUE(campaign_id,qualifying_post_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS avengers_giveaway_first_five_slots
+  ON public.avengers_giveaway_completions(campaign_id, completed_at, id);
+
+ALTER TABLE public.avengers_giveaway_campaign ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.avengers_giveaway_referrals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.avengers_giveaway_completions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.avengers_giveaway_campaign, public.avengers_giveaway_referrals,
+  public.avengers_giveaway_completions FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.avengers_giveaway_campaign TO authenticated;
+GRANT SELECT ON public.avengers_giveaway_completions TO authenticated;
+GRANT SELECT, INSERT ON public.avengers_giveaway_referrals TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.avengers_giveaway_completions TO service_role;
+GRANT SELECT, UPDATE ON public.avengers_giveaway_campaign TO service_role;
+
+CREATE OR REPLACE FUNCTION public.capture_avengers_giveaway_referral(p_inviter_username text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  actor uuid := auth.uid();
+  inviter uuid;
+  campaign public.avengers_giveaway_campaign;
+  created timestamptz;
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'Sign in to record a referral' USING ERRCODE='42501'; END IF;
+  SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true;
+  IF NOT FOUND OR NOT campaign.enabled OR clock_timestamp() < campaign.starts_at
+    OR (campaign.ends_at IS NOT NULL AND clock_timestamp() >= campaign.ends_at) THEN
+    RAISE EXCEPTION 'Giveaway referrals are not open';
+  END IF;
+  IF p_inviter_username IS NULL OR length(trim(p_inviter_username)) NOT BETWEEN 3 AND 30 THEN
+    RAISE EXCEPTION 'Invalid referral code';
+  END IF;
+  SELECT id INTO inviter FROM public.users
+    WHERE lower(username)=lower(trim(p_inviter_username)) AND account_erased_at IS NULL;
+  IF inviter IS NULL OR inviter=actor THEN RAISE EXCEPTION 'Invalid referral code'; END IF;
+  SELECT created_at INTO created FROM public.users WHERE id=actor AND account_erased_at IS NULL;
+  IF created IS NULL OR created < campaign.starts_at THEN
+    RAISE EXCEPTION 'Only newly registered accounts can count as referrals';
+  END IF;
+  INSERT INTO public.avengers_giveaway_referrals(inviter_id,referred_user_id)
+    VALUES(inviter,actor) ON CONFLICT(referred_user_id) DO NOTHING;
+  IF NOT EXISTS (SELECT 1 FROM public.avengers_giveaway_referrals WHERE referred_user_id=actor AND inviter_id=inviter) THEN
+    RAISE EXCEPTION 'This account already has a referral attribution';
+  END IF;
+  RETURN jsonb_build_object('recorded',true);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.read_avengers_giveaway()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  actor uuid := auth.uid();
+  campaign public.avengers_giveaway_campaign;
+  own_likes integer := 0;
+  own_referrals integer := 0;
+  winners jsonb := '[]'::jsonb;
+  own_completion jsonb := NULL;
+BEGIN
+  SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Giveaway unavailable'; END IF;
+  IF actor IS NOT NULL THEN
+    SELECT COALESCE(max(cardinality(p.liked_by)),0) INTO own_likes
+      FROM public.posts p
+      WHERE p.user_id=actor AND p.moderation_status='approved'
+        AND lower(COALESCE(p.visibility,'public'))='public'
+        AND cardinality(COALESCE(p.liked_by,'{}'::uuid[]))>=campaign.likes_required;
+    SELECT count(*)::integer INTO own_referrals
+      FROM public.avengers_giveaway_referrals r
+      JOIN public.users u ON u.id=r.referred_user_id
+      WHERE r.inviter_id=actor AND u.account_erased_at IS NULL;
+    SELECT to_jsonb(c) INTO own_completion FROM public.avengers_giveaway_completions c
+      WHERE c.user_id=actor;
+  END IF;
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'position',ranked.position,'user_id',ranked.user_id,'name',ranked.name,
+    'completed_at',ranked.completed_at,'verification_status',ranked.verification_status,
+    'ticket_status',ranked.ticket_status,'cinema',ranked.cinema
+  ) ORDER BY ranked.position),'[]'::jsonb) INTO winners
+  FROM (
+    SELECT row_number() OVER(ORDER BY c.completed_at,c.id)::integer position,
+      c.user_id, u.name, c.completed_at, c.verification_status,c.ticket_status,c.cinema
+    FROM public.avengers_giveaway_completions c
+    JOIN public.users u ON u.id=c.user_id
+    WHERE c.campaign_id=true
+    ORDER BY c.completed_at,c.id LIMIT campaign.max_winners
+  ) ranked;
+  RETURN jsonb_build_object(
+    'enabled',campaign.enabled AND clock_timestamp()>=campaign.starts_at
+      AND (campaign.ends_at IS NULL OR clock_timestamp()<campaign.ends_at),
+    'starts_at',campaign.starts_at,'ends_at',campaign.ends_at,
+    'likes_required',campaign.likes_required,'referrals_required',campaign.referrals_required,
+    'max_winners',campaign.max_winners,
+    'likes_progress',own_likes,'referrals_progress',own_referrals,
+    'completed',own_completion IS NOT NULL,'own_completion',own_completion,
+    'winners',winners,'winners_count',jsonb_array_length(winners),
+    'remaining',greatest(campaign.max_winners-jsonb_array_length(winners),0)
+  );
+END $$;
+
+CREATE OR REPLACE FUNCTION public.sync_avengers_giveaway_completion()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  actor uuid := auth.uid();
+  campaign public.avengers_giveaway_campaign;
+  selected_post uuid;
+  like_count integer;
+  referral_count integer;
+  result public.avengers_giveaway_completions;
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'Sign in to continue' USING ERRCODE='42501'; END IF;
+  SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true FOR UPDATE;
+  IF NOT campaign.enabled OR clock_timestamp()<campaign.starts_at
+    OR (campaign.ends_at IS NOT NULL AND clock_timestamp()>=campaign.ends_at) THEN
+    RAISE EXCEPTION 'Giveaway is not active';
+  END IF;
+  SELECT p.id,cardinality(COALESCE(p.liked_by,'{}'::uuid[])) INTO selected_post,like_count
+    FROM public.posts p
+    WHERE p.user_id=actor AND p.moderation_status='approved'
+      AND lower(COALESCE(p.visibility,'public'))='public'
+      AND cardinality(COALESCE(p.liked_by,'{}'::uuid[]))>=campaign.likes_required
+    ORDER BY p.timestamp,p.id LIMIT 1;
+  SELECT count(*)::integer INTO referral_count
+    FROM public.avengers_giveaway_referrals r
+    JOIN public.users u ON u.id=r.referred_user_id
+    WHERE r.inviter_id=actor AND u.account_erased_at IS NULL;
+  IF selected_post IS NULL OR referral_count<campaign.referrals_required THEN
+    RETURN jsonb_build_object('qualified',false,'likes',COALESCE(like_count,0),'referrals',referral_count);
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.avengers_giveaway_completions WHERE user_id=actor) THEN
+    SELECT * INTO result FROM public.avengers_giveaway_completions WHERE user_id=actor;
+    RETURN jsonb_build_object('qualified',true,'already_recorded',true,'completion',to_jsonb(result));
+  END IF;
+  IF (SELECT count(*) FROM public.avengers_giveaway_completions WHERE campaign_id=true)>=campaign.max_winners THEN
+    RETURN jsonb_build_object('qualified',false,'full',true);
+  END IF;
+  INSERT INTO public.avengers_giveaway_completions(user_id,qualifying_post_id,likes_at_completion,referrals_at_completion)
+    VALUES(actor,selected_post,like_count,referral_count) RETURNING * INTO result;
+  RETURN jsonb_build_object('qualified',true,'already_recorded',false,'completion',to_jsonb(result));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_avengers_giveaway_action(
+  p_action text,p_user_id uuid,p_reason text,p_cinema text DEFAULT NULL,p_ticket_reference text DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE actor uuid := auth.uid(); target public.avengers_giveaway_completions;
+BEGIN
+  IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.users WHERE id=actor AND is_admin) THEN
+    RAISE EXCEPTION 'Administrator access required' USING ERRCODE='42501';
+  END IF;
+  IF length(trim(COALESCE(p_reason,''))) NOT BETWEEN 3 AND 1000 THEN RAISE EXCEPTION 'A reason is required'; END IF;
+  SELECT * INTO target FROM public.avengers_giveaway_completions WHERE user_id=p_user_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Winner record not found'; END IF;
+  IF p_action='approve' THEN
+    UPDATE public.avengers_giveaway_completions SET verification_status='approved',
+      verified_by=actor,verified_at=clock_timestamp(),verification_reason=trim(p_reason)
+      WHERE user_id=p_user_id RETURNING * INTO target;
+  ELSIF p_action='reject' THEN
+    UPDATE public.avengers_giveaway_completions SET verification_status='rejected',
+      verified_by=actor,verified_at=clock_timestamp(),verification_reason=trim(p_reason)
+      WHERE user_id=p_user_id RETURNING * INTO target;
+  ELSIF p_action='issue_ticket' THEN
+    IF target.verification_status<>'approved' OR length(trim(COALESCE(p_cinema,'')))<2
+      OR length(trim(COALESCE(p_ticket_reference,'')))<3 THEN
+      RAISE EXCEPTION 'Approve the winner and provide cinema and ticket reference first';
+    END IF;
+    UPDATE public.avengers_giveaway_completions SET ticket_status='issued',
+      cinema=trim(p_cinema),ticket_reference=trim(p_ticket_reference)
+      WHERE user_id=p_user_id AND ticket_status='unfulfilled' RETURNING * INTO target;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Ticket has already been fulfilled'; END IF;
+  ELSE RAISE EXCEPTION 'Unsupported giveaway action'; END IF;
+  RETURN to_jsonb(target);
+END $$;
+
+REVOKE ALL ON FUNCTION public.capture_avengers_giveaway_referral(text),
+  public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
+  public.admin_avengers_giveaway_action(text,uuid,text,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.capture_avengers_giveaway_referral(text),
+  public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
+  public.admin_avengers_giveaway_action(text,uuid,text,text,text) TO authenticated,service_role;
+
+COMMIT;
