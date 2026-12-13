@@ -63,7 +63,7 @@ GRANT SELECT, INSERT, UPDATE ON public.avengers_giveaway_completions TO service_
 GRANT SELECT, UPDATE ON public.avengers_giveaway_campaign TO service_role;
 
 CREATE OR REPLACE FUNCTION public.capture_avengers_giveaway_referral(p_inviter_username text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
 DECLARE
   actor uuid := auth.uid();
   inviter uuid;
@@ -92,10 +92,10 @@ BEGIN
     RAISE EXCEPTION 'This account already has a referral attribution';
   END IF;
   RETURN jsonb_build_object('recorded',true);
-END $$;
+END $;
 
 CREATE OR REPLACE FUNCTION public.read_avengers_giveaway()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
 DECLARE
   actor uuid := auth.uid();
   campaign public.avengers_giveaway_campaign;
@@ -143,10 +143,10 @@ BEGIN
     'winners',winners,'winners_count',jsonb_array_length(winners),
     'remaining',greatest(campaign.max_winners-jsonb_array_length(winners),0)
   );
-END $$;
+END $;
 
 CREATE OR REPLACE FUNCTION public.sync_avengers_giveaway_completion()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
 DECLARE
   actor uuid := auth.uid();
   campaign public.avengers_giveaway_campaign;
@@ -184,7 +184,7 @@ BEGIN
   INSERT INTO public.avengers_giveaway_completions(user_id,qualifying_post_id,likes_at_completion,referrals_at_completion)
     VALUES(actor,selected_post,like_count,referral_count) RETURNING * INTO result;
   RETURN jsonb_build_object('qualified',true,'already_recorded',false,'completion',to_jsonb(result));
-END $$;
+END $;
 
 -- Completion is evaluated transactionally at the moment either requirement changes.
 -- Locking the campaign row serializes the first-five decision under concurrent likes/referrals.
@@ -265,7 +265,7 @@ EXECUTE FUNCTION private.try_complete_avengers_giveaway_after_referral();
 
 CREATE OR REPLACE FUNCTION public.admin_avengers_giveaway_action(
   p_action text,p_user_id uuid,p_reason text,p_cinema text DEFAULT NULL,p_ticket_reference text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
 DECLARE actor uuid := auth.uid(); target public.avengers_giveaway_completions;
 BEGIN
   IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.users WHERE id=actor AND is_admin) THEN
@@ -295,6 +295,26 @@ BEGIN
   INSERT INTO public.avengers_giveaway_admin_audit(actor_id,action,subject_user_id,reason,after_state)
     VALUES(actor,p_action,p_user_id,trim(p_reason),to_jsonb(target));
   RETURN to_jsonb(target);
+END $;
+
+CREATE OR REPLACE FUNCTION public.admin_set_avengers_giveaway_state(
+  p_enabled boolean,p_push_enabled boolean,p_reason text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+DECLARE actor uuid := auth.uid(); campaign public.avengers_giveaway_campaign; prior jsonb;
+BEGIN
+  IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.users WHERE id=actor AND is_admin) THEN
+    RAISE EXCEPTION 'Administrator access required' USING ERRCODE='42501';
+  END IF;
+  IF length(trim(COALESCE(p_reason,''))) NOT BETWEEN 3 AND 1000 THEN RAISE EXCEPTION 'A reason is required'; END IF;
+  IF p_push_enabled AND NOT p_enabled THEN RAISE EXCEPTION 'Push announcements require an enabled campaign'; END IF;
+  SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true FOR UPDATE;
+  prior:=to_jsonb(campaign);
+  IF p_enabled AND clock_timestamp()<campaign.starts_at THEN RAISE EXCEPTION 'The scheduled start time has not arrived'; END IF;
+  UPDATE public.avengers_giveaway_campaign SET enabled=p_enabled,push_enabled=p_push_enabled,
+    updated_at=clock_timestamp() WHERE id=true RETURNING * INTO campaign;
+  INSERT INTO public.avengers_giveaway_admin_audit(actor_id,action,reason,before_state,after_state)
+    VALUES(actor,'campaign_settings',trim(p_reason),prior,to_jsonb(campaign));
+  RETURN to_jsonb(campaign);
 END $;
 
 REVOKE ALL ON FUNCTION public.capture_avengers_giveaway_referral(text),
