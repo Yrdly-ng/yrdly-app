@@ -124,14 +124,14 @@ BEGIN
         WHERE p.user_id=actor AND p.moderation_status='approved'
           AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
           AND liked.user_id<>actor AND liker.account_erased_at IS NULL
-          AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended
+          AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended AND NOT liker.is_flagged
         GROUP BY p.id
       ) eligible_posts;
     SELECT count(*)::integer INTO own_referrals
       FROM public.avengers_giveaway_referrals r
       JOIN public.users u ON u.id=r.referred_user_id
       WHERE r.inviter_id=actor AND u.account_erased_at IS NULL
-        AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended;
+        AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended AND NOT u.is_flagged;
     SELECT to_jsonb(c) INTO own_completion FROM public.avengers_giveaway_completions c
       WHERE c.user_id=actor;
     SELECT preferred_cinema INTO own_cinema FROM public.avengers_giveaway_preferences WHERE user_id=actor;
@@ -189,7 +189,7 @@ BEGIN
     WHERE p.user_id=p_actor AND p.moderation_status='approved'
       AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
       AND liked.user_id<>p_actor AND liker.account_erased_at IS NULL
-      AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended
+      AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended AND NOT liker.is_flagged
     GROUP BY p.id
     HAVING count(DISTINCT liked.user_id)>=campaign.likes_required
     ORDER BY p.timestamp,p.id LIMIT 1;
@@ -197,7 +197,7 @@ BEGIN
     FROM public.avengers_giveaway_referrals r
     JOIN public.users u ON u.id=r.referred_user_id
     WHERE r.inviter_id=p_actor AND u.account_erased_at IS NULL
-      AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended;
+      AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended AND NOT u.is_flagged;
   IF selected_post IS NULL OR referral_count<campaign.referrals_required THEN
     RETURN jsonb_build_object('qualified',false,'likes',COALESCE(like_count,0),'referrals',referral_count);
   END IF;
