@@ -8,11 +8,15 @@ on:
       - 'src/app/api/admin/giveaways/**'
       - 'src/app/giveaway/**'
       - 'src/components/giveaways/**'
+      - 'src/components/admin/AdminShell.tsx'
+      - 'src/lib/admin/admin-sections.ts'
+      - 'src/app/(app)/admin/giveaways/**'
       - 'src/lib/auth/auth-service.ts'
       - 'src/lib/telemetry/routes.ts'
       - 'src/app/auth/callback/route.ts'
       - 'supabase/migrations/*avengers_doomsday_giveaway.sql'
       - 'tests/avengers-doomsday-giveaway.test.cjs'
+      - 'tests/admin-dashboard.test.cjs'
       - 'package.json'
       - '.github/workflows/avengers-giveaway-validation.yml'
 
@@ -33,6 +37,7 @@ jobs:
           version: 11.2.2
       - run: pnpm install --frozen-lockfile
       - run: node --test tests/avengers-doomsday-giveaway.test.cjs
+      - run: node --test tests/admin-dashboard.test.cjs
       - run: pnpm typecheck
 
   database-migration:
