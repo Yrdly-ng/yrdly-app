@@ -27,7 +27,7 @@ type GiveawayState = {
   preferred_cinema: string | null;
   completed: boolean;
   own_position: number | null;
-  own_completion: { verification_status: string; ticket_status: string; cinema?: string | null } | null;
+  own_completion: { verification_status: string; verification_reason?: string | null; ticket_status: string; cinema?: string | null } | null;
   winners: Winner[];
   winners_count: number;
   remaining: number;
@@ -181,7 +181,8 @@ export function AvengersGiveawayScreen() {
               <button onClick={() => void share()} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Share your referral link</button>
               <Link href="/create" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">Create a public post</Link>
             </div>
-            {state.completed && <p className="rounded-xl border border-primary/40 p-3 text-sm">You have completed the requirements. Your entry is awaiting admin verification.</p>}
+            {state.own_completion?.verification_status === "rejected" && <p className="rounded-xl border border-red-500/40 p-3 text-sm">Your entry was not approved: {state.own_completion.verification_reason || "Please contact YRDLY support if you need clarification."}</p>}
+            {state.completed && <p className="rounded-xl border border-primary/40 p-3 text-sm">You have completed the requirements. Your entry is {state.own_completion?.verification_status === "approved" ? "verified" : "awaiting admin verification"}.</p>}
             <p className="text-sm text-muted-foreground">{state.own_position ? `Your completion position: #${state.own_position}.` : "Your position is assigned when both requirements are completed."} {state.enabled ? `${state.remaining} winner places remaining.` : `The giveaway opens ${date(state.starts_at)}. The campaign will appear here once activated.`}</p>
           </>}
         </section>
