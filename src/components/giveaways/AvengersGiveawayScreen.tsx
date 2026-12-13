@@ -183,6 +183,7 @@ export function AvengersGiveawayScreen() {
             </div>
             {state.own_completion?.verification_status === "rejected" && <p className="rounded-xl border border-red-500/40 p-3 text-sm">Your entry was not approved: {state.own_completion.verification_reason || "Please contact YRDLY support if you need clarification."}</p>}
             {state.completed && <p className="rounded-xl border border-primary/40 p-3 text-sm">{state.own_position && state.own_position > state.max_winners ? "You are on the waitlist. Your position can move into the first five if an earlier entry is rejected." : `You have completed the requirements. Your entry is ${state.own_completion?.verification_status === "approved" ? "verified" : "awaiting admin verification"}.`}</p>}
+            {state.own_completion?.ticket_status === "issued" && <p className="rounded-xl border border-primary/40 p-3 text-sm">Your one cinema ticket has been issued for {state.own_completion.cinema}. Reference: <strong>{state.own_completion.ticket_reference}</strong></p>}
             <p className="text-sm text-muted-foreground">{state.own_position ? state.own_position <= state.max_winners ? `Your current winner position: #${state.own_position}.` : `You're on the waitlist at #${state.own_position}.` : "Your position is assigned when both requirements are completed."} {state.enabled ? `${state.remaining} winner places remaining.` : `The giveaway opens ${date(state.starts_at)}. The campaign will appear here once activated.`}</p>
           </>}
         </section>
