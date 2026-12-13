@@ -324,8 +324,8 @@ BEGIN
       FROM public.avengers_giveaway_completions c
       JOIN public.users u ON u.id=c.user_id
       WHERE c.campaign_id=true AND c.verification_status<>'rejected'
-        AND u.account_erased_at IS NULL AND u.status='active'
-        AND NOT u.is_banned AND NOT u.is_suspended AND NOT u.is_flagged
+        AND (c.ticket_status='issued' OR (u.account_erased_at IS NULL AND u.status='active'
+          AND NOT u.is_banned AND NOT u.is_suspended AND NOT u.is_flagged))
         AND (c.completed_at,c.id)<(target.completed_at,target.id);
     IF current_position>campaign.max_winners THEN
       RAISE EXCEPTION 'Entry is currently waitlisted until a winner place becomes available';
