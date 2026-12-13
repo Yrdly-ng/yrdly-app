@@ -8,7 +8,7 @@ type Entry = {
   id: string; user_id: string; qualifying_post_id: string; likes_at_completion: number;
   referrals_at_completion: number; completed_at: string; verification_status: string;
   ticket_status: string; cinema: string | null; ticket_reference: string | null;
-  profile: { name: string; username: string } | null;
+  profile: { name: string; username: string } | null; preferred_cinema: string | null;
 };
 type AdminData = { campaign: { enabled: boolean; push_enabled: boolean; starts_at: string; ends_at: string | null }; entries: Entry[] };
 
@@ -33,7 +33,7 @@ export function AvengersGiveawayAdminScreen() {
     const response = await fetch("/api/admin/giveaways/avengers-doomsday", { cache: "no-store", headers: { Authorization: `Bearer ${access}` } });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.error || "Could not load giveaway administration.");
-    setData(payload);
+    setData(payload);\n    setCinemas(Object.fromEntries((payload.entries || []).map((entry: Entry) => [entry.user_id, entry.preferred_cinema || ""])));
   }, [token,user?.id]);
 
   useEffect(() => { void load().catch(e => setMessage(e.message)); }, [load]);
@@ -109,7 +109,7 @@ export function AvengersGiveawayAdminScreen() {
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{entry.profile?.name || entry.user_id}</h3><p className="text-xs text-muted-foreground">@{entry.profile?.username || "unknown"} · {new Date(entry.completed_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}</p></div><span className="rounded-full border border-border px-3 py-1 text-xs">{entry.verification_status} · {entry.ticket_status}</span></div>
           <p className="text-sm text-muted-foreground">{entry.likes_at_completion} likes · {entry.referrals_at_completion} referrals · Post {entry.qualifying_post_id}</p>
           {entry.verification_status === "pending" && <div className="flex flex-wrap gap-2"><button disabled={busy} onClick={() => void action(entry,"approve")} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Approve</button><button disabled={busy} onClick={() => void action(entry,"reject")} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold">Reject</button></div>}
-          {entry.verification_status === "approved" && entry.ticket_status === "unfulfilled" && <div className="grid gap-2 sm:grid-cols-2"><input value={cinemas[entry.user_id] || ""} onChange={e => setCinemas(v => ({ ...v,[entry.user_id]:e.target.value }))} placeholder="Selected cinema" className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm" /><input value={references[entry.user_id] || ""} onChange={e => setReferences(v => ({ ...v,[entry.user_id]:e.target.value }))} placeholder="Ticket reference" className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm" /><button disabled={busy} onClick={() => void action(entry,"issue_ticket")} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground sm:col-span-2">Record one ticket issued</button></div>}
+          {entry.verification_status === "approved" && entry.ticket_status === "unfulfilled" && <div className="grid gap-2 sm:grid-cols-2"><input value={cinemas[entry.user_id] || ""} onChange={e => setCinemas(v => ({ ...v,[entry.user_id]:e.target.value }))} placeholder={entry.preferred_cinema || "Selected cinema"} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm" /><input value={references[entry.user_id] || ""} onChange={e => setReferences(v => ({ ...v,[entry.user_id]:e.target.value }))} placeholder="Ticket reference" className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm" /><button disabled={busy} onClick={() => void action(entry,"issue_ticket")} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground sm:col-span-2">Record one ticket issued</button></div>}
           {entry.ticket_status === "issued" && <p className="text-sm">Ticket issued for {entry.cinema} · Ref: {entry.ticket_reference}</p>}
         </article>) : <p className="rounded-xl border border-border p-5 text-sm text-muted-foreground">No completion records yet.</p>}
       </section>
