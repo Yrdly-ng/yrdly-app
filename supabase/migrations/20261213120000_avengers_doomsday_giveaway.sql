@@ -65,8 +65,6 @@ ALTER TABLE public.avengers_giveaway_referrals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.avengers_giveaway_completions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.avengers_giveaway_campaign, public.avengers_giveaway_referrals,
   public.avengers_giveaway_completions FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.avengers_giveaway_campaign TO authenticated;
-GRANT SELECT ON public.avengers_giveaway_completions TO authenticated;
 GRANT SELECT, INSERT ON public.avengers_giveaway_referrals TO service_role;
 GRANT SELECT, INSERT, UPDATE ON public.avengers_giveaway_completions TO service_role;
 GRANT SELECT, UPDATE ON public.avengers_giveaway_campaign TO service_role;
