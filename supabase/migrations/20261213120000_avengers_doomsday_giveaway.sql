@@ -107,15 +107,23 @@ BEGIN
   SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true;
   IF NOT FOUND THEN RAISE EXCEPTION 'Giveaway unavailable'; END IF;
   IF actor IS NOT NULL THEN
-    SELECT COALESCE(max(cardinality(p.liked_by)),0) INTO own_likes
-      FROM public.posts p
-      WHERE p.user_id=actor AND p.moderation_status='approved'
-        AND lower(COALESCE(p.visibility,'public'))='public'
-        AND cardinality(COALESCE(p.liked_by,'{}'::uuid[]))>=campaign.likes_required;
+    SELECT COALESCE(max(like_total),0)::integer INTO own_likes
+      FROM (
+        SELECT count(DISTINCT liked.user_id)::integer AS like_total
+        FROM public.posts p
+        CROSS JOIN LATERAL unnest(COALESCE(p.liked_by,'{}'::uuid[])) AS liked(user_id)
+        JOIN public.users liker ON liker.id=liked.user_id
+        WHERE p.user_id=actor AND p.moderation_status='approved'
+          AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
+          AND liked.user_id<>actor AND liker.account_erased_at IS NULL
+          AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended
+        GROUP BY p.id
+      ) eligible_posts;
     SELECT count(*)::integer INTO own_referrals
       FROM public.avengers_giveaway_referrals r
       JOIN public.users u ON u.id=r.referred_user_id
-      WHERE r.inviter_id=actor AND u.account_erased_at IS NULL;
+      WHERE r.inviter_id=actor AND u.account_erased_at IS NULL
+        AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended;
     SELECT to_jsonb(c) INTO own_completion FROM public.avengers_giveaway_completions c
       WHERE c.user_id=actor;
   END IF;
@@ -207,16 +215,22 @@ BEGIN
     SELECT * INTO result FROM public.avengers_giveaway_completions WHERE user_id=p_actor;
     RETURN jsonb_build_object('qualified',true,'already_recorded',true,'completion',to_jsonb(result));
   END IF;
-  SELECT p.id,cardinality(COALESCE(p.liked_by,'{}'::uuid[])) INTO selected_post,like_count
+  SELECT p.id,count(DISTINCT liked.user_id)::integer INTO selected_post,like_count
     FROM public.posts p
+    CROSS JOIN LATERAL unnest(COALESCE(p.liked_by,'{}'::uuid[])) AS liked(user_id)
+    JOIN public.users liker ON liker.id=liked.user_id
     WHERE p.user_id=p_actor AND p.moderation_status='approved'
-      AND lower(COALESCE(p.visibility,'public'))='public'
-      AND cardinality(COALESCE(p.liked_by,'{}'::uuid[]))>=campaign.likes_required
+      AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
+      AND liked.user_id<>p_actor AND liker.account_erased_at IS NULL
+      AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended
+    GROUP BY p.id
+    HAVING count(DISTINCT liked.user_id)>=campaign.likes_required
     ORDER BY p.timestamp,p.id LIMIT 1;
   SELECT count(*)::integer INTO referral_count
     FROM public.avengers_giveaway_referrals r
     JOIN public.users u ON u.id=r.referred_user_id
-    WHERE r.inviter_id=p_actor AND u.account_erased_at IS NULL;
+    WHERE r.inviter_id=p_actor AND u.account_erased_at IS NULL
+      AND u.status='active' AND NOT u.is_banned AND NOT u.is_suspended;
   IF selected_post IS NULL OR referral_count<campaign.referrals_required THEN
     RETURN jsonb_build_object('qualified',false,'likes',COALESCE(like_count,0),'referrals',referral_count);
   END IF;
