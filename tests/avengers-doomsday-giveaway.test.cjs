@@ -120,3 +120,8 @@ test("manual admin activation records launch time and verifies configured like t
   assert.match(manualLaunch, /current_referrals<campaign\.referrals_required/);
   assert.match(manualLaunch, /admin_set_avengers_giveaway_state/);
 });
+
+test("giveaway start time is reset to the actual admin activation instant", () => {
+  const activation = fs.readFileSync("supabase/migrations/20261213144000_avengers_giveaway_activation_timestamp.sql", "utf8");
+  assert.match(activation, /starts_at=CASE WHEN p_enabled AND NOT campaign\.enabled THEN clock_timestamp\(\)/);
+});
