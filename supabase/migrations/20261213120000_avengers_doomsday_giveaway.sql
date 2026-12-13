@@ -430,4 +430,24 @@ ALTER TABLE public.avengers_giveaway_push_deliveries ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.avengers_giveaway_push_deliveries FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE ON public.avengers_giveaway_push_deliveries TO service_role;
 
+
+-- Account erasure removes referral attribution, cinema preference and push
+-- delivery metadata. Winner/ticket and admin audit records remain pseudonymised
+-- as part of the existing ticketing_and_audit_history retention category.
+CREATE OR REPLACE FUNCTION private.cleanup_avengers_giveaway_on_account_erasure()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+BEGIN
+  IF OLD.account_erased_at IS NULL AND NEW.account_erased_at IS NOT NULL THEN
+    DELETE FROM public.avengers_giveaway_referrals
+      WHERE inviter_id=NEW.id OR referred_user_id=NEW.id;
+    DELETE FROM public.avengers_giveaway_preferences WHERE user_id=NEW.id;
+    DELETE FROM public.avengers_giveaway_push_deliveries WHERE user_id=NEW.id;
+  END IF;
+  RETURN NEW;
+END $;
+DROP TRIGGER IF EXISTS cleanup_avengers_giveaway_on_account_erasure ON public.users;
+CREATE TRIGGER cleanup_avengers_giveaway_on_account_erasure
+AFTER UPDATE OF account_erased_at ON public.users
+FOR EACH ROW EXECUTE FUNCTION private.cleanup_avengers_giveaway_on_account_erasure();
+
 COMMIT;
