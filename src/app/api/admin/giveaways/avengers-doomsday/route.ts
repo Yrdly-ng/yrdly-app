@@ -46,8 +46,8 @@ export async function GET(request: Request) {
   const byId = new Map((profiles ?? []).map(profile => [profile.id, profile]));
   const rankedEntries = (entries ?? []).filter(entry => {
     const profile = byId.get(entry.user_id);
-    return entry.verification_status !== "rejected" && profile?.status === "active" &&
-      !profile.is_banned && !profile.is_suspended && !profile.is_flagged;
+    return entry.verification_status !== "rejected" && (entry.ticket_status === "issued" ||
+      (profile?.status === "active" && !profile.is_banned && !profile.is_suspended && !profile.is_flagged));
   });
   const positionById = new Map(rankedEntries.map((entry, index) => [entry.user_id, index + 1]));
   const cinemaById = new Map((preferences ?? []).map(preference => [preference.user_id, preference.preferred_cinema]));
