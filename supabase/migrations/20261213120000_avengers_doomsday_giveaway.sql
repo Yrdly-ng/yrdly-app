@@ -123,7 +123,7 @@ BEGIN
         FROM public.posts p
         CROSS JOIN LATERAL unnest(COALESCE(p.liked_by,'{}'::uuid[])) AS liked(user_id)
         JOIN public.users liker ON liker.id=liked.user_id
-        WHERE p.user_id=actor AND p.moderation_status='approved'
+        WHERE p.user_id=actor AND p.created_at>=campaign.starts_at AND p.moderation_status='approved'
           AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
           AND liked.user_id<>actor AND liker.account_erased_at IS NULL
           AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended AND NOT liker.is_flagged
@@ -197,7 +197,7 @@ BEGIN
     FROM public.posts p
     CROSS JOIN LATERAL unnest(COALESCE(p.liked_by,'{}'::uuid[])) AS liked(user_id)
     JOIN public.users liker ON liker.id=liked.user_id
-    WHERE p.user_id=p_actor AND p.moderation_status='approved'
+    WHERE p.user_id=p_actor AND p.created_at>=campaign.starts_at AND p.moderation_status='approved'
       AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
       AND liked.user_id<>p_actor AND liker.account_erased_at IS NULL
       AND liker.status='active' AND NOT liker.is_banned AND NOT liker.is_suspended AND NOT liker.is_flagged
@@ -297,6 +297,7 @@ BEGIN
       CROSS JOIN LATERAL unnest(COALESCE(p.liked_by,'{}'::uuid[])) AS liked(user_id)
       JOIN public.users liker ON liker.id=liked.user_id
       WHERE p.id=target.qualifying_post_id AND p.user_id=p_user_id
+        AND p.created_at >= (SELECT starts_at FROM public.avengers_giveaway_campaign WHERE id=true)
         AND p.moderation_status='approved'
         AND lower(COALESCE(p.visibility,'public'))='public' AND p.group_id IS NULL
         AND liked.user_id<>p_user_id AND liker.account_erased_at IS NULL
