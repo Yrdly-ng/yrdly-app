@@ -38,7 +38,7 @@ export function AvengersGiveawayScreen() {
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [shareMessage, setShareMessage] = useState("");
+  const [shareMessage, setShareMessage] = useState("");\n  const [preferredCinema, setPreferredCinema] = useState("");
 
   const request = useCallback(async (method: "GET" | "POST" = "GET") => {
     if (!user?.id) return;
@@ -50,7 +50,7 @@ export function AvengersGiveawayScreen() {
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.error || "Giveaway is temporarily unavailable.");
-    if (method === "GET") setState(payload as GiveawayState);
+    if (method === "GET") { setState(payload as GiveawayState); setPreferredCinema(payload.preferred_cinema || ""); }
     return payload;
   }, [user?.id]);
 
@@ -97,6 +97,22 @@ export function AvengersGiveawayScreen() {
       await request("GET");
     } catch (e) { setError(e instanceof Error ? e.message : "Please try again."); }
     finally { setBusy(false); }
+  };
+
+  const saveCinema = async () => {
+    const cinema = preferredCinema.trim();
+    if (cinema.length < 2 || cinema.length > 120) { setError("Enter a valid cinema name."); return; }
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Sign in again to continue.");
+      const response = await fetch("/api/giveaways/avengers-doomsday/cinema", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
+        body: JSON.stringify({ cinema }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || "Could not save cinema preference.");
+      setShareMessage("Your preferred cinema has been saved.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save cinema preference."); }
   };
 
   const share = async () => {
@@ -149,6 +165,14 @@ export function AvengersGiveawayScreen() {
             <div className="space-y-2">
               <div className="flex justify-between text-sm"><span>Successful new-user referrals</span><strong>{state.referrals_progress}/{state.referrals_required}</strong></div>
               <div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${progress(state.referrals_progress,state.referrals_required)}%` }} /></div>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="giveaway-cinema" className="text-sm font-medium">Preferred cinema</label>
+              <div className="flex flex-wrap gap-2">
+                <input id="giveaway-cinema" value={preferredCinema} onChange={e => setPreferredCinema(e.target.value)} maxLength={120} placeholder="Enter your preferred cinema" className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm" />
+                <button onClick={() => void saveCinema()} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Save cinema</button>
+              </div>
+              <p className="text-xs text-muted-foreground">Ticket fulfilment is subject to availability at your selected cinema.</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <button onClick={() => void share()} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Share your referral link</button>
