@@ -348,7 +348,6 @@ BEGIN
   IF p_push_enabled AND NOT p_enabled THEN RAISE EXCEPTION 'Push announcements require an enabled campaign'; END IF;
   SELECT * INTO campaign FROM public.avengers_giveaway_campaign WHERE id=true FOR UPDATE;
   prior:=to_jsonb(campaign);
-  IF p_enabled AND clock_timestamp()<campaign.starts_at THEN RAISE EXCEPTION 'The scheduled start time has not arrived'; END IF;
   UPDATE public.avengers_giveaway_campaign SET enabled=p_enabled,push_enabled=p_push_enabled,
     updated_at=clock_timestamp() WHERE id=true RETURNING * INTO campaign;
   IF p_enabled THEN
@@ -362,6 +361,7 @@ BEGIN
       AND auth_user.raw_user_meta_data->>'giveaway_referrer_username' IS NOT NULL
       AND inviter.id<>referred.id
       AND inviter.account_erased_at IS NULL AND referred.account_erased_at IS NULL
+    ORDER BY auth_user.created_at,referred.id
     ON CONFLICT(referred_user_id) DO NOTHING;
   END IF;
   INSERT INTO public.avengers_giveaway_admin_audit(actor_id,action,reason,before_state,after_state)
