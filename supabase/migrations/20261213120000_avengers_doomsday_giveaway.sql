@@ -216,7 +216,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.set_avengers_giveaway_cinema(p_cinema text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE actor uuid := auth.uid(); saved public.avengers_giveaway_preferences;
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'Sign in to save a cinema preference' USING ERRCODE='42501'; END IF;
@@ -229,7 +229,7 @@ BEGIN
       updated_at=clock_timestamp()
     RETURNING * INTO saved;
   RETURN to_jsonb(saved);
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.sync_avengers_giveaway_completion()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
