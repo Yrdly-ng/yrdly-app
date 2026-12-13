@@ -41,7 +41,7 @@ export async function POST(request: Request) {
         .from("avengers_giveaway_push_deliveries").select("status")
         .eq("user_id", recipient.id).maybeSingle();
       if (ledgerError) { failed++; continue; }
-      if (existing?.status === "sent" || existing?.status === "skipped") { skipped++; continue; }
+      if (existing?.status === "sent" || existing?.status === "skipped" || existing?.status === "queued") { skipped++; continue; }
       if (optedOut) {
         await supabaseAdmin.from("avengers_giveaway_push_deliveries").upsert(
           { user_id: recipient.id, status: "skipped", last_error: "Recipient opted out of post updates." },
