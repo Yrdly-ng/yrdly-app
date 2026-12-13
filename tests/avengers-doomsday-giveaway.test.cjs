@@ -32,10 +32,10 @@ test("referrals reject self-referral and enforce one attribution per referred ac
 test("only one approved public post with at least 20 likes qualifies", () => {
   assert.match(migration, /p\.moderation_status='approved'/);
   assert.match(migration, /lower\(COALESCE\(p\.visibility,'public'\)\)='public'/);
-  assert.match(migration, /count\\(DISTINCT liked\\.user_id\\)/);
-  assert.match(migration, /liked\\.user_id<>p_actor/);
-  assert.match(migration, /liker\\.status='active'/);
-  assert.match(migration, /p\\.group_id IS NULL/);
+  assert.match(migration, /count\(DISTINCT liked\.user_id\)/);
+  assert.match(migration, /liked\.user_id<>p_actor/);
+  assert.match(migration, /liker\.status='active'/);
+  assert.match(migration, /p\.group_id IS NULL/);
 });
 
 test("first-five completion is serialized and triggered by likes or referrals", () => {
