@@ -138,11 +138,11 @@ export function AvengersGiveawayScreen() {
         <div className="bg-gradient-to-br from-[#6f1d1b] via-[#252525] to-black p-7 sm:p-10">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-red-200">YRDLY presents</p>
           <h1 className="mt-4 max-w-2xl font-yrdly-display text-4xl font-extrabold leading-tight sm:text-6xl">Avengers: Doomsday</h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-white/80">Publish a new eligible public post during the giveaway and get 20 genuine likes and refer 10 genuinely new people to YRDLY. The first five people to complete both requirements each win one cinema ticket.</p>
+          <p className="mt-4 max-w-xl text-base leading-7 text-white/80">Publish a new eligible public post during the giveaway and get 10 genuine likes and refer 10 genuinely new people to YRDLY. The first five people to complete both requirements each win one cinema ticket.</p>
           <p className="mt-5 inline-flex rounded-full border border-white/30 px-4 py-2 text-sm font-semibold">Starts Monday, 14 December · 12:00 AM WAT</p>
         </div>
         <div className="grid gap-4 p-6 sm:grid-cols-3 sm:p-8">
-          <div><p className="text-3xl font-bold">20</p><p className="mt-1 text-sm text-white/70">genuine likes on one eligible public post</p></div>
+          <div><p className="text-3xl font-bold">10</p><p className="mt-1 text-sm text-white/70">genuine likes on one eligible public post</p></div>
           <div><p className="text-3xl font-bold">10</p><p className="mt-1 text-sm text-white/70">new users who successfully register through your referral</p></div>
           <div><p className="text-3xl font-bold">5</p><p className="mt-1 text-sm text-white/70">first eligible winners · one ticket each</p></div>
         </div>
@@ -199,7 +199,7 @@ export function AvengersGiveawayScreen() {
       <section className="rounded-2xl border border-border p-6">
         <h2 className="text-xl font-bold">How it works</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
-          <li>Publish a new eligible public YRDLY post during the giveaway and get at least 20 genuine likes on that one post.</li>
+          <li>Publish a new eligible public YRDLY post during the giveaway and get at least 10 genuine likes on that one post.</li>
           <li>Refer 10 people who have never had a YRDLY account. Each must successfully register.</li>
           <li>The first five participants to complete both requirements are recorded in completion order.</li>
           <li>YRDLY verifies entries before confirming winners. Each verified winner receives one ticket at their selected cinema, subject to availability.</li>
