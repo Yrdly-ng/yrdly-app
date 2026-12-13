@@ -82,7 +82,7 @@ BEGIN
   SELECT id INTO inviter FROM public.users
     WHERE lower(username)=lower(trim(p_inviter_username)) AND account_erased_at IS NULL;
   IF inviter IS NULL OR inviter=actor THEN RAISE EXCEPTION 'Invalid referral code'; END IF;
-  SELECT created_at INTO created FROM public.users WHERE id=actor AND account_erased_at IS NULL;
+  SELECT created_at INTO created FROM auth.users WHERE id=actor;
   IF created IS NULL OR created < campaign.starts_at THEN
     RAISE EXCEPTION 'Only newly registered accounts can count as referrals';
   END IF;
@@ -137,7 +137,7 @@ BEGIN
       c.user_id, u.name, c.completed_at, c.verification_status,c.ticket_status,c.cinema
     FROM public.avengers_giveaway_completions c
     JOIN public.users u ON u.id=c.user_id
-    WHERE c.campaign_id=true
+    WHERE c.campaign_id=true AND c.verification_status<>'rejected'
     ORDER BY c.completed_at,c.id LIMIT campaign.max_winners
   ) ranked;
   RETURN jsonb_build_object(
@@ -186,7 +186,7 @@ BEGIN
     SELECT * INTO result FROM public.avengers_giveaway_completions WHERE user_id=actor;
     RETURN jsonb_build_object('qualified',true,'already_recorded',true,'completion',to_jsonb(result));
   END IF;
-  IF (SELECT count(*) FROM public.avengers_giveaway_completions WHERE campaign_id=true)>=campaign.max_winners THEN
+  IF (SELECT count(*) FROM public.avengers_giveaway_completions WHERE campaign_id=true AND verification_status<>'rejected')>=campaign.max_winners THEN
     RETURN jsonb_build_object('qualified',false,'full',true);
   END IF;
   INSERT INTO public.avengers_giveaway_completions(user_id,qualifying_post_id,likes_at_completion,referrals_at_completion)
