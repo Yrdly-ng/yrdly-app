@@ -27,7 +27,7 @@ type GiveawayState = {
   preferred_cinema: string | null;
   completed: boolean;
   own_position: number | null;
-  own_completion: { verification_status: string; verification_reason?: string | null; ticket_status: string; cinema?: string | null } | null;
+  own_completion: { verification_status: string; verification_reason?: string | null; ticket_status: string; cinema?: string | null; ticket_reference?: string | null } | null;
   winners: Winner[];
   winners_count: number;
   remaining: number;
