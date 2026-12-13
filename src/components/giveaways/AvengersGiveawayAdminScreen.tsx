@@ -65,11 +65,11 @@ export function AvengersGiveawayAdminScreen() {
     if (reason.trim().length < 3) { setMessage("Enter an audit reason first."); return; }
     setBusy(true); setMessage("");
     try {
-      await post("/api/admin/giveaways/avengers-doomsday", {
+      const result = await post("/api/admin/giveaways/avengers-doomsday", {
         action: actionName, userId: entry.user_id, reason,
         cinema: cinemas[entry.user_id], ticketReference: references[entry.user_id],
       });
-      setMessage("Winner record updated."); await load();
+      setMessage(result?.notificationWarning || "Winner record updated."); await load();
     } catch (e) { setMessage(e instanceof Error ? e.message : "Could not update winner."); }
     finally { setBusy(false); }
   };
