@@ -165,7 +165,8 @@ BEGIN
     'likes_required',campaign.likes_required,'referrals_required',campaign.referrals_required,
     'max_winners',campaign.max_winners,
     'likes_progress',own_likes,'referrals_progress',own_referrals,'preferred_cinema',own_cinema,
-    'completed',own_completion IS NOT NULL,'own_completion',own_completion,
+    'completed',own_completion IS NOT NULL AND COALESCE(own_completion->>'verification_status','')<>'rejected',
+    'own_completion',own_completion,
     'own_position',own_position,
     'winners',winners,'winners_count',jsonb_array_length(winners),
     'remaining',greatest(campaign.max_winners-jsonb_array_length(winners),0)
