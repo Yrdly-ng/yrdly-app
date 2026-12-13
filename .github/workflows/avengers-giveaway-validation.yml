@@ -52,3 +52,37 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
+  build:
+    runs-on: ubuntu-latest
+    environment: yrdly-qa
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      QA_SUPABASE_URL: ${{ secrets.QA_SUPABASE_URL }}
+      QA_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.QA_SUPABASE_PUBLISHABLE_KEY }}
+      QA_SUPABASE_SECRET_KEY: ${{ secrets.QA_SUPABASE_SECRET_KEY }}
+      QA_PAYLUK_SECRET_KEY: ${{ secrets.QA_PAYLUK_SECRET_KEY }}
+      QA_PAYLUK_PUBLIC_KEY: ${{ secrets.QA_PAYLUK_PUBLIC_KEY }}
+      QA_BUYER_EMAIL: ${{ secrets.QA_BUYER_EMAIL }}
+      QA_BUYER_PASSWORD: ${{ secrets.QA_BUYER_PASSWORD }}
+      QA_SELLER_EMAIL: ${{ secrets.QA_SELLER_EMAIL }}
+      QA_SELLER_PASSWORD: ${{ secrets.QA_SELLER_PASSWORD }}
+      QA_ORGANIZER_EMAIL: ${{ secrets.QA_ORGANIZER_EMAIL }}
+      QA_ORGANIZER_PASSWORD: ${{ secrets.QA_ORGANIZER_PASSWORD }}
+      QA_ADMIN_EMAIL: ${{ secrets.QA_ADMIN_EMAIL }}
+      QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+      QA_NON_ADMIN_EMAIL: ${{ secrets.QA_NON_ADMIN_EMAIL }}
+      QA_NON_ADMIN_PASSWORD: ${{ secrets.QA_NON_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+      - run: pnpm install --frozen-lockfile
+      - run: node qa-scripts/write-ci-env.mjs
+      - run: node qa-scripts/run-app.mjs build
+      - run: pnpm typecheck && pnpm lint
