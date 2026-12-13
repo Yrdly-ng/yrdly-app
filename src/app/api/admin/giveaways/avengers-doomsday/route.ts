@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   if (campaignError || entriesError) return NextResponse.json({ error: "Giveaway administration data is unavailable." }, { status: 503 });
   const ids = (entries ?? []).map(entry => entry.user_id);
   const { data: profiles, error: profilesError } = ids.length
-    ? await supabaseAdmin.from("users").select("id,name,username").in("id", ids)
+    ? await supabaseAdmin.from("users").select("id,name,username").in("id", ids).is("account_erased_at", null)
     : { data: [], error: null };
   if (profilesError) return NextResponse.json({ error: "Could not load winner profiles." }, { status: 503 });
   const [{ data: preferences, error: preferencesError }, { data: referralRows, error: referralsError }] = await Promise.all([
