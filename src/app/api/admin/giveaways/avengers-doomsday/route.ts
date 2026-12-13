@@ -2,8 +2,33 @@ import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { brandedSupabaseUrl } from "@/lib/supabase/supabase-url";
 import { getAuthenticatedUser } from "@/lib/supabase/supabase-server";
+import { supabaseAdmin } from "@/lib/supabase/supabase-admin";
 
 export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const { data: { user }, error } = await getAuthenticatedUser(request);
+  if (error || !user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
+  const { data: admin, error: adminError } = await supabaseAdmin.from("users")
+    .select("is_admin").eq("id", user.id).maybeSingle();
+  if (adminError) return NextResponse.json({ error: "Could not verify administrator access." }, { status: 503 });
+  if (!admin?.is_admin) return NextResponse.json({ error: "Administrator access required." }, { status: 403 });
+  const [{ data: campaign, error: campaignError }, { data: entries, error: entriesError }] = await Promise.all([
+    supabaseAdmin.from("avengers_giveaway_campaign").select("*").eq("id", true).single(),
+    supabaseAdmin.from("avengers_giveaway_completions").select("*").order("completed_at", { ascending: true }).limit(20),
+  ]);
+  if (campaignError || entriesError) return NextResponse.json({ error: "Giveaway administration data is unavailable." }, { status: 503 });
+  const ids = (entries ?? []).map(entry => entry.user_id);
+  const { data: profiles, error: profilesError } = ids.length
+    ? await supabaseAdmin.from("users").select("id,name,username").in("id", ids)
+    : { data: [], error: null };
+  if (profilesError) return NextResponse.json({ error: "Could not load winner profiles." }, { status: 503 });
+  const byId = new Map((profiles ?? []).map(profile => [profile.id, profile]));
+  return NextResponse.json({
+    campaign,
+    entries: (entries ?? []).map(entry => ({ ...entry, profile: byId.get(entry.user_id) ?? null })),
+  }, { headers: { "Cache-Control": "private, no-store" } });
+}
 
 export async function POST(request: Request) {
   const { data: { user }, error } = await getAuthenticatedUser(request);
