@@ -339,7 +339,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.admin_set_avengers_giveaway_state(
   p_enabled boolean,p_push_enabled boolean,p_reason text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE actor uuid := auth.uid(); campaign public.avengers_giveaway_campaign; prior jsonb;
+DECLARE actor uuid := auth.uid(); campaign public.avengers_giveaway_campaign; prior jsonb; v_inviter record;
 BEGIN
   IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.users WHERE id=actor AND is_admin) THEN
     RAISE EXCEPTION 'Administrator access required' USING ERRCODE='42501';
@@ -363,6 +363,17 @@ BEGIN
       AND inviter.account_erased_at IS NULL AND referred.account_erased_at IS NULL
     ORDER BY auth_user.created_at,referred.id
     ON CONFLICT(referred_user_id) DO NOTHING;
+  END IF;
+  IF p_enabled THEN
+    FOR v_inviter IN
+      SELECT r.inviter_id,min(auth_user.created_at) AS first_referral_at
+      FROM public.avengers_giveaway_referrals r
+      JOIN auth.users auth_user ON auth_user.id=r.referred_user_id
+      GROUP BY r.inviter_id
+      ORDER BY min(auth_user.created_at),r.inviter_id
+    LOOP
+      PERFORM private.try_complete_avengers_giveaway(v_inviter.inviter_id);
+    END LOOP;
   END IF;
   INSERT INTO public.avengers_giveaway_admin_audit(actor_id,action,reason,before_state,after_state)
     VALUES(actor,'campaign_settings',trim(p_reason),prior,to_jsonb(campaign));
