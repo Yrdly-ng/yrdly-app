@@ -38,11 +38,13 @@ test("only one approved public post with at least 20 likes qualifies", () => {
   assert.match(migration, /p\.group_id IS NULL/);
 });
 
-test("first-five completion is serialized and triggered by likes or referrals", () => {
+test("completion order is serialized, waitlisted, and first-five ticketing is enforced", () => {
   assert.match(migration, /FOR UPDATE/);
   assert.match(migration, /avengers_giveaway_post_like_completion/);
   assert.match(migration, /avengers_giveaway_referral_completion/);
-  assert.match(migration, /count\(\*\).*campaign\.max_winners/s);
+  assert.match(migration, /ORDER BY c\.completed_at,c\.id LIMIT campaign\.max_winners/);
+  assert.match(migration, /current_position>campaign\.max_winners/);
+  assert.match(migration, /verification_status<>'rejected'/);
 });
 
 test("winner verification and ticket fulfilment are admin-only and auditable", () => {
