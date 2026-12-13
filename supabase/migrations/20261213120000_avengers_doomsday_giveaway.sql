@@ -331,10 +331,34 @@ BEGIN
   RETURN to_jsonb(campaign);
 END $$;
 
-REVOKE ALL ON FUNCTION public.capture_avengers_giveaway_referral(text),
+CREATE OR REPLACE FUNCTION public.claim_avengers_giveaway_push_delivery(
+  p_user_id uuid,p_opted_out boolean
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+DECLARE claimed integer := 0;
+BEGIN
+  IF p_opted_out THEN
+    INSERT INTO public.avengers_giveaway_push_deliveries(user_id,status,last_error)
+      VALUES(p_user_id,'skipped','Recipient opted out of post updates.')
+      ON CONFLICT(user_id) DO NOTHING;
+    RETURN false;
+  END IF;
+  INSERT INTO public.avengers_giveaway_push_deliveries(user_id,status)
+    VALUES(p_user_id,'queued') ON CONFLICT(user_id) DO NOTHING;
+  GET DIAGNOSTICS claimed = ROW_COUNT;
+  IF claimed=1 THEN RETURN true; END IF;
+  UPDATE public.avengers_giveaway_push_deliveries
+    SET status='queued',last_error=NULL,attempted_at=clock_timestamp()
+    WHERE user_id=p_user_id AND status='failed';
+  GET DIAGNOSTICS claimed = ROW_COUNT;
+  RETURN claimed=1;
+END $;
+
+REVOKE ALL ON FUNCTION public.claim_avengers_giveaway_push_delivery(uuid,boolean),
+  public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
   public.admin_avengers_giveaway_action(text,uuid,text,text,text),
   public.admin_set_avengers_giveaway_state(boolean,boolean,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.claim_avengers_giveaway_push_delivery(uuid,boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
   public.admin_avengers_giveaway_action(text,uuid,text,text,text),
