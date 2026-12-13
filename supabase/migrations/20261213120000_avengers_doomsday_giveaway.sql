@@ -292,8 +292,10 @@ BEGIN
       WHERE user_id=p_user_id AND ticket_status='unfulfilled' RETURNING * INTO target;
     IF NOT FOUND THEN RAISE EXCEPTION 'Ticket has already been fulfilled'; END IF;
   ELSE RAISE EXCEPTION 'Unsupported giveaway action'; END IF;
+  INSERT INTO public.avengers_giveaway_admin_audit(actor_id,action,subject_user_id,reason,after_state)
+    VALUES(actor,p_action,p_user_id,trim(p_reason),to_jsonb(target));
   RETURN to_jsonb(target);
-END $$;
+END $;
 
 REVOKE ALL ON FUNCTION public.capture_avengers_giveaway_referral(text),
   public.read_avengers_giveaway(),public.sync_avengers_giveaway_completion(),
