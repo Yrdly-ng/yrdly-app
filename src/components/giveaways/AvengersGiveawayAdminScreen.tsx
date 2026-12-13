@@ -9,6 +9,7 @@ type Entry = {
   referrals_at_completion: number; completed_at: string; verification_status: string;
   ticket_status: string; cinema: string | null; ticket_reference: string | null;
   profile: { name: string; username: string } | null; preferred_cinema: string | null;
+  referrals: { id: string; name: string; username: string; status: string; created_at: string; phone_verified: boolean; is_flagged: boolean }[];
 };
 type AdminData = { campaign: { enabled: boolean; push_enabled: boolean; starts_at: string; ends_at: string | null }; entries: Entry[] };
 
@@ -109,6 +110,12 @@ export function AvengersGiveawayAdminScreen() {
         {data?.entries.length ? data.entries.map(entry => <article key={entry.id} className="space-y-3 rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{entry.profile?.name || entry.user_id}</h3><p className="text-xs text-muted-foreground">@{entry.profile?.username || "unknown"} · {new Date(entry.completed_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}</p></div><span className="rounded-full border border-border px-3 py-1 text-xs">{entry.verification_status} · {entry.ticket_status}</span></div>
           <p className="text-sm text-muted-foreground">{entry.likes_at_completion} likes · {entry.referrals_at_completion} referrals · Post {entry.qualifying_post_id}</p>
+          <div className="space-y-2 rounded-xl bg-muted/40 p-3">
+            <p className="text-sm font-semibold">Referral verification · {entry.referrals.length}/10 active referrals</p>
+            <ul className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+              {entry.referrals.map(referral => <li key={referral.id}>@{referral.username} · {new Date(referral.created_at).toLocaleDateString("en-NG")} · {referral.phone_verified ? "Phone verified" : "Phone not verified"}</li>)}
+            </ul>
+          </div>
           {entry.verification_status === "pending" && <div className="flex flex-wrap gap-2"><button disabled={busy} onClick={() => void action(entry,"approve")} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Approve</button><button disabled={busy} onClick={() => void action(entry,"reject")} className="min-h-10 rounded-lg border border-border px-4 text-sm font-semibold">Reject</button></div>}
           {entry.verification_status === "approved" && entry.ticket_status === "unfulfilled" && <div className="grid gap-2 sm:grid-cols-2"><input value={cinemas[entry.user_id] || ""} onChange={e => setCinemas(v => ({ ...v,[entry.user_id]:e.target.value }))} placeholder={entry.preferred_cinema || "Selected cinema"} className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm" /><input value={references[entry.user_id] || ""} onChange={e => setReferences(v => ({ ...v,[entry.user_id]:e.target.value }))} placeholder="Ticket reference" className="min-h-10 rounded-lg border border-border bg-background px-3 text-sm" /><button disabled={busy} onClick={() => void action(entry,"issue_ticket")} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground sm:col-span-2">Record one ticket issued</button></div>}
           {entry.ticket_status === "issued" && <p className="text-sm">Ticket issued for {entry.cinema} · Ref: {entry.ticket_reference}</p>}
