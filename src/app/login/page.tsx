@@ -369,6 +369,12 @@ function LoginFormPage() {
 
               {isSignUp && <PasswordStrengthIndicator value={password} />}
 
+              {isSignUp && (
+                <p className="text-xs leading-relaxed text-zinc-400">
+                  By creating your YRDLY account, you agree to receive our newsletters and product updates by email. You can unsubscribe at any time.
+                </p>
+              )}}
+
               {/* Primary Action Button */}
               <div className="pt-1.5">
                 <button
@@ -408,6 +414,11 @@ function LoginFormPage() {
             </span>
             <div className="flex-grow border-t border-white/10" />
           </div>
+
+          {/* New accounts created through Google are subscribed at signup. */}
+          <p className="text-center text-xs leading-relaxed text-zinc-400">
+            Creating a new YRDLY account with Google also subscribes you to our newsletters and product updates. You can unsubscribe at any time.
+          </p>
 
           {/* Social Google Login Button */}
           <button
