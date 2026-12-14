@@ -373,7 +373,7 @@ function LoginFormPage() {
                 <p className="text-xs leading-relaxed text-zinc-400">
                   By creating your YRDLY account, you agree to receive our newsletters and product updates by email. You can unsubscribe at any time.
                 </p>
-              )}}
+              )}
 
               {/* Primary Action Button */}
               <div className="pt-1.5">
