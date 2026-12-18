@@ -1,6 +1,7 @@
 "use client";
 
 import { EventPageIntro } from "@/components/events/EventPageIntro";
+import { EventTicketEarnings } from "@/components/events/EventTicketEarnings";
 
 import React, {
   useState,
@@ -96,6 +97,7 @@ export default function ManageEventPage() {
   const [refundingId, setRefundingId] = useState<string | null>(null);
   const refundInFlight = useRef(false);
   const [refundMessage, setRefundMessage] = useState("");
+  const [earningsRevision, setEarningsRevision] = useState(0);
 
   const handleCancelEvent = async () => {
     if (!id || cancellationInFlight.current) return;
@@ -221,6 +223,7 @@ export default function ManageEventPage() {
       );
     } finally {
       await fetchData();
+      setEarningsRevision((value) => value + 1);
       refundInFlight.current = false;
       setRefundingId(null);
     }
@@ -515,6 +518,8 @@ export default function ManageEventPage() {
             </CardContent>
           </Card>
         </div>
+
+        <EventTicketEarnings key={earningsRevision} eventId={id} />
 
         {/* Ticket Buyer Roster */}
         <div className="p-6 rounded-3xl border border-border bg-card space-y-4">

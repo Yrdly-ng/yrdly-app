@@ -7,9 +7,10 @@ export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  // Reuse the existing scheduler credential; this endpoint cannot withdraw funds.
+  // Scheduler credentials only; this endpoint cannot withdraw funds. MAINTENANCE_CRON_SECRET is
+  // the database scheduler's key (pg_cron job expire-checkout-reservations, every 5 minutes).
   const authorization = request.headers.get('authorization');
-  const secrets = [process.env.CRON_SECRET, process.env.PAYOUT_RECOVERY_CRON_SECRET].filter(Boolean);
+  const secrets = [process.env.CRON_SECRET, process.env.PAYOUT_RECOVERY_CRON_SECRET, process.env.MAINTENANCE_CRON_SECRET].filter(Boolean);
   if (!authorization || !secrets.some(secret => authorization === `Bearer ${secret}`)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

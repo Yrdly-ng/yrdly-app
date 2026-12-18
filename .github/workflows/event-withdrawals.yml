@@ -1,8 +1,11 @@
 name: Advance event withdrawals
 
+# The database scheduler runs this every 5 minutes (pg_cron job advance-event-withdrawals,
+# migration 20261218130000_schedule_payment_upkeep_jobs.sql), because GitHub's own schedule
+# runs hours late. This workflow is kept as a manual fallback only. To use it, the repository
+# secret EVENT_PAYOUT_CRON_SECRET must equal the Vercel production value and the repository
+# variable EVENT_PAYOUT_SCHEDULER_ENABLED must be 'true'.
 on:
-  schedule:
-    - cron: '4-59/5 * * * *'
   workflow_dispatch:
 
 permissions: {}
