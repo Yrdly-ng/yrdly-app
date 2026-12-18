@@ -1,29 +1,29 @@
--- Bookings for services with payment options (deposit, full payment or escrow) were moved to the
--- staged 50/50 flow when the business accepted them. While staged checkout is switched off in the
--- app (PAYLUK_STAGED_BOOKINGS_ENABLED), those bookings could never be paid, so they could never be
--- completed or reviewed.
+-- Bookings for services with payment options (deposit, full payment or escrow) move to the
+-- staged 50/50 flow when the business accepts them. If staged checkout is switched off in the
+-- app (PAYLUK_STAGED_BOOKINGS_ENABLED and its PAYLUK_STAGED_* checks), those bookings could never
+-- be paid, so they could never be completed or reviewed.
 --
--- This adds one database switch for online booking payments, off by default. While it is off,
--- accepting such a booking keeps it on the legacy flow and confirming it no longer requires a
--- payment: the customer pays the business directly, as for services without payment options.
--- Existing reservations and payments keep their original contract.
+-- This adds one database switch for online booking payments. It starts on, which keeps today's
+-- behaviour (production has staged booking payments on). Turn it off in the same release that
+-- turns staged checkout off: accepting such a booking then keeps it on the legacy flow and
+-- confirming it no longer requires a payment, so the customer pays the business directly, as for
+-- services without payment options. Existing reservations and payments keep their contract.
 --
--- Turn online booking payments on in the same release as PAYLUK_STAGED_BOOKINGS_ENABLED=true:
---   UPDATE private.booking_payment_settings SET online_payments_enabled = true, updated_at = now();
+--   UPDATE private.booking_payment_settings SET online_payments_enabled = false, updated_at = now();
 
 CREATE TABLE IF NOT EXISTS private.booking_payment_settings (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
-  online_payments_enabled boolean NOT NULL DEFAULT false,
+  online_payments_enabled boolean NOT NULL DEFAULT true,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 INSERT INTO private.booking_payment_settings (singleton, online_payments_enabled)
-VALUES (true, false)
+VALUES (true, true)
 ON CONFLICT (singleton) DO NOTHING;
 REVOKE ALL ON TABLE private.booking_payment_settings FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION private.booking_online_payments_enabled()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT coalesce((SELECT online_payments_enabled FROM private.booking_payment_settings WHERE singleton), false)
+  SELECT coalesce((SELECT online_payments_enabled FROM private.booking_payment_settings WHERE singleton), true)
 $$;
 REVOKE ALL ON FUNCTION private.booking_online_payments_enabled() FROM PUBLIC, anon, authenticated;
 

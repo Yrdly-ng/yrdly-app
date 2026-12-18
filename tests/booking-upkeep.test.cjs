@@ -123,7 +123,9 @@ test('booking notifications name the change and a new request is not announced t
 
 test('bookings run as pay-the-business-directly while online booking payments are off', () => {
   const sql = read('supabase/migrations/20261218120000_booking_pay_direct_while_online_payments_off.sql');
-  assert.match(sql, /online_payments_enabled boolean NOT NULL DEFAULT false/);
+  // Starts on: applying the migration must not change how live bookings are paid.
+  assert.match(sql, /online_payments_enabled boolean NOT NULL DEFAULT true/);
+  assert.match(sql, /VALUES \(true, true\)/);
   assert.match(sql, /IF NOT private\.booking_online_payments_enabled\(\) THEN RETURN NEW; END IF;\n\s*IF OLD\.quote_id IS NULL/);
   assert.match(sql, /IF NEW\.status = 'confirmed'\n\s*AND private\.booking_online_payments_enabled\(\)/);
   assert.match(sql, /REVOKE ALL ON TABLE private\.booking_payment_settings FROM PUBLIC, anon, authenticated/);
