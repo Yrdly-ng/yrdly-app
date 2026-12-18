@@ -71,14 +71,15 @@ test('new payment waits for acceptance while pending legacy checkout can recover
   for (const scenario of [
     { status: 'requested', payment: 'unpaid', payable: false },
     { status: 'requested', payment: 'failed', payable: false },
-    { status: 'confirmed', payment: 'unpaid', payable: true },
+    { status: 'confirmed', payment: 'unpaid', payable: false, direct: true },
     { status: 'requested', payment: 'deposit_pending', payable: true },
   ]) {
     const h = await mountDetail({ ...scenario, priced: true });
     try {
       const buttons = [...h.container.querySelectorAll('button')];
       assert.equal(buttons.some(node => node.textContent === 'Review booking payment'), scenario.payable);
-      if (!scenario.payable) assert.match(h.container.textContent, /Waiting for the business to accept/);
+      if (scenario.direct) assert.match(h.container.textContent, /Pay the business directly for this booking/);
+      else if (!scenario.payable) assert.match(h.container.textContent, /Waiting for the business to accept/);
     } finally { await h.unmount(); }
   }
 });

@@ -1,13 +1,15 @@
 /**
- * Parcel sizes a seller can choose for YRDLY delivery. Quotes use the upper weight
- * and box of the chosen size, so the courier fee covers the real parcel.
+ * Packed item weight a seller can give for YRDLY delivery. It is optional: an item with
+ * a weight can be delivered by a courier booked through YRDLY; without one the seller
+ * arranges delivery with the buyer. Quotes use the upper weight and box of the band, so
+ * the courier fee covers the real parcel.
  * Keep in step with the mobile app and the catalog_items check constraint.
  */
 export const PACKAGE_SIZES = {
-  small: { label: 'Small', hint: 'Phone, accessories, folded clothes · up to 2 kg', weightKg: 2, dimension: { length: 30, width: 20, height: 12 } },
-  medium: { label: 'Medium', hint: 'Shoebox, small appliance · up to 5 kg', weightKg: 5, dimension: { length: 45, width: 35, height: 25 } },
-  large: { label: 'Large', hint: 'Microwave, monitor · up to 15 kg', weightKg: 15, dimension: { length: 60, width: 45, height: 40 } },
-  extra_large: { label: 'Extra large', hint: 'Small furniture, large appliance · up to 30 kg', weightKg: 30, dimension: { length: 80, width: 60, height: 50 } },
+  small: { label: 'Up to 2 kg', hint: 'Phone, accessories, folded clothes', weightKg: 2, dimension: { length: 30, width: 20, height: 12 } },
+  medium: { label: '2–5 kg', hint: 'Shoes in a box, small appliance', weightKg: 5, dimension: { length: 45, width: 35, height: 25 } },
+  large: { label: '5–15 kg', hint: 'Microwave, monitor', weightKg: 15, dimension: { length: 60, width: 45, height: 40 } },
+  extra_large: { label: '15–30 kg', hint: 'Small furniture, large appliance', weightKg: 30, dimension: { length: 80, width: 60, height: 50 } },
 } as const;
 
 export type PackageSize = keyof typeof PACKAGE_SIZES;

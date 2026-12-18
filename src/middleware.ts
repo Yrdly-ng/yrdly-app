@@ -1,4 +1,4 @@
-import { productionAppHost } from './src/lib/auth/auth-navigation';
+import { productionAppHost } from './lib/auth/auth-navigation';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
@@ -17,8 +17,11 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Nextdoor-style handoff: redirect the app's /login page back to the marketing site
-  if (request.nextUrl.hostname.toLowerCase() === productionAppHost() && (pathname === '/login' || pathname === '/signup')) {
+  // Nextdoor-style handoff: redirect the app's /login page back to the marketing site.
+  // Off unless AUTH_MARKETING_HANDOFF=true: the marketing form always lands on /home,
+  // so turning it on loses the deep link in `next` (a shared listing, event or chat).
+  const handoffEnabled = process.env.AUTH_MARKETING_HANDOFF === 'true';
+  if (handoffEnabled && request.nextUrl.hostname.toLowerCase() === productionAppHost() && (pathname === '/login' || pathname === '/signup')) {
     const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || 'https://yrdly.ng';
     const redirectUrl = new URL(marketingUrl);
     request.nextUrl.searchParams.forEach((value, key) => redirectUrl.searchParams.set(key, value));

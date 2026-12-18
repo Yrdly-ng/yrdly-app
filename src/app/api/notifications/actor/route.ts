@@ -66,7 +66,19 @@ async function performNotificationAction(request: NextRequest) {
     const participants = [booking?.customer_id, business?.owner_id];
     authorized = participants.includes(user.id) && participants.includes(body.userId) &&
       ({ booking_requested: 'requested', booking_confirmed: 'confirmed', booking_cancelled: 'cancelled', booking_no_show: 'no_show' } as Record<string, string>)[body.type] === booking?.status || (participants.includes(user.id) && participants.includes(body.userId) && body.type === 'booking_cancelled' && booking?.status === 'late_cancelled');
-    title = 'Booking Updated'; action = `updated your booking (${booking?.status}).`; relatedType = 'booking';
+    ({ title, action } = ({
+      booking_requested: { title: 'New booking request', action: 'requested a booking.' },
+      booking_confirmed: { title: 'Booking confirmed', action: 'confirmed your booking.' },
+      booking_cancelled: { title: 'Booking cancelled', action: 'cancelled your booking.' },
+      booking_no_show: { title: 'Missed appointment', action: 'marked your booking as a no-show.' },
+    } as Record<string, { title: string; action: string }>)[body.type]);
+    relatedType = 'booking';
+    // /api/bookings/create already notifies the business of a new request; older apps send it again.
+    if (authorized && body.type === 'booking_requested') {
+      const { data: existing } = await supabaseAdmin.from('notifications').select('id')
+        .eq('user_id', body.userId).eq('type', 'booking_requested').eq('related_id', body.relatedId).limit(1);
+      if (existing?.length) return NextResponse.json({ id: existing[0].id, duplicate: true });
+    }
   }
   if (body.type === 'welcome' && body.userId === user.id && body.relatedId === user.id) {
     authorized = true;title = 'Welcome to Yrdly';action = 'welcome to your neighbourhood.';relatedType = 'user';

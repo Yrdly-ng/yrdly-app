@@ -68,7 +68,7 @@ This is a Next.js monolith with client screens, Supabase browser/server helpers,
 1. Sign-in/sign-up screens and OAuth callback live under `src/app/login`, `src/app/onboarding`, and `src/app/auth/callback`.
 2. `src/hooks/use-supabase-auth.tsx` wraps `AuthService`; it restores the Supabase identity, loads or creates the corresponding `users` profile, watches profile changes with Realtime, and exposes auth/profile/loading and phone OTP actions.
 3. The signed-in surface is `src/app/(app)/`; its layout and `OnboardingGuard` control profile setup and verification.
-4. `middleware.ts` restricts signup by country when geo headers are available and redirects `/login` and `/signup` to the marketing website. Inspect it before changing auth destinations.
+4. `src/middleware.ts` (it must stay in `src/`: Next.js ignores a root middleware in a `src/app` project) restricts signup by country when geo headers are available, serves `/maintenance` when `MAINTENANCE_MODE=true`, and redirects `/login` and `/signup` to the marketing website only when `AUTH_MARKETING_HANDOFF=true`. Inspect it before changing auth destinations.
 
 Start with `src/lib/auth/auth-service.ts`, `src/hooks/use-supabase-auth.tsx`, `src/app/(app)/layout.tsx`, `src/components/onboarding/OnboardingGuard.tsx`, onboarding screens, and `src/app/auth/callback/route.ts`.
 
@@ -99,6 +99,8 @@ Trace `src/components/escrow/*`, `/api/payment/initialize`, `/api/payment/verify
 3. A customer request, business confirmation/decline, cancellation, completion, no-show, payment, and review are related but distinct state transitions. Deposit/full-payment flags and escrow settings on the service affect checkout requirements. Cancellation windows and no-show strikes affect trust eligibility.
 4. A quote may be approved and converted to a booking. `POST /api/bookings/checkout` performs conversion/booking creation with server-side operations; inspect rollback/idempotency behavior to avoid duplicate booking rows.
 5. Main routes live under `src/app/(app)/bookings` and business management routes. `src/lib/bookings/booking-service.ts`, `quote-service.ts`, `staff-service.ts`, API handlers, and migrations implement availability and state rules.
+6. Online booking payments have two switches that must change together: `PAYLUK_STAGED_BOOKINGS_ENABLED` (with its other `PAYLUK_STAGED_*` checks) in Vercel, and `private.booking_payment_settings.online_payments_enabled` in the database. With the database switch off, accepting a booking keeps it on the legacy flow and no payment is needed to confirm or complete it: the customer pays the business directly, and `/api/bookings/checkout` refuses a new checkout for an unpaid legacy booking. `/api/config/features` tells clients which money features are on.
+7. `/api/cron/booking-reminders` runs every 15 minutes from Supabase Cron (bearer `BOOKING_JOBS_SECRET`, vault secret `yrdly_booking_jobs_secret`). It sends 24 h and 2 h reminders to both parties and closes requests still unanswered at their appointment time.
 
 ### Events, tickets, and check-in
 

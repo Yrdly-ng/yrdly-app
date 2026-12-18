@@ -1174,13 +1174,44 @@ test('auth redirect rejects backslashes and external origins', () => {
   assert.equal(authCookieDomain('app.yrdly.ng'),'.yrdly.ng');
 });
 
-for (const host of ['localhost:9002','audit-preview.vercel.app','app.yrdly.ng']) {
-  test(`middleware authentication handoff for ${host}`, () => {
-    const { middleware } = load('middleware.ts', {
+test('middleware lives where Next.js loads it for a src/app project', () => {
+  assert.equal(fs.existsSync('middleware.ts'), false, 'a root middleware.ts is ignored when the app is in src/app');
+  assert.equal(fs.existsSync('src/middleware.ts'), true);
+});
+
+for (const handoff of [false, true]) for (const host of ['localhost:9002','audit-preview.vercel.app','app.yrdly.ng']) {
+  test(`middleware authentication handoff for ${host} (handoff ${handoff ? 'on' : 'off'})`, () => {
+    const { middleware } = load('src/middleware.ts', {
       'next/server': { NextResponse: { next:()=>'app',redirect:()=> 'marketing' } },
+      env: handoff ? { AUTH_MARKETING_HANDOFF:'true' } : {},
     });
     const result = middleware({ nextUrl:new URL(`https://${host}/login`),headers:new Headers() });
-    assert.equal(result,host === 'app.yrdly.ng' ? 'marketing' : 'app');
+    assert.equal(result,handoff && host === 'app.yrdly.ng' ? 'marketing' : 'app');
+  });
+}
+
+for (const country of ['NG', 'US', null]) {
+  test(`middleware sign-up country rule: ${country ?? 'no geo header'}`, () => {
+    const { middleware } = load('src/middleware.ts', {
+      'next/server': { NextResponse: { next:()=>'app', json:(body,init)=>({ body,status:init.status }) } },
+    });
+    const headers = new Headers(country ? { 'x-vercel-ip-country':country } : {});
+    const result = middleware({ nextUrl:new URL('https://app.yrdly.ng/onboarding/profile'),headers });
+    if (country === 'US') assert.equal(result.status, 403);
+    else assert.equal(result, 'app');
+  });
+}
+
+for (const maintenance of ['true', 'false']) {
+  test(`middleware maintenance mode ${maintenance}`, () => {
+    const { middleware } = load('src/middleware.ts', {
+      'next/server': { NextResponse: { next:()=>'app', rewrite:url=>`rewrite:${url.pathname}` } },
+      env: { MAINTENANCE_MODE:maintenance },
+    });
+    const nextUrl = new URL('https://app.yrdly.ng/home');
+    nextUrl.clone = () => new URL(nextUrl);
+    const result = middleware({ nextUrl,headers:new Headers() });
+    assert.equal(result, maintenance === 'true' ? 'rewrite:/maintenance' : 'app');
   });
 }
 

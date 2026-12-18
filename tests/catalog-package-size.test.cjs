@@ -82,10 +82,14 @@ test('the editor offers and sends a size only when delivery is on', () => {
   assert.match(dialog, /packageSizeField: deliveryEnabledClient \? <PackageSizeField form=\{form\} \/> : null/);
   assert.match(dialog, /const delivery = deliveryEnabledClient\s*\n\s*\? \{ delivery_package_size: isPackageSize\(values\.delivery_package_size\) \? values\.delivery_package_size : null \}\s*\n\s*: \{\};/);
   assert.equal(dialog.match(/\.\.\.delivery,/g).length, 2);
-  assert.match(read('src/components/catalog/PackageSizeField.tsx'), /<option value="">Not available for delivery<\/option>/);
+  const field = read('src/components/catalog/PackageSizeField.tsx');
+  assert.match(field, /Item weight \(optional\)/);
+  assert.match(field, /<option value="">No weight: I&apos;ll arrange delivery myself<\/option>/);
 });
 
 test('buyers are offered delivery only for items with a package size', () => {
-  assert.match(read('src/components/escrow/BuyButton.tsx'), /itemType === 'catalog_item' && Boolean\(deliveryPackageSize\)/);
+  const buy = read('src/components/escrow/BuyButton.tsx');
+  assert.match(buy, /itemType === 'catalog_item' && Boolean\(deliveryPackageSize\)/);
+  assert.match(buy, /Seller arranges delivery/, 'items without a weight tell the buyer the seller handles delivery');
   assert.match(read('src/components/catalog/CatalogItemScreen.tsx'), /deliveryPackageSize=\{item\.delivery_package_size\}/);
 });

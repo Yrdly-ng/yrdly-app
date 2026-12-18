@@ -1,4 +1,3 @@
-"use me";
 "use client";
 
 import React, { useState } from "react";
@@ -7,6 +6,7 @@ import { useServiceOfferings } from "@/hooks/use-bookings";
 import { BookingService } from "@/lib/bookings/booking-service";
 import { MIN_PAID_PRICE } from "@/lib/shared/constants";
 import { servicePriceError } from "@/lib/marketplace/price-policy";
+import { useFeatures } from "@/lib/config/use-features";
 
 export default function ManageServicesWebPage() {
   const params = useParams();
@@ -27,6 +27,7 @@ export default function ManageServicesWebPage() {
   const [durationMinutes, setDurationMinutes] = useState("60");
   const [price, setPrice] = useState("");
   const [priceIsFrom, setPriceIsFrom] = useState(false);
+  const features = useFeatures();
   const [depositRequired, setDepositRequired] = useState(false);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositPercent, setDepositPercent] = useState("");
@@ -353,6 +354,12 @@ export default function ManageServicesWebPage() {
                   <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     Payment & Deposit Settings
                   </h4>
+                  {features?.bookingPayments === false && (
+                    <p className="text-xs text-muted-foreground">
+                      Online booking payments aren&apos;t open yet. Until they are, customers pay you
+                      directly and these settings are saved for later.
+                    </p>
+                  )}
 
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input

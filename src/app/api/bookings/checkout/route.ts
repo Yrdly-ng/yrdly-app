@@ -81,6 +81,15 @@ export async function POST(req: NextRequest) {
         { status: error instanceof BookingCheckoutError ? error.status : 503 });
     }
   }
+  // A legacy booking with no payment started is paid to the business directly: it was accepted
+  // while online booking payments were off, or its service takes no payment. Only recover
+  // checkouts that already exist under their original contract.
+  if ((booking.payment_status || 'unpaid') === 'unpaid') {
+    return NextResponse.json({
+      error: 'PAY_BUSINESS_DIRECTLY',
+      message: 'Pay the business directly for this booking. No payment was started.',
+    }, { status: 409 });
+  }
   if (['deposit_paid', 'fully_paid', 'escrow_held', 'escrow_released'].includes(booking.payment_status)) {
     return NextResponse.json({ error: 'This booking has already been paid' }, { status: 409 });
   }

@@ -104,6 +104,8 @@ export default function CreateEventPage() {
     null,
   );
   const [allowPaidWithoutPayoutForQa, setAllowPaidWithoutPayoutForQa] = useState(false);
+  // Off when this deployment cannot take ticket payments; tiers are then free only.
+  const [paidTicketsEnabled, setPaidTicketsEnabled] = useState(true);
 
   // Step 5: Media (Photos & Videos)
   const [imageFiles, setImageFiles] = useState<File[]>([]);
@@ -139,6 +141,7 @@ export default function CreateEventPage() {
       const [data, policy] = await Promise.all([res.json(), policyRes.json()]);
       setHasSellerAccount(data?.account?.isVerified === true);
       setAllowPaidWithoutPayoutForQa(policy?.allowPaidEventsWithoutPayoutAccount === true);
+      setPaidTicketsEnabled(policy?.paidTicketsEnabled !== false);
     } catch {
       setHasSellerAccount(false);
       setAllowPaidWithoutPayoutForQa(false);
@@ -153,10 +156,10 @@ export default function CreateEventPage() {
   const addTicketTier = () => {
     const newTier: TicketTierInput = {
       id: Date.now().toString(),
-      name: "VIP",
-      price: 5000,
+      name: paidTicketsEnabled ? "VIP" : "Guest",
+      price: paidTicketsEnabled ? 5000 : 0,
       capacity: 50,
-      isFree: false,
+      isFree: !paidTicketsEnabled,
     };
     setTicketTiers((prev) => [...prev, newTier]);
   };
@@ -300,6 +303,15 @@ export default function CreateEventPage() {
 
     if (!validateTicketPrices()) return;
 
+    if (hasPaidTiers && !paidTicketsEnabled) {
+      toast({
+        variant: "destructive",
+        title: "Paid tickets aren't available yet",
+        description: "Make your tickets free for now. You can add paid tiers once ticket sales open.",
+      });
+      return;
+    }
+
     if (hasPaidTiers && !hasSellerAccount && !allowPaidWithoutPayoutForQa) {
       toast({
         variant: "destructive",
@@ -437,7 +449,7 @@ export default function CreateEventPage() {
       const resData = await res.json();
       if (!res.ok || resData.error) {
         throw new Error(
-          resData.error || resData.message || "Failed to create event",
+          resData.message || resData.error || "Failed to create event",
         );
       }
 
@@ -819,9 +831,17 @@ export default function CreateEventPage() {
                     Tickets & Pricing
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Create free or paid ticket tiers for attendees.
+                    {paidTicketsEnabled
+                      ? "Create free or paid ticket tiers for attendees."
+                      : "Create free ticket tiers for attendees."}
                   </p>
                 </div>
+
+                {!paidTicketsEnabled && (
+                  <div className="p-4 rounded-2xl bg-muted border border-border text-sm text-muted-foreground">
+                    Paid tickets aren&apos;t available yet. Tickets are free for now; you can add paid tiers once ticket sales open.
+                  </div>
+                )}
 
                 {/* Payout Account Warning Banner if paid tiers present */}
                 {hasPaidTiers && hasSellerAccount === false && !allowPaidWithoutPayoutForQa && (
@@ -915,6 +935,7 @@ export default function CreateEventPage() {
                           <input
                             type="checkbox"
                             checked={tier.isFree}
+                            disabled={!paidTicketsEnabled && tier.isFree}
                             onChange={(e) =>
                               updateTicketTier(tier.id, {
                                 isFree: e.target.checked,

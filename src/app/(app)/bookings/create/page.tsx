@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-supabase-auth";
 import { useAvailableSlots } from "@/hooks/use-bookings";
 import { BookingService } from "@/lib/bookings/booking-service";
 import { supabase } from "@/lib/supabase/supabase";
+import { useFeatures } from "@/lib/config/use-features";
 
 export default function CreateBookingWebPage() {
   const searchParams = useSearchParams();
@@ -37,6 +38,7 @@ export default function CreateBookingWebPage() {
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errMsg, setErrMsg] = useState("");
+  const features = useFeatures();
 
   const [service, setService] = useState<any>(null);
   const [business, setBusiness] = useState<any>(null);
@@ -180,13 +182,14 @@ export default function CreateBookingWebPage() {
       });
 
       const paymentRequired =
-        service.deposit_required ||
-        service.requires_full_payment ||
-        service.escrow_enabled;
+        (service.deposit_required ||
+          service.requires_full_payment ||
+          service.escrow_enabled) &&
+        features?.bookingPayments === true;
       alert(
         paymentRequired
           ? "Booking requested. Wait for the business to accept your appointment and final price before paying. You can return through My Bookings."
-          : "Booking requested. The provider will review and confirm. Find the details anytime in My Bookings.",
+          : "Booking requested. The provider will review and confirm, and you pay the business directly. Find the details anytime in My Bookings.",
       );
       router.push(`/bookings/${newBooking.id}`);
     } catch (err: any) {

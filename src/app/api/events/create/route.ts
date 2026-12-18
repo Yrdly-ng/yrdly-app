@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/supabase/supabase-server';
 import { supabaseAdmin } from '@/lib/supabase/supabase-admin';
 import { EVENT_CONSTANTS } from '@/lib/shared/constants';
-import { allowStagingPaidEventWithoutPayoutAccount } from '@/lib/events/payluk-event-checkout';
+import { allowStagingPaidEventWithoutPayoutAccount, paylukEventCheckoutEnabled, PAID_TICKETS_UNAVAILABLE_MESSAGE } from '@/lib/events/payluk-event-checkout';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +13,10 @@ export async function GET(request: NextRequest) {
   if (authError || !user) {
     return NextResponse.json({ error: 'Invalid session' }, { status: authError?.status === 403 ? 403 : authError?.status === 503 ? 503 : 401 });
   }
-  return NextResponse.json({ allowPaidEventsWithoutPayoutAccount: allowStagingPaidEventWithoutPayoutAccount() });
+  return NextResponse.json({
+    allowPaidEventsWithoutPayoutAccount: allowStagingPaidEventWithoutPayoutAccount(),
+    paidTicketsEnabled: paylukEventCheckoutEnabled(),
+  });
 }
 
 /**
@@ -73,6 +76,14 @@ export async function POST(request: NextRequest) {
 
     // Block paid events if no payout account linked
     const hasPaidTiers = Array.isArray(ticketTiers) && ticketTiers.some((t: any) => (t.price ?? 0) > 0);
+    // Without live checkout a paid tier can be published but never bought: buyers would
+    // hit "temporarily unavailable" at the last step. Refuse it here instead.
+    if (hasPaidTiers && !paylukEventCheckoutEnabled()) {
+      return NextResponse.json(
+        { error: 'PAID_TICKETS_UNAVAILABLE', message: PAID_TICKETS_UNAVAILABLE_MESSAGE },
+        { status: 409 }
+      );
+    }
     if (hasPaidTiers) {
       const { data: sellerAccount } = await supabaseAdmin
         .from('seller_accounts')

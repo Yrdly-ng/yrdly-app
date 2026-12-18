@@ -443,8 +443,15 @@ export function BuyButton({
                 </div>
               </div>
 
-              {deliveryAvailable && (
+              {deliveryAvailable ? (
                 <DeliveryOptions itemId={itemId} disabled={loading} onChange={setFulfilment} />
+              ) : (
+                <div className="p-4 rounded-2xl border border-border/60 bg-card/60 text-sm">
+                  <p className="font-semibold text-foreground">Seller arranges delivery</p>
+                  <p className="text-muted-foreground mt-1">
+                    Agree pickup or delivery with the seller in chat. Your payment stays in escrow until you confirm you received the item.
+                  </p>
+                </div>
               )}
 
               {/* Price breakdown */}

@@ -84,7 +84,8 @@ test('checkout API rejects unaccepted bookings and delegates staged checkout wit
     { status: 'requested', payment_status: 'unpaid', expected: 409 },
     { status: 'requested', payment_status: 'failed', expected: 409 },
     { status: 'confirmed', payment_flow: 'staged_50_50', expected: 503 },
-    { status: 'confirmed', payment_flow: 'legacy', expected: 200 },
+    // Accepted while online booking payments were off: paid to the business directly.
+    { status: 'confirmed', payment_flow: 'legacy', expected: 409 },
     { status: 'requested', payment_status: 'deposit_pending', payment_flow: 'legacy', expected: 200 },
   ]) {
     const row = { id: id(4), customer_id: id(5), service_id: id(3), business_id: id(1),

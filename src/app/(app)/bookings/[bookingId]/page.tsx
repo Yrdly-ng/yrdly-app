@@ -121,6 +121,11 @@ export default function BookingDetailWebPage() {
     "escrow_released",
     "refunded",
   ].includes(booking.payment_status || "");
+  // Accepted while online booking payments were off (or a service without payment options):
+  // the customer pays the business directly and no YRDLY checkout is started.
+  const paysBusinessDirectly =
+    booking.payment_flow !== "staged_50_50" &&
+    (booking.payment_status || "unpaid") === "unpaid";
   const supportHref = `/settings/help?booking_id=${encodeURIComponent(booking.id)}&reason=booking-cancellation`;
 
   const userName =
@@ -650,6 +655,16 @@ export default function BookingDetailWebPage() {
               </p>
             </section>
           )}
+          {paysBusinessDirectly && ["requested", "confirmed"].includes(booking.status) && (
+            <section className="rounded-2xl border border-border bg-card p-5 space-y-2">
+              <h3 className="font-semibold">Payment</h3>
+              <p className="text-sm text-muted-foreground">
+                {isProvider
+                  ? "The customer pays you directly for this booking. Agree how and when in chat."
+                  : "Pay the business directly for this booking. Agree how and when with them in chat."}
+              </p>
+            </section>
+          )}
           {booking.payment_flow === "staged_50_50" && (
             <BookingMilestones bookingId={booking.id} onChanged={fetchBooking} onPay={() => void handleCheckout()} />
           )}
@@ -731,6 +746,7 @@ export default function BookingDetailWebPage() {
           <div className="pt-4 flex flex-wrap gap-3">
             {isCustomer &&
               !checkoutReview &&
+              !paysBusinessDirectly &&
               booking.payment_flow !== "staged_50_50" &&
               (booking.status === "confirmed" ||
                 (booking.status === "requested" &&

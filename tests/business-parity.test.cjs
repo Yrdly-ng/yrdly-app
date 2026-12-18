@@ -207,6 +207,7 @@ test("service editor rejects fractional duration before writing and preserves va
       },
       "@/lib/shared/constants": { MIN_PAID_PRICE: 1000 },
       "@/lib/marketplace/price-policy": { servicePriceError: () => null },
+      "@/lib/config/use-features": { useFeatures: () => null },
     },
   );
   nodes(app.render())

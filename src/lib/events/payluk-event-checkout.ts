@@ -1,5 +1,8 @@
 import { paylukEventEnvironment } from './payluk-event-finance-config';
 
+export const PAID_TICKETS_UNAVAILABLE_MESSAGE =
+  "Paid tickets aren't available yet. Make your tickets free for now; you can add paid tiers once ticket sales open.";
+
 /** New collection has its own switch; disabling it does not disable funded recovery. */
 export function paylukEventCheckoutEnabled(): boolean {
   return process.env.PAYLUK_EVENT_CHECKOUT_ENABLED === 'true' &&
