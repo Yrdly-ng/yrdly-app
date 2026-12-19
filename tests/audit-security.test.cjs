@@ -1180,40 +1180,98 @@ test('middleware lives where Next.js loads it for a src/app project', () => {
 });
 
 for (const handoff of [false, true]) for (const host of ['localhost:9002','audit-preview.vercel.app','app.yrdly.ng']) {
-  test(`middleware authentication handoff for ${host} (handoff ${handoff ? 'on' : 'off'})`, () => {
+  test(`middleware authentication handoff for ${host} (handoff ${handoff ? 'on' : 'off'})`, async () => {
     const { middleware } = load('src/middleware.ts', {
       'next/server': { NextResponse: { next:()=>'app',redirect:()=> 'marketing' } },
       env: handoff ? { AUTH_MARKETING_HANDOFF:'true' } : {},
     });
-    const result = middleware({ nextUrl:new URL(`https://${host}/login`),headers:new Headers() });
+    const result = await middleware({ nextUrl:new URL(`https://${host}/login`),headers:new Headers() });
     assert.equal(result,handoff && host === 'app.yrdly.ng' ? 'marketing' : 'app');
   });
 }
 
 for (const country of ['NG', 'US', null]) {
-  test(`middleware sign-up country rule: ${country ?? 'no geo header'}`, () => {
+  test(`middleware sign-up country rule: ${country ?? 'no geo header'}`, async () => {
     const { middleware } = load('src/middleware.ts', {
       'next/server': { NextResponse: { next:()=>'app', json:(body,init)=>({ body,status:init.status }) } },
     });
     const headers = new Headers(country ? { 'x-vercel-ip-country':country } : {});
-    const result = middleware({ nextUrl:new URL('https://app.yrdly.ng/onboarding/profile'),headers });
+    const result = await middleware({ nextUrl:new URL('https://app.yrdly.ng/onboarding/profile'),headers });
     if (country === 'US') assert.equal(result.status, 403);
     else assert.equal(result, 'app');
   });
 }
 
 for (const maintenance of ['true', 'false']) {
-  test(`middleware maintenance mode ${maintenance}`, () => {
+  test(`middleware maintenance env override ${maintenance}`, async () => {
     const { middleware } = load('src/middleware.ts', {
       'next/server': { NextResponse: { next:()=>'app', rewrite:url=>`rewrite:${url.pathname}` } },
       env: { MAINTENANCE_MODE:maintenance },
     });
     const nextUrl = new URL('https://app.yrdly.ng/home');
     nextUrl.clone = () => new URL(nextUrl);
-    const result = middleware({ nextUrl,headers:new Headers() });
+    const result = await middleware({ nextUrl,headers:new Headers() });
     assert.equal(result, maintenance === 'true' ? 'rewrite:/maintenance' : 'app');
   });
 }
+
+const maintenanceEnv = { NEXT_PUBLIC_SUPABASE_URL:'https://db.example.test', NEXT_PUBLIC_SUPABASE_ANON_KEY:'anon' };
+const pt503 = () => new Response(JSON.stringify({ code:'PT503', message:'maintenance' }), { status:503 });
+for (const [name, reply, expected] of [
+  ['database switch off (PT503)', pt503, 'rewrite:/maintenance'],
+  ['database open', () => Response.json(true), 'app'],
+  ['other 503 is not maintenance', () => new Response('{"code":"X"}', { status:503 }), 'app'],
+  ['network failure fails open', () => { throw new TypeError('fetch failed'); }, 'app'],
+]) {
+  test(`middleware maintenance from database: ${name}`, async () => {
+    const calls = [];
+    const { middleware } = load('src/middleware.ts', {
+      'next/server': { NextResponse: { next:()=>'app', rewrite:url=>`rewrite:${url.pathname}` } },
+      env: maintenanceEnv,
+      fetch: async (url, init) => { calls.push({ url, init }); return reply(); },
+    });
+    const nextUrl = new URL('https://app.yrdly.ng/marketplace');
+    nextUrl.clone = () => new URL(nextUrl);
+    assert.equal(await middleware({ nextUrl,headers:new Headers() }), expected);
+    assert.equal(calls[0].url, 'https://db.example.test/rest/v1/rpc/app_status_ping');
+    assert.equal(calls[0].init.method, 'POST');
+    assert.ok(calls[0].init.signal, 'the status probe has a timeout');
+  });
+}
+
+test('middleware maintenance leaves APIs, files and app-link files alone and caches the probe', async () => {
+  let calls = 0;
+  const { middleware } = load('src/middleware.ts', {
+    'next/server': { NextResponse: { next:()=>'app', rewrite:url=>`rewrite:${url.pathname}` } },
+    env: maintenanceEnv,
+    fetch: async () => { calls++; return pt503(); },
+  });
+  for (const p of ['/api/payment/webhook','/api/cron/expire-checkout-reservations','/manifest.json','/sw.js','/.well-known/assetlinks.json','/icon-512x512.png']) {
+    const nextUrl = new URL(`https://app.yrdly.ng${p}`);
+    assert.equal(await middleware({ nextUrl,headers:new Headers() }), 'app', p);
+  }
+  assert.equal(calls, 0, 'no probe for exempt paths');
+  for (const p of ['/home','/events/1','/']) {
+    const nextUrl = new URL(`https://app.yrdly.ng${p}`);
+    nextUrl.clone = () => new URL(nextUrl);
+    assert.equal(await middleware({ nextUrl,headers:new Headers() }), 'rewrite:/maintenance', p);
+  }
+  assert.equal(calls, 1, 'one probe serves requests for 15 seconds');
+});
+
+test('maintenance page is branded, reassures users, retries and sends people home once open', () => {
+  const page = fs.readFileSync('src/app/maintenance/page.tsx', 'utf8');
+  assert.match(page, /We&rsquo;ll be back soon/);
+  assert.match(page, /icon-512x512\.png/);
+  assert.match(page, /escrow/);
+  assert.match(page, /if \(!\(await isMaintenanceActive\(\)\)\) redirect\('\/'\)/);
+  assert.match(page, /robots: \{ index: false/);
+  const retry = fs.readFileSync('src/components/maintenance/MaintenanceRetry.tsx', 'utf8');
+  assert.match(retry, /RETRY_SECONDS = 30/);
+  assert.match(retry, /window\.location\.reload\(\)/);
+  const sql = fs.readFileSync('supabase/migrations/20261219030000_app_status_ping.sql', 'utf8');
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.app_status_ping\(\) TO anon, authenticated/);
+});
 
 for (const scenario of ['allowed','disallowed','redirect','oversize','timeout']) {
   test(`image loader ${scenario}`, async () => {

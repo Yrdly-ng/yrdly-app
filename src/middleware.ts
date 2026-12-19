@@ -1,8 +1,9 @@
 import { productionAppHost } from './lib/auth/auth-navigation';
+import { isMaintenanceActive } from './lib/maintenance/app-status';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Geo-restriction: Restrict account creation to Nigeria ('NG')
@@ -45,27 +46,26 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  const maintenanceEnabled = process.env.MAINTENANCE_MODE === 'true';
-
-  if (!maintenanceEnabled) {
-    return NextResponse.next();
-  }
-
-  // Allow the maintenance page itself and common static assets to load
+  // Maintenance: one switch in the database (or MAINTENANCE_MODE=true) shows every
+  // page the maintenance screen. API routes are left alone so payment webhooks and
+  // cron get a JSON error they can retry, and files (icons, manifest, the
+  // .well-known app-link files) keep loading.
   const isAllowedPath =
+    pathname.startsWith('/api/') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/static') ||
     pathname.startsWith('/images') ||
     pathname.startsWith('/monitoring') ||
-    pathname === '/favicon.ico' ||
-    pathname === '/robots.txt' ||
-    pathname === '/sitemap.xml' ||
-    pathname.startsWith('/maintenance');
+    pathname.startsWith('/.well-known') ||
+    pathname.startsWith('/maintenance') ||
+    /\.[a-z0-9]+$/i.test(pathname);
 
-  if (isAllowedPath) {
+  if (isAllowedPath || !(await isMaintenanceActive())) {
     return NextResponse.next();
   }
 
+  // Rewrite rather than redirect: the address stays the same, so the page's
+  // auto-refresh brings people straight back to where they were.
   const url = request.nextUrl.clone();
   url.pathname = '/maintenance';
   return NextResponse.rewrite(url);
