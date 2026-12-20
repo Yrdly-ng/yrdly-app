@@ -26,6 +26,8 @@ test('nearby marketplace RPC returns only publicly visible approved standalone l
 });
 
 test('nearby marketplace RPC remains available to public clients without elevated execution', () => {
-  assert.match(executableSql, /REVOKE ALL ON FUNCTION public\\.search_posts_by_distance[\\s\\S]*FROM PUBLIC, anon, authenticated/);
-  assert.match(executableSql, /GRANT EXECUTE ON FUNCTION public\\.search_posts_by_distance[\\s\\S]*TO anon, authenticated/);
+  assert.ok(executableSql.includes('REVOKE ALL ON FUNCTION public.search_posts_by_distance('));
+  assert.ok(executableSql.includes(') FROM PUBLIC, anon, authenticated;'));
+  assert.ok(executableSql.includes('GRANT EXECUTE ON FUNCTION public.search_posts_by_distance('));
+  assert.ok(executableSql.includes(') TO anon, authenticated;'));
 });
