@@ -10,19 +10,19 @@ const migration = readFileSync(
 const executableSql = migration.replace(/--.*$/gm, '');
 
 test('nearby marketplace RPC does not bypass posts RLS', () => {
-  assert.match(executableSql, /CREATE OR REPLACE FUNCTION public\\.search_posts_by_distance/);
-  assert.match(executableSql, /SECURITY INVOKER/);
-  assert.match(executableSql, /SET search_path = ''/);
-  assert.doesNotMatch(executableSql, /SECURITY DEFINER/);
+  assert.ok(executableSql.includes('CREATE OR REPLACE FUNCTION public.search_posts_by_distance('));
+  assert.ok(executableSql.includes('SECURITY INVOKER'));
+  assert.ok(executableSql.includes("SET search_path = ''"));
+  assert.ok(!executableSql.includes('SECURITY DEFINER'));
 });
 
 test('nearby marketplace RPC returns only publicly visible approved standalone listings', () => {
-  assert.match(executableSql, /p\\.category = 'For Sale'/);
-  assert.match(executableSql, /p\\.group_id IS NULL/);
-  assert.match(executableSql, /p\\.moderation_status = 'approved'/);
-  assert.match(executableSql, /COALESCE\\(p\\.visibility, 'public'\\) ILIKE 'public'/);
-  assert.match(executableSql, /private\\.is_account_publicly_visible\\(p\\.user_id\\)/);
-  assert.match(executableSql, /p\\.is_sold IS FALSE OR p\\.is_sold IS NULL/);
+  assert.ok(executableSql.includes("p.category = 'For Sale'"));
+  assert.ok(executableSql.includes('p.group_id IS NULL'));
+  assert.ok(executableSql.includes("p.moderation_status = 'approved'"));
+  assert.ok(executableSql.includes("COALESCE(p.visibility, 'public') ILIKE 'public'"));
+  assert.ok(executableSql.includes('private.is_account_publicly_visible(p.user_id)'));
+  assert.ok(executableSql.includes('p.is_sold IS FALSE OR p.is_sold IS NULL'));
 });
 
 test('nearby marketplace RPC remains available to public clients without elevated execution', () => {
