@@ -65,12 +65,11 @@ test("group posts go through the normal post pipeline", () => {
   assert.match(composer, /postPayload\.group_id = group\.id/);
 });
 
-test("the home feed shows neighbourhood posts plus posts from your own groups", () => {
+test("the home feed never shows group posts", () => {
   const feed = read("src/hooks/use-posts.tsx");
-  assert.match(feed, /const area: string\[\] = \["group_id\.is\.null"\]/);
-  assert.match(feed, /group_id\.in\.\(\$\{groupIds\.join\(","\)\}\)/);
-  assert.match(feed, /group:groups\(id, name\)/);
-  assert.match(feed, /if \(newPost\.group_id && !myGroupIdsRef\.current\.includes\(newPost\.group_id\)\) return;/);
+  assert.match(feed, /query = query\.is\("group_id", null\)/);
+  assert.match(feed, /if \(newPost\.group_id\) return;/);
+  assert.doesNotMatch(feed, /myGroupIds/);
   const card = read("src/components/posts/PostCard.tsx");
   assert.match(card, /in \{post\.group\.name\}/);
 });
